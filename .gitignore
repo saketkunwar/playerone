@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.env
+
+# Android build artifacts
+android_app/app/build/
+*.apk
+*.aab
+*.aar
+*.class
+*.dex
+.gradle/
+local.properties
+
+# Kiro IDE
+.kiro/sessions/
+.kiro/cache/
+
+# Verification runtime outputs (log events are committed; report is generated)
+verification/log/summary_report.md
+
+# Secrets / credentials
+*.key
+*.pem
+secrets/
+config.yaml
+tk.txt
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.idea/
+*.iml
+.vscode/
+*.swp

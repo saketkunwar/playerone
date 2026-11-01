@@ -1,0 +1,46 @@
+# Copy to config/config.yaml. Secrets can come from the environment instead (VOICE_BRIDGE_TOKEN).
+server:
+  host: auto              # auto = your Tailscale IPv4 address (falls back to 127.0.0.1)
+  port: 8765
+  allow_any_host: false   # never bind 0.0.0.0 unless you set this on purpose
+auth:
+  token: ""               # long random string, e.g.  python -c "import secrets;print(secrets.token_urlsafe(32))"
+
+agent:
+  backend: opencode       # opencode | local_llm  (local_llm = phase 1: talk to a plain local model, no tools)
+  local_llm: {base_url: "http://127.0.0.1:11434/v1", model: "llama3.2"}
+opencode:
+  base_url: "http://127.0.0.1:4096"     # `opencode serve --port 4096`
+  directory: null                       # project directory for the interactive session
+  # model: {provider_id: anthropic, model_id: claude-sonnet-4-5}   # DECISION: which model for normal runs
+  # password: ""                        # if you started opencode with OPENCODE_SERVER_PASSWORD
+
+speech:
+  mode: summary           # summary = speak a short version when the reply is complete | stream = speak sentences as they arrive
+  max_spoken_chars: 220
+  stream_max_sentences: 2
+  summarizer: {kind: heuristic}         # or {kind: llm, base_url: ..., model: ...} for a local model
+policy:
+  mode: ring_all          # phase 2-6 open version. Phase 7: blockers_only
+voice:
+  enabled: true
+  vad_stop_secs: 0.6
+  stt: {kind: local_whisper, model: distil-medium-en}   # or {kind: openai_compat, base_url: "http://127.0.0.1:8000/v1", model: "..."}
+  tts: {voice: af_heart}
+
+push:
+  provider: log           # log | fcm
+  # fcm_project_id: my-project
+  # fcm_service_account_file: ./secrets/fcm-service-account.json
+blockers: {ask_wait_s: 90, ring_retries: 2, ring_retry_interval_s: 45}
+approvals: {double_yes_risks: [medium, high], answer_timeout_s: 30}
+graphs: {dir: ./data/graphs}
+harness:
+  enabled: false
+  # repo: /path/to/repo
+  allowed_repos: []        # absolute-path allow-list for tasks started via the MCP ops tools; empty = any
+  max_concurrent: 2
+  max_runtime_s: 3600
+  max_steps: 200
+db: {path: ./data/bridge.db}
+corrections: {}           # speech-recognition fixes, e.g.  "open code": "OpenCode"
