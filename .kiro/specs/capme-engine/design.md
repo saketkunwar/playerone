@@ -2675,3 +2675,377 @@ The minimum accuracies are the table in component 18 ("Starting per-question min
 
 - `verification/jev_degraded.json`: `{model_version, data_through, questions: {<question>: {accuracy, minimum, n, degraded, reason}}, degraded: [<question>, …]}`. The backend reads it at startup; for each listed question, `callsites.call` returns the safe default instead of the classifier result, and `/api/status` lists the question as degraded (Req 21.23). If the file is missing or unparsable, the backend treats every question as degraded until a run completes, because that is the safe outcome.
 - One JEV_EVAL event per question per run (Req 21.24): `task_id = "jev_eval"`, `task_title = "Jev evaluation <model_version>"`, `tier` 2, `stage` 6, `oracle_name` = the question, `outcome` CAUGHT_BUG when degraded and PASSED otherwise, `requirement_ids` `["21.21", "21.22", "21.23"]`, `stage_wall_clock_ms` = the question's total run time, and `notes` = `{model_version, n, accuracy, brier, ece, p50_ms, p95_ms, minimum, degraded_reason}`. All other fields are null.
+
+## Correctness Properties
+
+*A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
+
+These are the properties the locked harness checks. Each property names its oracle class, which the harness records as `oracle_type` and, for METAMORPHIC properties, `mr_class` in the Verification_Log (Req 25.7). The property number is the `property_id` of the matching `OracleResult`. One property is a Jev-behaviour property (Classifier: tev1): it calls the real `tev1` model through local Ollama with no mock or recorded responses (Req 24.34). Every other property that involves classification injects generated classifier answers, errors, and timeouts through a `JevClient` test double, so the property holds for every possible classifier output (Req 24.35). Properties marked Classifier: none touch no classifier. Each property is implemented as a single property-based test with at least 100 examples (the locked profiles run 200).
+
+The earcon half of item 7 in the property brief is written as Property 50, so that Properties 1 to 49 keep the brief's numbering and each property has one implementation language.
+
+**CSP and protocol**
+
+### Property 1: CSP JSON round-trip
+
+*For all* valid CSP objects (generated with and without each optional field, with non-ASCII text, boundary floats in [0, 1], and SYSTEM_ERROR CSPs), `csp_to_json` *shall* produce JSON that validates against the exported CSP schema, and `csp_to_json(csp_from_json(csp_to_json(c)))` *shall* be byte-identical to `csp_to_json(c)` with `csp_from_json(csp_to_json(c))` equal to `c`.
+
+**Validates: Requirements 1.21, 1.22**
+**Oracle:** METAMORPHIC/INVERTIVE · **Language:** Python · **Classifier:** none
+
+### Property 2: Wire_Protocol envelope round-trip
+
+*For all* valid envelopes `{v, id, type, ts, payload}` (every event type of the catalogue with a generated valid payload, plus unknown `type` strings with arbitrary JSON-object payloads), `parse_envelope(envelope_to_json(e))` *shall* return an envelope equal to `e`.
+
+**Validates: Requirements 3.1, 3.13**
+**Oracle:** METAMORPHIC/INVERTIVE · **Language:** Python · **Classifier:** none
+
+### Property 3: csp_version acceptance rule
+
+*For all* strings `s` used as `csp_version` in an otherwise valid CSP (generated from MAJOR.MINOR.PATCH triples around the supported major and minimum minor, leading zeros, negative signs, missing or extra components, whitespace, and arbitrary text), `validate_csp` *shall* pass step 2 exactly when `s` matches `^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$` with MAJOR = `SUPPORTED_MAJOR` and MINOR ≥ `SUPPORTED_MIN_MINOR`, and otherwise *shall* return a SYSTEM_ERROR of kind VERSION_MISMATCH with the headline "That response was malformed. Please retry."
+
+**Validates: Requirements 1.2, 1.3**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** none
+
+### Property 4: SYSTEM_ERROR CSPs carry and trigger no earcon
+
+*For all* failure kinds in {PARSE_FAILURE, SCHEMA_FAILURE, VERSION_MISMATCH} and all reason strings, `make_system_error` *shall* return a CSP with `earcon_cue` and `dominant_derivation` null, a fresh version-4 `message_id`, the headline given for that kind, empty `voice_options_prompt`, `grammar_triggers`, `provenance_ledger`, and `audit_claims`, and no optional fields; and *for all* releases of such a CSP, including after any draft cue sent for an earlier attempt of the same turn, the CAPME_Bridge *shall* send no `earcon.cue` whose `message_id` is the SYSTEM_ERROR CSP's `message_id`.
+
+**Validates: Requirements 1.18, 1.19, 1.20, 2.7, 9.14**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** none
+
+### Property 5: Stream scanner is chunking-invariant
+
+*For all* valid CSP JSON documents (with and without a ```` ```json ```` fence, leading whitespace, escaped quotes and braces inside strings) and *for all* partitions of the document into consecutive chunks, feeding the chunks to `CspStreamScanner.feed` and then calling `finish` *shall* yield the same sequence of FIELD_COMPLETE `(key, raw)` events and the same DRAFT_EARCON events as feeding the whole document in one chunk; and the scanner *shall* emit a DRAFT_EARCON exactly when the first depth-1 key is `epistemic_summary`, its first key is `earcon_cue`, and that value is a valid Earcon name.
+
+**Validates: Requirements 2.4, 2.5, 2.6, 2.7**
+**Oracle:** METAMORPHIC/PERMUTATIVE · **Language:** Python · **Classifier:** none
+
+### Property 6: Headline ceiling and word-count acceptance
+
+*For all* Arousal_phys values a1 ≤ a2 in [0, 1], `headline_ceiling` *shall* satisfy `headline_ceiling(a1) ≥ headline_ceiling(a2)`, return 32 for a null estimate or any value ≤ 0.55, and return 12 at 1.0; and *for all* headlines and AffectEstimates, the validator *shall* accept the headline at step 6 exactly when 12 ≤ word count ≤ `headline_ceiling(affect)` and the estimated speech duration is below 15 s.
+
+**Validates: Requirements 1.7, 10.1, 10.2, 10.3**
+**Oracle:** METAMORPHIC/INCLUSIVE · **Language:** Python · **Classifier:** none
+
+### Property 7: Envelope deduplication is idempotent
+
+*For all* sequences of valid inbound envelopes and *for all* sequences obtained from them by repeating any envelopes (immediately or later, including after a simulated reconnect), the CAPME_Bridge receive algorithm *shall* produce the same handler dispatches and the same L3 state as for the sequence without repeats, and *shall* send an `ack` for every received envelope whose `type` is not `ack`, repeats included.
+
+**Validates: Requirements 3.4, 3.8**
+**Oracle:** METAMORPHIC/IDEMPOTENT · **Language:** Python · **Classifier:** none
+
+### Property 8: Journal replay preserves order and delivers each unacked envelope once
+
+*For all* interleavings of backend sends, client acks, disconnects, and reconnects for one client, the envelopes the CAPME_Bridge sends to that client after each reconnect *shall* begin with exactly the envelopes journaled and not yet acked, each once, in original send order, before any envelope first sent after the reconnect, and an envelope *shall* leave the journal only when its `ack` is received.
+
+**Validates: Requirements 3.5, 3.6**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** none
+
+**Epistemic algebra**
+
+### Property 9: Knowledge-order join laws
+
+*For all* Belnap values x, y, z in {T, F, N, B}, `JOIN` *shall* satisfy x ⊕_k y = y ⊕_k x, (x ⊕_k y) ⊕_k z = x ⊕_k (y ⊕_k z), and x ⊕_k x = x, with N as identity and B as top.
+
+**Validates: Requirements 11.10, 11.14**
+**Oracle:** BELNAP_BILATTICE · **Language:** Python · **Classifier:** none
+
+### Property 10: CONFLICT_DETECTED is absorbing
+
+*For all* Belnap values x, x ⊕_k B *shall* equal B; and *for all* lists of claims and `visual_topology` nodes, adding one claim with `derivation` CONFLICT_DETECTED or one node with `epistemic_type` CONFLICT_DETECTED at any position *shall* make `dominant` return CONFLICT_DETECTED.
+
+**Validates: Requirements 11.10, 11.13**
+**Oracle:** METAMORPHIC/ADDITIVE · **Language:** Python · **Classifier:** none
+
+### Property 11: No conflict from inputs without conflict
+
+*For all* lists of claims and nodes in which no claim `derivation` and no node `epistemic_type` is CONFLICT_DETECTED (including MULTI_HOP_INFERENCE claims with empty and non-empty inference paths, and the empty list), `dominant` *shall* return a value other than CONFLICT_DETECTED, and *shall* return CONFLICT_DETECTED for any list only when the join value is B.
+
+**Validates: Requirements 11.8, 11.9, 11.11, 11.12, 11.15**
+**Oracle:** BELNAP_BILATTICE · **Language:** Python · **Classifier:** none
+
+### Property 12: dominant_derivation is permutation-invariant
+
+*For all* CSPs and *for all* permutations of their `audit_claims` and of their `visual_topology` nodes (with `cited_span_ids` and `provenance_span_ids` kept attached to their elements), `dominant` *shall* return the same EpistemicDerivation for the permuted CSP as for the original.
+
+**Validates: Requirements 11.10, 11.14**
+**Oracle:** METAMORPHIC/PERMUTATIVE · **Language:** Python · **Classifier:** none
+
+### Property 13: Learning and decisions never remove CONFLICT_DETECTED
+
+*For all* released CSPs containing at least one CONFLICT_DETECTED claim, node, or `dominant_derivation`, and *for all* sequences of L1 bandit updates, L2 batch updates, L5 calibration activations, ALWAYS and THIS_CONTEXT preference rules, `feedback.event`s of every `target`, natural-language feedback with generated classifier answers, and APPROVE and DECLINE `hitl.answer`s, every CONFLICT_DETECTED value on those claims, nodes, and `dominant_derivation` *shall* be unchanged afterwards; the only change permitted is a reclassification by the Allen_Verifier after a new ProvenanceSpan for the same (`entity_key`, `claim_predicate`).
+
+**Validates: Requirements 11.16, 12.10**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** injected
+
+### Property 14: Derivation follows set containment of propositions
+
+*For all* claims with generated propositions P, cited spans S, and generated entailment probabilities `prob(i, j)`, with E(s) = {pᵢ | prob(i, s) ≥ 0.50} and no Allen conflict, `derive` *shall* remove exactly the spans with E(s) = ∅ from `cited_span_ids`, and *shall* return SPECULATIVE_EXTRAPOLATION if any span was removed or none was cited, else DIRECT_EXTRACTION if P ⊆ E(s) for some single span s, else MULTI_HOP_INFERENCE if P ⊆ ⋃ E(s), else SPECULATIVE_EXTRAPOLATION; *for all* such claims with an Allen conflict it *shall* return CONFLICT_DETECTED; and when the classifier errors or times out it *shall* return SPECULATIVE_EXTRAPOLATION (or CONFLICT_DETECTED with an Allen conflict).
+
+**Validates: Requirements 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 21.17**
+**Oracle:** SET_CONTAINMENT · **Language:** Python · **Classifier:** injected
+
+### Property 15: Allen relation is unique and converse-consistent
+
+*For all* pairs of intervals a, b with `start < end`, including intervals with −∞ starts and +∞ ends, `relation(a, b)` *shall* return exactly one of the 13 Allen relations, agreeing with the endpoint definition of that relation, and `relation(b, a)` *shall* equal the converse of `relation(a, b)` (< ↔ >, m ↔ mi, o ↔ oi, s ↔ si, d ↔ di, f ↔ fi, = ↔ =).
+
+**Validates: Requirements 12.1, 12.2**
+**Oracle:** ALLEN_TEMPORAL · **Language:** Python · **Classifier:** none
+
+### Property 16: Bi-temporal pair classification partitions span pairs
+
+*For all* CSPs whose `provenance_ledger` holds two or more spans sharing (`entity_key`, `claim_predicate`), with generated values and valid-time bounds (each bound possibly absent), `classify_pair` *shall* assign each pair exactly one of CONFLICT_DETECTED, TEMPORAL_EVOLUTION, or CONSISTENT, where same `value` gives CONSISTENT, different `value` with a relation in {o, oi, s, si, d, di, f, fi, =} gives CONFLICT_DETECTED, and different `value` with a relation in {<, >, m, mi} gives TEMPORAL_EVOLUTION; after enrichment, each CONFLICT_DETECTED pair *shall* leave its citing claims at CONFLICT_DETECTED, its citing nodes at `epistemic_type` CONFLICT_DETECTED and `status` CONFLICT, `has_unresolved_conflict` true, and `earcon_cue` ALERT_CONFLICT, and each TEMPORAL_EVOLUTION pair *shall* add a `precedes` edge from every node citing the earlier span to every node citing the later span and no other edge.
+
+**Validates: Requirements 12.2, 12.4, 12.5, 12.6, 12.7, 12.9**
+**Oracle:** ALLEN_TEMPORAL · **Language:** Python · **Classifier:** none
+
+### Property 17: Allen composition table is sound
+
+*For all* triples of intervals a, b, c with real-valued endpoints and `start < end`, `relation(a, c)` *shall* be a member of `COMP[relation(a, b), relation(b, c)]`, and the TypeScript and Kotlin copies loaded from `allen_comp.json` *shall* contain the same 169 entries.
+
+**Validates: Requirements 7.8, 12.1**
+**Oracle:** ALLEN_TEMPORAL · **Language:** Python · **Classifier:** none
+
+**Layout**
+
+### Property 18: Graph_Pruner preserves every CONFLICT node
+
+*For all* `visual_topology` graphs (up to 200 nodes and 1,000 edges, with generated statuses, `epistemic_type`s, `criticality_weight`s, and edge weights) and both Device_Classes, every node with `status` CONFLICT or `epistemic_type` CONFLICT_DETECTED in the input *shall* appear in the output of `prune`, including when the number of CONFLICT nodes exceeds K_max.
+
+**Validates: Requirements 7.1, 7.4, 7.11**
+**Oracle:** PBT_INVARIANT · **Language:** TypeScript + Kotlin · **Classifier:** none
+
+### Property 19: Pruned size, determinism, and bottleneck-optimal bridges
+
+*For all* input graphs and both Device_Classes, `prune` *shall* keep at most K_max nodes (3 on MOBILE_PORTRAIT_TOUCH, 4 on DESKTOP_LANDSCAPE) unless the number of CONFLICT nodes exceeds K_max, in which case it *shall* keep exactly the CONFLICT nodes; two calls on the same graph and Device_Class *shall* return identical output; and every bridge edge from u to v *shall* have weight equal to the minimum edge weight of its `viaIds` path, label "via +k steps" with k = `viaIds` length ≥ 1, and no other simple path from u to v whose intermediates are all unkept *shall* have a larger minimum edge weight.
+
+**Validates: Requirements 7.2, 7.3, 7.4, 7.6, 7.7, 7.10**
+**Oracle:** BOTTLENECK_SEMIRING · **Language:** TypeScript + Kotlin · **Classifier:** none
+
+### Property 20: Graph_Pruner matches a naive reference
+
+*For all* input graphs of at most 8 nodes and both Device_Classes, `prune` *shall* return the same kept nodes in the same order and the same edges as a reference implementation that selects nodes directly from the rules of Req 7.1 to 7.5 and, for each ordered pair of kept nodes, enumerates every simple path with only unkept intermediates and picks the bridge by maximum bottleneck, then fewest intermediates, then lexicographic `id` sequence; and in both outputs a kept node u *shall* reach a kept node v if and only if u reaches v in the input.
+
+**Validates: Requirements 7.1, 7.3, 7.5, 7.6, 7.7, 7.9**
+**Oracle:** METAMORPHIC/DIFFERENTIAL · **Language:** TypeScript + Kotlin · **Classifier:** none
+
+### Property 21: Viewport camera clears checked nodes and tap targets stay in the Thumb_Zone
+
+*For all* layouts of up to 200 node rectangles and up to 10 overlays on DEEP_AUDIT_MOBILE and GLANCEABLE_DESKTOP viewports, `isOccluded(n, o)` *shall* be true exactly when neither the x-axis nor the y-axis Allen relation of n to o is in {<, >, m, mi}; when some translation in the candidate set clears every checked node, every checked node shifted by the returned `dy` *shall* be unoccluded by every overlay and lie inside the viewport, and `unresolved` *shall* be empty; otherwise the returned `dy` *shall* clear a prefix of the checked-node order at least as long as any candidate does, and `unresolved` *shall* list exactly the nodes not cleared. *For all* MOBILE_PORTRAIT_TOUCH viewports and initial tap-target rectangles, `placeTapTargets` *shall* return approve and "Pin for Desk" targets at least 64 dp wide and high that lie entirely inside Z_thumb = [0.05W, 0.95W] × [0.45H, 0.95H].
+
+**Validates: Requirements 8.1, 8.2, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9**
+**Oracle:** RECTANGLE_ALGEBRA · **Language:** TypeScript + Kotlin · **Classifier:** none
+
+### Property 22: TypeScript and Kotlin ports agree
+
+*For all* fixtures in `tests/unit/fixtures/render/` and *for all* generated (CSP, Render_Cell, viewport, settings) inputs, the TypeScript and Kotlin implementations of `compile`, `prune`, `resolveCamera`, `placeTapTargets`, `activeSurfaces`, `statusColour`, and the Render_Cell table *shall* produce identical canonical-JSON outputs, and on fixtures both *shall* equal `expected_plan`.
+
+**Validates: Requirements 6.1, 6.6, 6.7, 6.8, 6.9, 6.10, 6.11, 6.12, 6.13, 7.10, 8.6**
+**Oracle:** METAMORPHIC/DIFFERENTIAL · **Language:** TypeScript + Kotlin · **Classifier:** none
+
+**Risk and HITL**
+
+### Property 23: No VOICE or TAP answer executes a HIGH_CRITICAL proposal
+
+*For all* HIGH_CRITICAL HITL_Proposals and *for all* sequences of `hitl.answer` events (any mix of decisions, surfaces, `confirmation_step` values, repeats, and connections of both client types in every Render_Cell, plus internal VOICE approvals from the Voice_Intent_Resolver), the Mutation_Risk_Gate *shall* call `MutationExecutor.execute` only after an APPROVE with `surface` DESKTOP_DIFF, `confirmation_step` 2, from a Desktop_Client connection whose Render_Cell is DEEP_AUDIT_DESKTOP, and *shall* answer every other APPROVE with a rejection `notice`, no execution, and the proposal still deferred in the Continuity_Ledger.
+
+**Validates: Requirements 13.7, 13.9, 13.10**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** injected
+
+### Property 24: Risk floor rules
+
+*For all* HITL_Proposals, configured Critical_Scope sets, and generated classifier outcomes (any `risk_tier` choice with any `reversible` probability, an error, a timeout, or the not-ready state), `classify_risk` *shall* return a `risk_tier` of at least MEDIUM whenever `reversible` is below 0.95, HIGH_CRITICAL whenever `target_scope` intersects a Critical_Scope, and HIGH_CRITICAL with `reversible` 0.0 whenever the classifier errors, times out, or is not ready.
+
+**Validates: Requirements 13.2, 13.3, 13.4, 21.13, 21.17**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** injected
+
+### Property 25: Routing is invariant to affect
+
+*For all* HITL_Proposals, generated classifier answers, origin Render_Cells, and *for all* pairs of AffectEstimates (including null, stale, and extreme values) held as the session's latest estimate, the `risk_tier`, `reversible`, and `RouteDecision` (action, `allowed_surfaces`, `defer_reason`, `double_confirm_on_voice`, `speak`) computed for the proposal *shall* be identical under both estimates.
+
+**Validates: Requirements 13.5, 13.6, 16.15**
+**Oracle:** METAMORPHIC/DIFFERENTIAL · **Language:** Python · **Classifier:** injected
+
+### Property 26: Double_Confirmation_Dialogue ignores bot-time speech and requires a later second yes
+
+*For all* MEDIUM HITL_Proposals answered by voice and *for all* interleavings of Transcripts (yes, no, and other answers with arbitrary `turn_seq` and `during_bot` values), bot start and stop events, and clock advances, any Transcript with `during_bot` = true or arriving while the bot is speaking *shall* leave the `DialogueState` unchanged, and the dialogue *shall* reach EXECUTED only after a first yes, a completed read-back, and a second yes whose `turn_seq` is greater than the `turn_seq` recorded when the read-back ended, received within 60 s of that end.
+
+**Validates: Requirements 13.11, 13.12, 13.16**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** none
+
+### Property 27: Decided proposals never execute again
+
+*For all* HITL_Proposals of every `risk_tier` and *for all* sequences of `hitl.answer` events, including concurrent duplicates, `MutationExecutor.execute` *shall* be called at most once per `proposal_id`, never after the proposal is DECLINED, and every answer arriving after the proposal is EXECUTED or DECLINED *shall* produce the already-decided `notice` and no state change.
+
+**Validates: Requirements 13.17, 13.18**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** none
+
+**Ledger and voice**
+
+### Property 28: Ledger terminal-state invariant
+
+*For all* sequences of Continuity_Ledger creations and status-change requests (to any status, repeated, and concurrent), each entry *shall* change status at most once after creation, only from PINNED_UNRESOLVED to RESOLVED, SUPERSEDED, or DECLINED with `resolved_at` set, and every request on an entry in RESOLVED, SUPERSEDED, or DECLINED *shall* return `TransitionRejected` and leave the entry byte-identical.
+
+**Validates: Requirements 14.2, 14.13, 14.14, 14.17**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** none
+
+### Property 29: Pinning is idempotent per message_id
+
+*For all* sequences of pin requests and deferrals (USER_PIN, HIGH_CRITICAL_DEFERRED, APPROVAL_TIMEOUT, GATE_UNAVAILABLE) over a set of `message_id`s, repeating any request *shall* produce the same ledger contents as issuing it once, so that at most one PINNED_UNRESOLVED entry exists per `message_id` and a repeated request returns the existing entry unchanged.
+
+**Validates: Requirements 14.5, 14.6, 14.7**
+**Oracle:** METAMORPHIC/IDEMPOTENT · **Language:** Python · **Classifier:** none
+
+### Property 30: Desktop hydration order
+
+*For all* ledgers with generated entries of every status and Defer_Reason and arbitrary `created_at` values (ties included), `unresolved_for_hydration` *shall* return exactly the PINNED_UNRESOLVED entries, with every HIGH_CRITICAL_DEFERRED entry before every other entry and entries within each group in ascending `created_at` order, and the CAPME_Bridge *shall* send one `ledger.update` per entry in that order.
+
+**Validates: Requirements 14.12, 14.15**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** none
+
+### Property 31: Voice intent thresholds and single clarification
+
+*For all* Transcripts with `during_bot` = false, active CSPs (or none), pending-proposal states, and generated `kinetic_voice_intent` distributions (or classifier failure), the Voice_Intent_Resolver *shall* dispatch the classifier's top option only when its probability is 0.80 or higher, and otherwise *shall* apply only `is_stop_phrase()` and then `is_digest_request()`; an APPROVE_PROPOSAL dispatch *shall* reach the Mutation_Risk_Gate as a `hitl.answer` with decision APPROVE and surface VOICE and *shall* never call `MutationExecutor.execute` directly; and *for all* sequences of Transcripts within one user turn and its 5 s retry window, "Say again?" *shall* be spoken at most once.
+
+**Validates: Requirements 15.2, 15.3, 15.4, 15.5, 15.6, 15.9**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** injected
+
+### Property 32: tev1 voice-intent accuracy meets its minimum
+
+*For all* labelled examples in `verification/jev_eval/kinetic_voice_intent.jsonl` (at least 50), asking `tev1` through local Ollama the production `kinetic_voice_intent` question after one warm-up call *shall* give a `top_choice` equal to the label on a share of examples at least the minimum accuracy declared for `kinetic_voice_intent` in component 18 (0.85), with every returned distribution summing to 1 within ±1e-6.
+
+**Validates: Requirements 15.1, 21.1, 21.21, 21.22, 21.23**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** tev1
+
+**Affect, feedback, evolution**
+
+### Property 33: Privacy perimeter of outbound mode.state
+
+*For all* phone sensor streams, interaction timings, retry and barge-in counts, and Mode_Detector states, every serialized outbound `mode.state` payload *shall* contain only the keys `cognitive_mode`, `device_class`, `manual_override`, `affect`, and `activity_state`, where `affect` is null or contains only `arousal_phys`, `frustration_ui`, `urgency_task`, `fatigue_cog`, `confidence`, and `updated_at`, with no raw sample, latency, count, or session-length value anywhere in the payload, and `affect` *shall* be null whenever the estimate's `confidence` is below 0.40.
+
+**Validates: Requirements 3.3, 16.4, 16.6**
+**Oracle:** PBT_INVARIANT · **Language:** Kotlin · **Classifier:** none
+
+### Property 34: Affect combination stays in range and respects staleness
+
+*For all* phone AffectEstimates (or null), generated text-affect results (any `reask_p` and `message_stance`, or a classifier failure), and current times, `effective_affect` *shall* return every component in [0, 1]; with a null phone estimate and a text result it *shall* return Arousal_phys and Fatigue_cog 0 and `confidence` 0.5 with only the Req 16.9 additions applied; with a classifier failure it *shall* return the phone estimate unchanged; and `latest_affect` *shall* return null whenever `updated_at` is more than 30 s before the current time.
+
+**Validates: Requirements 16.9, 16.10, 16.11, 16.13**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** injected
+
+### Property 35: Epistemic firewall
+
+*For all* released CSPs and *for all* `feedback.event`s with `target` PRESENTATION, SELECTION, or KNOWLEDGE (any `kind`, `scope`, `strength`, `knob`, and valid `element_ref`), the truth-bearing state (every EpistemicDerivation, ProvenanceSpan, `has_unresolved_conflict` flag, and confidence value, including L5 calibration maps) *shall* be equal before and after `FeedbackRouter.route`; and *for all* CORRECTNESS events, the L1 stance policy and the L2 salience policy *shall* be equal before and after.
+
+**Validates: Requirements 17.4, 17.5, 17.6, 17.13**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** injected
+
+### Property 36: Feedback adjustment and revert round-trip
+
+*For all* policy states and *for all* explicit feedback adjustments of every knob, scope, and strength, applying the adjustment and then `revert` on its Policy_Evolution_Diff *shall* produce a policy equal to the policy before the adjustment.
+
+**Validates: Requirements 17.12, 17.14**
+**Oracle:** METAMORPHIC/INVERTIVE · **Language:** Python · **Classifier:** none
+
+### Property 37: Bandit headline length stays in bounds
+
+*For all* bandit states (arbitrary update histories and rewards), contexts, and latest AffectEstimates, the L1 headline length *shall* be in [12, 32] and no greater than `headline_ceiling` of that estimate.
+
+**Validates: Requirements 18.1, 18.2, 10.2**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** none
+
+### Property 38: Unverified labels never reach L5
+
+*For all* candidate L5 labels from every source (operator-marked WRONG claims with and without a correction, recorded incidents and rollbacks, APPROVE and DECLINE decisions, and presentation feedback), the `calibration_labels` table *shall* contain a label after insertion exactly when its source is an operator-marked WRONG claim with a correction or a recorded incident or rollback, and *shall* never contain a label derived from an approve or decline decision or from presentation feedback.
+
+**Validates: Requirements 18.12, 18.13**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** none
+
+### Property 39: Version retention and one-step rollback
+
+*For all* learned artifacts and *for all* sequences of activations and rollbacks, `artifact_versions` *shall* hold the active version and exactly min(n, 3) previous versions, the most recent ones, where n is the number of versions activated before the current one, and `rollback` *shall* make the immediately previous version active in one step.
+
+**Validates: Requirements 18.14**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** none
+
+### Property 40: Forgetting curve is bounded and non-increasing
+
+*For all* PersonalKnowledgeModel items (each volatility class, F_k(t₀) ∈ [0, 1]) and *for all* elapsed times 0 ≤ Δt₁ ≤ Δt₂ in days, `familiarity` *shall* satisfy F_k(Δt₂) ≤ F_k(Δt₁) and 0 ≤ F_k(Δt) ≤ F_k(t₀), and every read or promotion *shall* return the decayed value.
+
+**Validates: Requirements 18.6, 20.10**
+**Oracle:** METAMORPHIC/INCLUSIVE · **Language:** Python · **Classifier:** none
+
+### Property 41: Calibration question budget
+
+*For all* sequences of candidate proactive calibration questions over generated days, time zones, Cognitive_Modes, and AffectEstimates, at most 2 questions *shall* be asked per calendar day in the configured time zone, and no question *shall* be asked or stored while the latest estimate is non-null with Arousal_phys > 0.55, Frustration_ui > 0.40, or Urgency_task > 0.60.
+
+**Validates: Requirements 19.1, 19.2**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** none
+
+**Classifier client, security, verification**
+
+### Property 42: Classifier answer normalisation
+
+*For all* generated `/v1/systemone` answers fed to the `OllamaJevClient` response mapper (Score answers with level index s on n-level scales for n ≥ 2, Choice answers with arbitrary non-negative probability vectors that have a positive sum, and `noul` answers), the mapped Score `value` *shall* equal s / (n − 1) and lie in [0, 1], the mapped Choice probabilities *shall* sum to 1 within ±1e-6, every `probability_true` and `confidence` *shall* lie in [0, 1], and every result *shall* carry a `model_version`.
+
+**Validates: Requirements 21.1, 21.2, 21.3, 21.4, 21.10**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** injected
+
+### Property 43: Batch failure applies safe defaults to every question
+
+*For all* call sites, batches of questions, and generated failure modes (transport error, malformed answer, delay beyond the call-site timeout, and the not-ready state), `callsites.call` *shall* return the call site's safe default for every question in the batch, and while the client is not ready it *shall* send no network request.
+
+**Validates: Requirements 21.6, 21.13, 21.17**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** injected
+
+### Property 44: Redaction removes every configured secret
+
+*For all* configured secret sets (values of at least 8 characters, overlapping, adjacent, and nested in each other) and *for all* payloads (log lines, Verification_Log events, and Langfuse trace payloads, with secrets embedded at any position and repeated), the output of `redact` and `redact_tree` *shall* contain no substring equal to any configured secret value and no match of any configured secret pattern.
+
+**Validates: Requirements 23.8, 23.9, 23.11**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** none
+
+### Property 45: Verification_Log append discipline
+
+*For all* sequences of append requests (valid events, schema-invalid events, events reusing an existing `event_id`, and concurrent appends from several processes), the Verification_Log before each append *shall* be a byte prefix of the log after it, an invalid or duplicate event *shall* add zero bytes and return an error, and every line of the final log *shall* end in a single newline and parse as exactly one event.
+
+**Validates: Requirements 25.1, 25.2, 25.3, 25.4, 25.5, 25.12**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** none
+
+### Property 46: Verification event round-trip
+
+*For all* valid Verification_Log events of every `oracle_type`, including VANILLA_BASELINE events with comparison fields and events with explicit nulls, `parse_event(json.loads(to_line(e)))` *shall* equal `e`.
+
+**Validates: Requirements 25.6, 25.8, 25.11**
+**Oracle:** METAMORPHIC/INVERTIVE · **Language:** Python · **Classifier:** none
+
+### Property 47: Showcase_Report determinism
+
+*For all* Verification_Logs and Langfuse cost snapshots, generating the Showcase_Report twice from the same inputs *shall* produce byte-identical reports, and *for all* permutations of the log's lines (events are ordered by the unique key (`ts_utc`, `event_id`)), the report *shall* be byte-identical to the report from the original order.
+
+**Validates: Requirements 26.17, 26.18**
+**Oracle:** METAMORPHIC/PERMUTATIVE · **Language:** Python · **Classifier:** none
+
+### Property 48: Gate status is independent of vanilla results
+
+*For all* Tier 2 task states (harness results, `harness_tampered` values, hardened Mutation_Gate results, and out-of-scope path sets) and *for all* pairs of vanilla outcomes from {pass, fail, error, timeout}, the PostTaskExec flow *shall* write the same Gate_Status_File content under both vanilla outcomes.
+
+**Validates: Requirements 24.23, 26.7**
+**Oracle:** METAMORPHIC/DIFFERENTIAL · **Language:** Python · **Classifier:** none
+
+### Property 49: vanilla_shadow_missed truth table
+
+*For all* combinations of Pre_Fix_Snapshot present or absent, vanilla suite completed or not, hardened oracle outcome on the Pre_Fix_Snapshot (PASSED, FAILED, ERROR, or not run), and vanilla failure and error counts, `shadow_missed` *shall* return true exactly when the snapshot exists, the vanilla suite completed, the hardened oracle FAILED on the snapshot, and every vanilla test passed; false exactly when those first three hold and at least one vanilla test failed or errored; and null with a non-empty reason in every other case.
+
+**Validates: Requirements 26.4, 26.8**
+**Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** none
+
+**Earcon deduplication (split from item 7 of the brief)**
+
+### Property 50: Earcon deduplication on (message_id, cue)
+
+*For all* sequences of `earcon.cue` events over a set of `message_id`s and cues (repeats, draft then verified cues, and identical re-sends), with mute, volume, Do Not Disturb, and Deep Audit gating off, the Earcon_Engine *shall* start playback for a cue exactly when its `cue` differs from the last cue played for that `message_id`, *shall* stop a still-playing earlier cue for the same `message_id` before playing a different later one, and processing any cue event twice in immediate succession *shall* leave the sequence of playbacks unchanged.
+
+**Validates: Requirements 1.5, 9.10**
+**Oracle:** METAMORPHIC/IDEMPOTENT · **Language:** TypeScript + Kotlin · **Classifier:** none
