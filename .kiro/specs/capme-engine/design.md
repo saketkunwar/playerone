@@ -48,8 +48,6 @@ These are additions the requirements do not forbid but do not name. Each is the 
 | Optional top-level CSP field `glossary` (list of {`concept_key`, `definition`} with at most 25 words each) | A place for the definitions requested under Req 18.7 |
 | Optional claim field `confidence` (computed by the pipeline; any LLM value discarded) | The "confidence values" in the truth-bearing state of Req 17.6 and 17.13 |
 | REST endpoints for pin, resolve, reconciliation accept/decline, policy revert, interactions, sources | Actions the Wire_Protocol catalogue does not carry (Req 14.5, 14.10, 17.12, 19.7, 19.8) |
-| Jev Bool `is_new_request` in the voice-intent batch (**requirements gap**) | Req 15 sends every non-command Transcript to "Say again?", so a spoken question could never start a CSP turn. Recommended fix: add a Req 15 criterion for this path. |
-| Grammar-trigger convention `mapped_action_id = DECLINE_PROPOSAL` | Req 15.1 has no voice decline intent; the system prompt asks the LLM to add this trigger whenever `hitl_proposal` is present, so a spoken "no" can decline (Req 13.17). |
 
 ## Technology Stack
 
@@ -251,7 +249,7 @@ sequenceDiagram
   AT->>U: TTS audio
 ```
 
-Req 15 has no path for a spoken question that is not a command. The design adds the Bool `is_new_request` to the same batch; the exact rule and its interaction with Req 15.3–15.5 are in the Voice_Intent_Resolver component and flagged as a requirements gap.
+A spoken question that is not a command starts a new turn through the Bool `is_new_request` in the same batch (Req 15.1, 15.4). The exact rule and its interaction with Req 15.3, 15.5, and 15.7 are in the Voice_Intent_Resolver component.
 
 ### Sequence: HIGH_CRITICAL proposal from Kinetic to desk approval
 
@@ -429,7 +427,7 @@ class AnthropicProvider(LLMProvider):
 
 `get_provider(settings)` returns `AnthropicProvider` when `CAPME_LLM_PROVIDER` is unset or `anthropic` (Req 2.2).
 
-**System prompt (Req 2.3, 2.4).** Built by `csp/prompts.py` from: the CSP JSON Schema exported from the pydantic model; the instruction to output exactly one JSON object and nothing else; the key order `epistemic_summary` (with `earcon_cue` first), `spoken_projection`, then the rest; the pre-assigned `message_id`; the headline target from the L1 stance policy and the current ceiling; the source segment table; concept-definition instructions (Req 18.7); the `DECLINE_PROPOSAL` trigger convention; and, on retries, the previous failure reason.
+**System prompt (Req 2.3, 2.4).** Built by `csp/prompts.py` from: the CSP JSON Schema exported from the pydantic model; the instruction to output exactly one JSON object and nothing else; the key order `epistemic_summary` (with `earcon_cue` first), `spoken_projection`, then the rest; the pre-assigned `message_id`; the headline target from the L1 stance policy and the current ceiling; the source segment table; concept-definition instructions (Req 18.7); and, on retries, the previous failure reason.
 
 **Incremental scanner (D-3).**
 
@@ -597,7 +595,7 @@ Step 3 sends the `ack` before processing; the `id` is marked processed in step 4
 
 ### 4. Audio integration
 
-**Implements:** Req 4.1–4.10, 6.4, 10.5, 13.8, 15.3, 15.4, 17.11.
+**Implements:** Req 4.1–4.10, 6.4, 10.5, 13.8, 15.3, 15.5, 17.11.
 
 **Vendor loader (D-11).** `audio/vendor_loader.py` registers modules in `sys.modules` before importing the pipeline: package `voice_bridge` (empty), `voice_bridge.bridge` with submodule `speech` loaded from `transport/audio/python/speech.py`, `voice_bridge.voice` with `__path__ = [transport/audio/python/voice]`, and `voice_bridge.config` exposing a `Config` type alias for `CapmeVoiceConfig`. `CapmeVoiceConfig` supplies the attributes `pipeline.py` reads: `voice.enabled`, `voice.stt`, `voice.tts.voice`, `voice.min_interrupt_words`, `voice.vad_stop_secs`, `voice.greeting = ""`, `speech.gap_s = 0.6`, `speech.max_wait_for_gap_s`. A unit test parses `pipeline.py` with `ast` and fails if it reads an attribute the config or the Bridge protocol subset does not provide.
 
@@ -649,7 +647,7 @@ MOVING = {WALKING, RUNNING, ON_BICYCLE, IN_VEHICLE}. The rules are mutually excl
 
 **Connect and override.** On connect with no prior mode in the session: `manual_override = false`, evaluate rules, default MODE_3_DEEP_AUDIT (desktop) or MODE_2_GLANCEABLE (Android), send `mode.state` within 500 ms (Req 5.11). A manual selection (UI toggle, or voice SET_MODE as described next) sets `manual_override = true` and holds the mode (Req 5.1, 5.2). Clearing the override evaluates the rules immediately, exempt from the 10 s spacing (Req 5.3).
 
-Voice SET_MODE (Req 15.11) is resolved on the backend, but Mode_Detector state lives on the client. The backend applies the selection to the audio session client's `ClientConnection` at once, so the next Render_Cell uses it, and sends `notice(code = SET_MODE, text = <CognitiveMode>)` to that client. The client's Mode_Detector applies it as a manual selection and echoes `mode.state`.
+Voice SET_MODE (Req 15.13) is resolved on the backend, but Mode_Detector state lives on the client. The backend applies the selection to the audio session client's `ClientConnection` at once, so the next Render_Cell uses it, and sends `notice(code = SET_MODE, text = <CognitiveMode>)` to that client. The client's Mode_Detector applies it as a manual selection and echoes `mode.state`.
 
 The Feedback_Router needs the Android activity state for THIS_CONTEXT scope (Req 17.8), and the `mode.state` payload of Req 3.3 has no field for it. The design adds the optional field `activity_state` ∈ {STILL, WALKING, RUNNING, ON_BICYCLE, IN_VEHICLE, UNKNOWN} to `mode.state` (see Data Models). The activity state is a discrete label, not raw telemetry, so it is consistent with Req 16.4.
 
@@ -1072,32 +1070,33 @@ class ContinuityLedger:
 
 ### 14. Voice_Intent_Resolver
 
-**Implements:** Req 15.1–15.13, 4.8, 14.8, 5.1.
+**Implements:** Req 15.1–15.16, 4.8, 14.8, 5.1.
 
 One batched Jev call per Transcript (call site `voice_intent`): state = `{text, previous_turns: last 3 user inputs, active_csp: {bluf_headline, grammar_triggers}, awaiting_proposal: bool}`.
 
 | Question | Type | Options / levels | Use |
 |---|---|---|---|
-| `kinetic_voice_intent` | choice | {EXPAND_WHY, READ_SOURCE, PIN_FOR_DESK, APPROVE_PROPOSAL, INLINE_FEEDBACK, SET_MODE, UNRECOGNIZED_NOISE} ∪ active `mapped_action_id`s | Req 15.1 |
-| `is_new_request` | noul | — | extension (requirements gap) |
+| `kinetic_voice_intent` | choice | {EXPAND_WHY, READ_SOURCE, PIN_FOR_DESK, APPROVE_PROPOSAL, DECLINE_PROPOSAL, INLINE_FEEDBACK, SET_MODE, UNRECOGNIZED_NOISE} ∪ active `mapped_action_id`s | Req 15.1 |
+| `is_new_request` | noul | — | Req 15.1, 15.4 |
 | `contains_pin_memo` | score | "no memo", "a few words of context", "a clear note", "a detailed note" | Req 14.8 |
-| `requested_mode` | choice | {MODE_1_KINETIC, MODE_2_GLANCEABLE, MODE_3_DEEP_AUDIT, NONE} | Req 15.11 |
+| `requested_mode` | choice | {MODE_1_KINETIC, MODE_2_GLANCEABLE, MODE_3_DEEP_AUDIT, NONE} | Req 15.13 |
 
 ```
 resolve(t, digest: bool):
-  if t.during_bot: discard; return                                       # 15.7 (stops were handled by AudioAdapter)
-  retry = now <= clarification_ended_at + 5 s and not retry_used          # 15.4
-  ans = jev(voice_intent, timeout)                                        # None on error/timeout/not ready (15.6)
+  if t.during_bot: discard; return                                       # 15.8 (stops were handled by AudioAdapter)
+  retry = now <= clarification_ended_at + 5 s and not retry_used          # 15.5
+  ans = jev(voice_intent, timeout)                                        # None on error/timeout/not ready (15.7)
   if ans and max_p(ans.kinetic_voice_intent) >= 0.80:                     # 15.2
       dispatch(argmax, ans); return
   if is_stop_phrase(t.text): dispatch(control stop); return              # 15.3
   if is_digest_request(t.text): say(active.bluf_headline + " " + active.voice_options_prompt); return
-  if ans and ans.is_new_request.probability_true >= 0.80: csp_pipeline.run_turn(t.text); return
-  if retry: retry_used = True; discard silently; return                  # 15.5
-  say("Say again?"); notice(CLARIFICATION); clarification_ended_at = <bot_stopped time of that utterance>
+  if ans is None: csp_pipeline.run_turn(t.text); return                  # 15.7 (neither matcher returned true)
+  if ans.is_new_request.probability_true >= 0.80: csp_pipeline.run_turn(t.text); return   # 15.4
+  if retry: retry_used = True; discard silently; return                  # 15.6
+  say("Say again?"); notice(CLARIFICATION); clarification_ended_at = <bot_stopped time of that utterance>   # 15.5
 ```
 
-The `is_new_request` branch comes after both matchers, so stop phrases and digest requests keep their Req 15.3 behaviour. Without the extension the literal Req 15.4 would answer every spoken question with "Say again?".
+The `is_new_request` branch comes after both matchers, so stop phrases and digest requests keep their Req 15.3 behaviour (Req 15.4). When the Jev call fails or times out, a Transcript that neither matcher claims starts a new user turn without consulting `is_new_request` (Req 15.7). Every new turn passes its HITL_Proposals through the Mutation_Risk_Gate like any other turn (Req 15.16).
 
 **Dispatch table.**
 
@@ -1105,15 +1104,15 @@ The `is_new_request` branch comes after both matchers, so stop phrases and diges
 |---|---|---|
 | EXPAND_WHY, READ_SOURCE | KineticRenderer speech for the active CSP | 6.4 |
 | PIN_FOR_DESK | `ledger.create(... USER_PIN ...)` with memo rule | 14.5, 14.8 |
-| APPROVE_PROPOSAL | `MutationRiskGate.on_answer(APPROVE, surface=VOICE, origin=INTERNAL_VOICE)` | 15.9 |
-| `DECLINE_PROPOSAL` (grammar trigger) | `on_answer(DECLINE, VOICE)` | 13.17 |
+| APPROVE_PROPOSAL | `MutationRiskGate.on_answer(APPROVE, surface=VOICE, origin=INTERNAL_VOICE)` | 15.10 |
+| DECLINE_PROPOSAL | `on_answer(DECLINE, VOICE)` | 15.11, 13.17 |
 | other `mapped_action_id` | follow-up turn: `run_turn(phrase, action_id=…)` | 15.1 |
-| INLINE_FEEDBACK | `FeedbackRouter.from_natural_language(t.text)` | 15.12 |
-| SET_MODE | `requested_mode` ≠ NONE → manual selection (component 5); NONE → clarification path | 15.11 |
-| UNRECOGNIZED_NOISE | discard silently | 15.8 |
-| nothing pending | EXPAND_WHY, READ_SOURCE, PIN_FOR_DESK with no active CSP, or APPROVE_PROPOSAL with no awaiting proposal → say "Nothing is pending right now." (5 words) | 15.10 |
+| INLINE_FEEDBACK | `FeedbackRouter.from_natural_language(t.text)` | 15.14 |
+| SET_MODE | `requested_mode` ≠ NONE → manual selection (component 5); NONE → clarification path | 15.13 |
+| UNRECOGNIZED_NOISE | discard silently | 15.9 |
+| nothing pending | EXPAND_WHY, READ_SOURCE, PIN_FOR_DESK with no active CSP, or APPROVE_PROPOSAL or DECLINE_PROPOSAL with no awaiting proposal → say "Nothing is pending right now." (5 words) | 15.12 |
 
-**Budget (Req 15.13).** Measured from `on_transcript` entry to dispatch call. Dev/test: Jev timeout 600 ms + ≤ 50 ms local work < 800 ms. Prod: 100 ms timeout + ≤ 30 ms < 150 ms. `contains_pin_memo` and `requested_mode` ride in the same call, so they add no round trip.
+**Budget (Req 15.15).** Measured from `on_transcript` entry to dispatch call. Dev/test: Jev timeout 600 ms + ≤ 50 ms local work < 800 ms. Prod: 100 ms timeout + ≤ 30 ms < 150 ms. `contains_pin_memo` and `requested_mode` ride in the same call, so they add no round trip.
 
 ### 15. Affect estimation (phone) and combination (backend)
 
@@ -1338,7 +1337,7 @@ class OllamaJevClient(JevClient):
 | Call site | Questions | dev/test timeout | prod timeout | Safe default |
 |---|---|---|---|---|
 | `mutation_risk` | `risk_tier`, `reversible` | 1000 ms | 150 ms | HIGH_CRITICAL, 0.0 |
-| `voice_intent` | `kinetic_voice_intent`, `is_new_request`, `contains_pin_memo`, `requested_mode` | 600 ms | 100 ms | matchers only; memo false; no new request |
+| `voice_intent` | `kinetic_voice_intent`, `is_new_request`, `contains_pin_memo`, `requested_mode` | 600 ms | 100 ms | matchers, then a new user turn; memo false |
 | `claim_derivation` | wraps all `span_entailment` calls of one claim | 1000 ms | 300 ms | SPECULATIVE_EXTRAPOLATION |
 | `span_entailment` | `e_i_j` per (proposition, span) | 1000 ms | 300 ms | probability 0.0 (citation removed) |
 | `pin_memo` (in `voice_intent` batch) | `contains_pin_memo` | 1000 ms | 300 ms | false |
@@ -1715,7 +1714,7 @@ Defined in component 18 (`JevQuestion`, `JevChoiceResult`, `JevScoreResult`, `Je
 {"model":"tev1","state":{"text":"pin that, it's about the prod rollout"},
  "questions":{"kinetic_voice_intent":{"type":"choice","instructions":"Which action does the user want?",
                 "criteria":{"EXPAND_WHY":null,"READ_SOURCE":null,"PIN_FOR_DESK":null,"APPROVE_PROPOSAL":null,
-                            "INLINE_FEEDBACK":null,"SET_MODE":null,"UNRECOGNIZED_NOISE":null}},
+                            "DECLINE_PROPOSAL":null,"INLINE_FEEDBACK":null,"SET_MODE":null,"UNRECOGNIZED_NOISE":null}},
               "is_new_request":{"type":"noul","instructions":"Is this a new question or request rather than a command?"},
               "contains_pin_memo":{"type":"score","instructions":"How much note content beyond the command?",
                 "criteria":["no memo","a few words of context","a clear note","a detailed note"]}}}
@@ -2906,9 +2905,9 @@ The earcon half of item 7 in the property brief is written as Property 50, so th
 
 ### Property 31: Voice intent thresholds and single clarification
 
-*For all* Transcripts with `during_bot` = false, active CSPs (or none), pending-proposal states, and generated `kinetic_voice_intent` distributions (or classifier failure), the Voice_Intent_Resolver *shall* dispatch the classifier's top option only when its probability is 0.80 or higher, and otherwise *shall* apply only `is_stop_phrase()` and then `is_digest_request()`; an APPROVE_PROPOSAL dispatch *shall* reach the Mutation_Risk_Gate as a `hitl.answer` with decision APPROVE and surface VOICE and *shall* never call `MutationExecutor.execute` directly; and *for all* sequences of Transcripts within one user turn and its 5 s retry window, "Say again?" *shall* be spoken at most once.
+*For all* Transcripts with `during_bot` = false, active CSPs (or none), pending-proposal states, and generated batch answers (any `kinetic_voice_intent` distribution and any `is_new_request` probability, or a classifier failure), the Voice_Intent_Resolver *shall* dispatch the classifier's top option only when its probability is 0.80 or higher; otherwise it *shall* apply `is_stop_phrase()` and then `is_digest_request()`, and when neither matches it *shall* start a new user turn exactly when `is_new_request` is 0.80 or higher or the classifier failed, and speak "Say again?" otherwise; an APPROVE_PROPOSAL or DECLINE_PROPOSAL dispatch *shall* reach the Mutation_Risk_Gate as a `hitl.answer` with decision APPROVE or DECLINE and surface VOICE and *shall* never call `MutationExecutor.execute` directly; a new user turn *shall* execute no mutation without the Mutation_Risk_Gate; and *for all* sequences of Transcripts within one user turn and its 5 s retry window, "Say again?" *shall* be spoken at most once.
 
-**Validates: Requirements 15.2, 15.3, 15.4, 15.5, 15.6, 15.9**
+**Validates: Requirements 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.10, 15.11, 15.16**
 **Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** injected
 
 ### Property 32: tev1 voice-intent accuracy meets its minimum
@@ -3181,12 +3180,12 @@ tasks.md carries the tier on each task as a `_Tier: N_` line. `python -m capme_v
 
 | Test | Setup | Checks | Req. |
 |---|---|---|---|
-| Kinetic turn end to end | Scripted fake LLM_Provider replaying CSP stream fixtures (valid, malformed, version-mismatched, slow); real `tev1` | Draft earcon before validation; `say(bluf_headline, key=message_id)`; retries and SYSTEM_ERROR; voice intent dispatch | 2.6–2.11, 4.1, 15.1–15.6 |
+| Kinetic turn end to end | Scripted fake LLM_Provider replaying CSP stream fixtures (valid, malformed, version-mismatched, slow); real `tev1` | Draft earcon before validation; `say(bluf_headline, key=message_id)`; retries and SYSTEM_ERROR; voice intent dispatch | 2.6–2.11, 4.1, 15.1–15.7 |
 | HIGH_CRITICAL desk approval | Playwright against the Desktop_Client and a test backend | Kinetic deferral, desk hydration order, confirm enabled only after 2 s, a single execution, VOICE and TAP approvals rejected | 13.8–13.10, 14.15, 22.6, 22.7 |
 | Android instrumentation | Device or emulator test under `tests/unit/android` | Earcon first-sample time and durations; outbound `mode.state` frames contain only the allowed keys | 9.1, 9.8, 9.9, 16.4, 16.6 |
 | WS reconnect and replay | Fault-injecting proxy that drops, delays, duplicates, and cuts connections | Journal replay order, re-acks, no double processing, Desktop_Client reconnect interval | 3.4–3.8, 22.4 |
 
-Latency checks (Req 2.6, 7.12, 8.10, 15.13) run as benchmark tests on the reference hardware of component 17. They are not property tests.
+Latency checks (Req 2.6, 7.12, 8.10, 15.15) run as benchmark tests on the reference hardware of component 17. They are not property tests.
 
 ### How results feed the Showcase_Report
 
