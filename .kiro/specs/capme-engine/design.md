@@ -3049,3 +3049,148 @@ The earcon half of item 7 in the property brief is written as Property 50, so th
 
 **Validates: Requirements 1.5, 9.10**
 **Oracle:** METAMORPHIC/IDEMPOTENT · **Language:** TypeScript + Kotlin · **Classifier:** none
+
+## Error Handling
+
+| Failure | Detection | Behaviour | Req. |
+|---|---|---|---|
+| LLM error or 30 s token timeout | Provider exception; no token within 30 s of the request or of the previous token | Counts as a failed attempt against the 2-retry limit. After the last attempt: `notice(LLM_UNAVAILABLE)`, no `csp.ready` for the turn | 2.9, 2.11 |
+| CSP parse failure | JSON decode error in `CspStreamScanner.finish` or validator step 1 | Log `message_id`, reason, retry count; regenerate under the same `message_id` (D-2). Final failure: SYSTEM_ERROR PARSE_FAILURE, "I couldn't read that response. Please retry." | 1.18, 2.9, 2.10, 2.12 |
+| Schema failure | pydantic validation, per-field during streaming and in full; includes headline word count and speech duration, dangling span references | Failing field is not released; regenerate. Final failure: SYSTEM_ERROR SCHEMA_FAILURE, "That response was malformed. Please retry." | 1.14, 1.19, 2.5, 2.9, 2.10, 10.1, 10.2 |
+| Version mismatch | Validator step 2: regex, MAJOR equality, MINOR minimum | Treated as a validation failure and retried. Final failure: SYSTEM_ERROR VERSION_MISMATCH | 1.2, 1.3, 2.9 |
+| Retries exhausted | Retry counter reaches 2 | SYSTEM_ERROR CSP for the last failure kind (SCHEMA_FAILURE for Req 10.1/10.2 failures), fresh `message_id`, null `earcon_cue`; no `earcon.cue` for that `message_id`; clients discard any cue whose CSP carries `system_error`; no further LLM request for the turn | 1.20, 2.7, 2.10, 9.14 |
+| Source missing or non-UTF-8 span | SourceStore lookup miss, or UTF-8 decode error while splicing `[byte_start, byte_end)` | SCHEMA_FAILURE (enters the retry path) | 1.10, 1.12 |
+| Invalid `valid_from`/`valid_to` | Both present and `valid_from ≥ valid_to` | SCHEMA_FAILURE | 12.3 |
+| Jev not ready (warm-up pending) | `JevClient.ready` is false | `evaluate` raises `NotReady` with no network I/O; call site applies its safe default; `/api/status` reports `classifier_ready: false` with the reason (notice code `CLASSIFIER_NOT_READY`) | 21.12, 21.13 |
+| Jev call timeout | Per-site timeout in `callsites.call` (component 18 table) | Call-site safe default: HIGH_CRITICAL and `reversible` 0.0, matchers only, SPECULATIVE_EXTRAPOLATION, entailment 0.0, memo/superseded/contradiction false, feedback unclassified, phone affect unchanged | 21.16, 21.17 |
+| Jev batch failure | Transport error or malformed answer for any question in the batch | Safe default for every question in the batch | 21.6 |
+| Degraded question | JEV_EVAL accuracy below the component 18 minimum, fewer than 50 examples, or `jev_degraded.json` missing or unparsable (then every question) | Safe default replaces every classifier result for the question; listed in `/api/status`; JEV_EVAL event with outcome CAUGHT_BUG | 21.21, 21.23, 21.24 |
+| Ollama down or `tev1` missing at startup | Warm-up fails; `GET /api/tags` lacks `tev1` | Backend starts, reports not ready with reason, retries warm-up every 30 s, safe defaults meanwhile | 21.14 |
+| Hosted Jev provider in dev/test | Settings check at startup | Refuse to start, naming the conflicting setting | 21.8 |
+| Audio unavailable or `VoiceGateway.say` error | Exception from `say`, or no connected audio session at release | `csp.ready` still sent; `notice(AUDIO_UNAVAILABLE)` | 4.9 |
+| Stop during a turn | `is_stop_phrase()` true, or `control` stop | `VoiceGateway.interrupt()`; cancel the in-flight LLM request; no further `csp.ready` or `earcon.cue` for the turn; Transcript not forwarded to the Voice_Intent_Resolver | 4.6 |
+| Pause during a turn | `control` pause without a later resume | `interrupt()` once; no `say` calls until resume; `csp.ready` continues | 4.7 |
+| Mutation_Risk_Gate unavailable | Exception in `classify_risk`, `route`, or its L3 write | Defer with `defer_reason` GATE_UNAVAILABLE; no execution | 13.19 |
+| Rejected or late `hitl.answer` | Component 12 checks | Wrong surface or connection for HIGH_CRITICAL: `notice(HITL_APPROVAL_REJECTED)`, proposal stays deferred. Already decided: `notice(HITL_ALREADY_DECIDED)`, no state change | 13.9, 13.18 |
+| Continuity_Ledger write failure | L3 transaction raises | Roll back; entry unchanged; `notice(LEDGER_WRITE_FAILED)`; no `ledger.update` | 14.4 |
+| Terminal-state transition request | Guarded `UPDATE … WHERE status = 'PINNED_UNRESOLVED'` changes zero rows | `TransitionRejected`; row byte-identical | 14.13, 14.14, 14.17 |
+| WS disconnect (server side) | Socket close or send error | Journal rows stay in L3 until acked; on reconnect, replay in `seq` order before any new envelope | 3.5, 3.6 |
+| WS disconnect (client side) | Close not initiated by the user | Desktop_Client: disconnected banner, approve and confirm controls disabled, retry every ≤ 5 s with the same token. Both clients keep their journal (IndexedDB, Room L2) and resend it in order before new envelopes | 3.5, 3.7, 22.4 |
+| Protocol version mismatch | `v` ≠ supported version | Ack, discard payload; bridge sends `notice(PROTOCOL_VERSION_MISMATCH)` | 3.4, 3.10 |
+| Invalid payload | Known `type`, payload fails its schema | Ack, discard; bridge sends `notice(INVALID_PAYLOAD)` | 3.4, 3.11 |
+| Invalid envelope | Not a JSON object with correctly typed `v`, `id`, `type`, `ts`, `payload`, or `id` not a UUIDv4 | Discard without ack; bridge sends `notice(INVALID_ENVELOPE)` | 3.4, 3.12 |
+| Duplicate envelope | `id` already in the processed set | Discard without reprocessing; re-ack | 3.8 |
+| Unknown event type | `type` not in the catalogue | Ack and ignore | 3.9 |
+| TLS certificate or key missing | `ssl.SSLContext` load at startup | Refuse to start, naming the item; no plain-HTTP listener | 22.2 |
+| Bearer token missing or short at startup | Unset, empty, or < 32 characters | Refuse to start, naming the condition; no secret printed | 23.7 |
+| Invalid token on a request | `BearerAuthMiddleware`, constant-time compare | HTTP 401 before any handler; WebSocket upgrade denied | 23.1, 23.2, 23.3 |
+| Secrets file tracked by git | `git ls-files --error-unmatch <path>` exits 0 | Refuse to start | 23.7 |
+| Langfuse unreachable or keys unset | Missing keys, SDK error, or no response within 10 s | `submit_langfuse_trace` returns null; event logged with `langfuse_trace_id` null; hook continues | 24.30 |
+| MCP tool error | Tool returns `ToolError {code, message}` (message redacted) | PreTaskExec: exit 2 (fail closed). PostTaskExec: `safe()` records the error, later calls still run, gate FAILED | 24.17, 24.19, 24.22, 24.23 |
+| Hook crash or timeout | Unexpected exception; hook killed by its timeout | `pre`: exit 2. `post`: FAILED with the exception class, or the pessimistic "gate in progress" FAILED written first (V-5) stays | 24.15, 24.21, 24.23 |
+| Task absent from Tier_Registry | Registry lookup miss | Treated as Tier 2; warning naming the task ID | 24.13 |
+| Tier_Registry missing or unparsable | `read_json` fails | PreTaskExec exit 2 naming the file | 24.14 |
+| Gate_Status_File unparsable | Parse error (an absent file records no statuses) | PreTaskExec exit 2 naming the file | 24.14, 24.15 |
+| Stage 0 contradiction | `run_stage0_consistency` returns `consistent: false` | Exit 2 printing the clause pair and Allen relations as a spec error; STAGE0_CONTRADICTION event with outcome CAUGHT_BUG | 24.16, 24.17 |
+| Red-state stub check failure | A stub at `refs/capme/stubs/<task_id>` does not raise NotImplementedError | Exit 2 naming each failing stub | 24.18 |
+| Harness tampering | SHA-256 mismatch, missing file, or extra file under the task's harness directory | Harness still runs for the log; `harness_tampered: true`, `passed: false`, gate FAILED, noted in stage 3 and 4 `notes` | 24.4, 24.23 |
+| Out-of-scope Builder change | `scope.out_of_scope` over `base..head` (V-2, V-6) | FAILED regardless of other results; out-of-scope files listed first in hook output | 4.10, 24.24 |
+| Mutation tool crash or zero mutants | Runner returns `ToolError`; `mutants_total == 0` | Gate FAILED; the temporary worktree is discarded, so no mutant reaches `src/` (V-3) | 24.23 |
+| Vanilla agent failure or no runnable suite | No Pre_Fix_Snapshot, barrier view not buildable, zero collected tests, or budget spent with no suite | VANILLA_BASELINE summary event with comparison fields null and the reason in `notes`; gate status unchanged | 26.4, 26.7 |
+| Arbiter result rejected or budget exhausted | Changed files do not match the resolution; agent error; budget spent without `resolve` | Status stays ARBITRATING and blocks later tasks; hook output asks the user to re-run `hook arbitrate <task_id>` | 24.27 |
+| Incomplete Verification_Log tail | Last byte is not a newline (checked under the lock) | Append refused with `LOG_TAIL_INCOMPLETE`; file left untouched until the user repairs it | 25.2, 25.3, 25.12 |
+| Schema-invalid event | `parse_event` validation error | `ToolError("SCHEMA")`; zero bytes written | 25.4 |
+| Duplicate `event_id` | ID index lookup under the lock | `ToolError("DUPLICATE_EVENT_ID")`; zero bytes written | 25.5 |
+
+**Safe-failure rule.** Every failure on a risk or truth path resolves to the safe outcome, never to a guess. A failed or slow risk classification gives HIGH_CRITICAL with `reversible` 0.0. A failed entailment or derivation gives SPECULATIVE_EXTRAPOLATION and removes the citation. Any doubt about a HITL_Proposal (gate error, timeout, wrong surface) leaves it deferred with no execution. Any doubt in the verification pipeline (tool error, crash, tampering, zero mutants, unreadable state file) gives a FAILED gate or a blocking exit 2. No failure path can clear CONFLICT_DETECTED (Req 11.16) or mark a task PASSED.
+
+**User-visible reporting.** Clients learn of backend failures only through `notice` codes from component 3: `LLM_UNAVAILABLE`, `AUDIO_UNAVAILABLE`, `LEDGER_WRITE_FAILED`, `HITL_APPROVAL_REJECTED`, `HITL_ALREADY_DECIDED`, `CLASSIFIER_NOT_READY`, `PROTOCOL_VERSION_MISMATCH`, `INVALID_PAYLOAD`, and `INVALID_ENVELOPE`. CSP failures reach the user as the fixed SYSTEM_ERROR headlines. Startup refusals name the failing condition or item, never a secret value. All error text in logs, `notice` payloads, `ToolError` messages, Verification_Log events, and Langfuse traces passes through `redact` first (Req 23.8, 23.9).
+
+## Testing Strategy
+
+Two kinds of test work together. Example-based unit and integration tests, written by the Builder, check concrete scenarios, error paths, and wiring. Property-based tests in the locked harness, written by the Verifier_Compiler, check the Correctness Properties over generated inputs. Unit tests should not try to re-cover the input space the properties already cover. They focus on specific examples, integration points, and the error rows of the Error Handling table.
+
+### Test layers
+
+| Layer | Location | Written by | Gate use |
+|---|---|---|---|
+| Unit tests | `tests/unit/{python,desktop,android}` | Builder | Tier 1 gate (Req 24.26). The Tier 0 gate runs type checks and lint only (Req 24.25) |
+| Locked property harness | `tests/properties/{python,desktop,android}/<task_id>/` | Verifier_Compiler | Tier 2 gate together with the hardened Mutation_Gate (Req 24.22, 24.23); `ui-layout` Tier 0 tasks also run the Property 21 viewport harness (Req 24.25) |
+| Vanilla suites | `verification/vanilla/<task_id>/` | Vanilla_Baseline_Agent | Comparison only; never read by gate logic (Req 26.6, 26.7) |
+| Jev eval sets | `verification/jev_eval/<question>.jsonl` | Maintained by hand; Arbiter_Agent label proposals go in `DISPUTE_RESOLUTION.md` and are applied by hand, because its write allow-list excludes `verification/` | Classifier readiness and degradation (Req 21.21–21.24) |
+| Integration tests | `tests/unit/python/integration` (marked `integration`) | Builder | Run with the Tier 1 unit-test step |
+
+### Property-based testing configuration
+
+| Library | Language | Configuration |
+|---|---|---|
+| Hypothesis (version pinned) | Python | `max_examples=200`; 1000 for Properties 9–13, 23–27, and 44 (risk, conflict, and redaction paths). Gate profile `capme-gate` sets `derandomize=True` and `database=None`, and the gate also passes `--hypothesis-seed=seed_for(task_id, attempt)`; an explicit seed overrides `derandomize` ([Hypothesis API reference](https://hypothesis.readthedocs.io/en/latest/reference/api.html)), so the seed recorded in the event `notes` replays the run. `deadline=None`, which the `tev1` tests need because classifier calls exceed the default 200 ms deadline |
+| fast-check | TypeScript | `numRuns: 200` through `checkProperty` in `_telemetry.ts`, with the gate seed |
+| Kotest property | Kotlin | `iterations = 200` through `capmeCheck` in `CapmeProp.kt`, with the gate seed |
+
+- Each Correctness Property is implemented by exactly one property-based test per language it names. Properties 18–22 and 50 have a TypeScript and a Kotlin test.
+- Each test carries the tag comment `# Feature: capme-engine, Property N: <name>` (`//` in TypeScript and Kotlin).
+- The libraries are used as provided. No property-testing framework is written from scratch.
+- Property 22 and the client compiler unit tests share JSON fixtures in `tests/unit/fixtures/render/`, each holding `input` and `expected_plan`.
+
+### Classifier testing rule
+
+| Mode | Properties and tests | How |
+|---|---|---|
+| `tev1` (real model) | Property 32; Jev-behaviour integration tests (warm-up and readiness, response mapping against live answers, the eval runner) | `OllamaJevClient` against local Ollama. A session-scoped fixture warms `tev1` once, before the first classifier test. No mocks or recorded responses (Req 24.34) |
+| Injected through `JevClient` | Properties 13, 14, 23, 24, 25, 31, 34, 35, 42, 43 | A `JevClient` test double returns generated answers, errors, timeouts, and the not-ready state (Req 24.35) |
+| None | Every other property | No classifier involved |
+
+Prerequisite for `tev1` tests: Ollama 0.35 or later running at `OLLAMA_HOST`, with `ollama pull tev1` done. If Ollama is unreachable or `tev1` is missing, a `tev1` test fails with outcome ERROR and the gate is FAILED. The locked conftest turns any skip of a `tev1` test into a failure. The Vanilla_Baseline_Agent follows the same rule (Req 26.19).
+
+### Mutation testing
+
+| Language | Tool |
+|---|---|
+| Python | mutmut 2.5.x (pinned; patch-file scoping) |
+| TypeScript | StrykerJS with the vitest runner |
+| Kotlin | PIT through `pl.droidsonroids.pitest` |
+
+- Scope: changed lines of `base..head` under `src/`, applied by one normaliser for all three tools (V-4). Runs happen in a temporary worktree (V-3).
+- Tier 2 threshold: hardened kill rate ≥ 0.85 (Req 24.23).
+- Zero counted mutants, or a tool crash, gives FAILED (Req 24.23).
+- The vanilla arm runs the same tools on the same diff and records `vanilla_mutation_kill_rate` for comparison only (Req 26.9).
+
+### Tier assignment
+
+tasks.md carries the tier on each task as a `_Tier: N_` line. `python -m capme_verification.tiers sync` generates the Tier_Registry from it, so tasks.md is the only place a tier is set.
+
+| Component | Tier |
+|---|---|
+| CSP validator, CSP stream scanner | 2 |
+| Wire_Protocol journal and deduplication | 2 |
+| Allen_Verifier; Belnap_Verifier and claim derivation | 2 |
+| Graph_Pruner, Viewport_Verifier (both ports) | 2 |
+| Mutation_Risk_Gate, Double_Confirmation_Dialogue | 2 |
+| Continuity_Ledger | 2 |
+| Voice_Intent_Resolver dispatch | 2 |
+| Feedback_Router epistemic firewall; L5 calibration label filter | 2 |
+| Affect combination (backend); privacy perimeter (phone) | 2 |
+| Redaction; Verification_Log writer; gate logic; Showcase_Report generator | 2 (the first three are checked in the bootstrap self-verification task) |
+| REST handlers, configuration loading, Jev client response mapping | 1 |
+| PersonalKnowledgeModel sync, Langfuse client | 1 |
+| Desktop_Client and Android_App WebSocket clients | 1 |
+| UI components, styles, static assets, docs | 0 (tasks tagged `ui-layout` also run the Rectangle Algebra viewport properties) |
+
+### Integration and end-to-end tests
+
+| Test | Setup | Checks | Req. |
+|---|---|---|---|
+| Kinetic turn end to end | Scripted fake LLM_Provider replaying CSP stream fixtures (valid, malformed, version-mismatched, slow); real `tev1` | Draft earcon before validation; `say(bluf_headline, key=message_id)`; retries and SYSTEM_ERROR; voice intent dispatch | 2.6–2.11, 4.1, 15.1–15.6 |
+| HIGH_CRITICAL desk approval | Playwright against the Desktop_Client and a test backend | Kinetic deferral, desk hydration order, confirm enabled only after 2 s, a single execution, VOICE and TAP approvals rejected | 13.8–13.10, 14.15, 22.6, 22.7 |
+| Android instrumentation | Device or emulator test under `tests/unit/android` | Earcon first-sample time and durations; outbound `mode.state` frames contain only the allowed keys | 9.1, 9.8, 9.9, 16.4, 16.6 |
+| WS reconnect and replay | Fault-injecting proxy that drops, delays, duplicates, and cuts connections | Journal replay order, re-acks, no double processing, Desktop_Client reconnect interval | 3.4–3.8, 22.4 |
+
+Latency checks (Req 2.6, 7.12, 8.10, 15.13) run as benchmark tests on the reference hardware of component 17. They are not property tests.
+
+### How results feed the Showcase_Report
+
+- Every gate run logs its events through `log_oracle_event`: stage 0, stage 3 per oracle, stage 4 for the Mutation_Gate, and stage 6 for arbitration.
+- Each Tier 2 task gets one VANILLA_BASELINE summary event per attempt (Req 25.10).
+- Each Jev evaluation run adds one JEV_EVAL event per question (Req 21.24).
+- After the last task, `fetch-costs` refreshes the Langfuse cost snapshot. `generate_showcase_report` then writes `verification/log/summary_report.md` from the Verification_Log and that snapshot alone (Req 26.11, 26.17).
