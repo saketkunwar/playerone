@@ -1,0 +1,1869 @@
+# Design Document: CAPME Engine
+
+## Overview
+
+CAPME (Context-Adaptive Presentation & Modality Engine) turns every language-model response into a schema-validated Canonical Semantic Payload (CSP), enriches it with deterministic epistemic checks, and projects it onto one of six Render_Cells (3 Cognitive_Modes × 2 Device_Classes). The backend owns generation, verification, risk gating, memory, and learning. The two clients (Desktop_Client web app and Android_App) own rendering, earcons, mode detection, and, on the phone, affect sensing.
+
+CAPME is a native stack. The only reused code is the vendored audio transport in `transport/` (Req intro, Req 4). Per `transport/README.md`, CAPME treats that layer as a dependency service:
+
+| CAPME needs | Vendored component | Interface used by CAPME |
+|---|---|---|
+| Speak `bluf_headline` | `VoiceGateway.say(text, key)` | Python async, returns `Future[bool]` |
+| Interrupt current utterance | `VoiceGateway.interrupt()` | Python async |
+| Receive ASR transcript | `VoiceGateway.on_transcript` | `Transcript(text, turn_seq, during_bot)` |
+| Gap detection, barge-in, dedupe by key | `SpeechQueue` (0.6 s gap) | used unmodified (Req 4.4) |
+| Stop and digest matchers | `is_stop_phrase()`, `is_digest_request()` in `speech.py` | pure functions |
+| Pipecat pipeline (Silero VAD → Whisper → Kokoro over SmallWebRTC) | `voice/pipeline.py` `register_voice_routes`, `run_call` | `POST/PATCH /api/offer` |
+| Android full-duplex WebRTC | `BridgeRtcClient.join(baseUrl, token)` | Kotlin suspend |
+| Mute / PTT / speaker state | `VoiceCallService.voiceState` | `StateFlow<LiveVoiceState>` |
+| Android call integration | `telecom/*` | Android Telecom API |
+| Android WebSocket with reconnect | `VoiceBridgeWebSocket` | Kotlin, see D-9 |
+
+Everything above `VoiceGateway` (CSP compilation, Jev routing, formal verifiers, HITL gate, Wire_Protocol semantics) is CAPME-native code.
+
+### Key design decisions
+
+| ID | Decision | Rationale | Traces to |
+|---|---|---|---|
+| D-1 | Python 3.12 backend on FastAPI + asyncio | The vendored Pipecat pipeline and `VoiceGateway` are Python and must run in-process with the CAPME_Bridge. | Req 4 |
+| D-2 | The backend pre-assigns `message_id` per user turn and the LLM must echo it | `message_id` is streamed after `epistemic_summary`, but the draft `earcon.cue` needs it first. Reusing one id across retries of a turn lets the verified cue supersede the draft through `(message_id, cue)` dedupe. | Req 1.4, 1.5, 2.6, 2.8, 9.10 |
+| D-3 | Hand-written incremental JSON scanner emits each completed top-level field | Allows per-field validation before release and extraction of `earcon_cue` from the first few tokens. | Req 2.4–2.7 |
+| D-4 | Graph_Pruner, Viewport_Verifier, and Presentation_Compiler run on the clients, implemented twice (TypeScript, Kotlin) from one rendering spec and tested against the same JSON fixtures | The compiler is client-side by definition and needs the live viewport; the 1 ms budgets rule out a backend round trip. Shared fixtures keep the two ports equivalent. | Req 6, 7, 8 |
+| D-5 | Kinetic Render_Cells are realised by a backend `KineticRenderer` | In Kinetic mode every output is speech, and speech is produced by `VoiceGateway` on the backend. | Req 6.4, 6.5 |
+| D-6 | Claim derivation = Jev Bool `span_entails_claim` per (proposition, span) + deterministic set logic | Jev returns classifications only; set containment and every threshold stay in deterministic code. | Req 11.1–11.7, 21.20 |
+| D-7 | Mutation_Risk_Gate is a pure function of the proposal, its classification, Critical_Scopes, and the Render_Cell | No affect or mood input can reach the risk path, and the function is directly property-testable. | Req 13.5, 13.6, 16.15 |
+| D-8 | L3 and L4 are two SQLite files; no vector DB in v1 | Single user, keyed and time-range lookups, and FTS5 for source retrieval meet the 50 ms / 200 ms budgets without another service. | Req 20.6, 20.7, 20.9 |
+| D-9 | Android keeps `VoiceBridgeWebSocket` for socket and reconnect, with a CAPME `WireSession` layer on top for journal, dedupe, and validation, plus one small `transport-layer` task | The vendored client acks every Moshi-parsable envelope (including `ack`) before validation and journals only unsent messages. Req 3.4, 3.5, and 3.12 need caller-controlled acks and raw access. | Req 3.4–3.12, 4.10 |
+| D-10 | All CAPME code, including the Desktop_Client and Android_App, lives under `src/` | The PostTaskExec_Hook fails any Builder change outside `src/` and `tests/unit/`. | Req 24.24 |
+| D-11 | Vendored Python is loaded through an import shim, not edited | `pipeline.py` uses package-relative imports (`..bridge.speech`, `..config`) from its original repo. A loader that registers a `voice_bridge` package in `sys.modules` satisfies them without touching `transport/`. | Req 4.4, 4.10 |
+| D-12 | Speech start/stop and user-turn timing reach clients as `notice` events with codes `SPEECH_STARTED`, `SPEECH_ENDED`, `USER_TURN_STARTED`, `CLARIFICATION` | Keeps the Wire_Protocol catalogue of Req 3.2 unchanged while giving clients the timing they need for node pulsing and the phone affect formulas. | Req 3.2, 10.5, 16.1 |
+
+### Design extensions flagged for review
+
+These are additions the requirements do not forbid but do not name. Each is the smallest change that makes a requirement implementable.
+
+| Extension | Needed for |
+|---|---|
+| Optional node fields `label`, `concept_key`, `valid_from`, `valid_to`; optional edge `kind` (`DEFAULT` or `PRECEDES`) | Display text, L2 salience keys (Req 18.3), Allen labels on TEMPORAL_TIMELINE bridges (Req 7.8), `precedes` edges (Req 12.5) |
+| Optional top-level CSP field `glossary` (list of {`concept_key`, `definition`} with at most 25 words each) | A place for the definitions requested under Req 18.7 |
+| Optional claim field `confidence` (computed by the pipeline; any LLM value discarded) | The "confidence values" in the truth-bearing state of Req 17.6 and 17.13 |
+| REST endpoints for pin, resolve, reconciliation accept/decline, policy revert, interactions, sources | Actions the Wire_Protocol catalogue does not carry (Req 14.5, 14.10, 17.12, 19.7, 19.8) |
+| Jev Bool `is_new_request` in the voice-intent batch (**requirements gap**) | Req 15 sends every non-command Transcript to "Say again?", so a spoken question could never start a CSP turn. Recommended fix: add a Req 15 criterion for this path. |
+| Grammar-trigger convention `mapped_action_id = DECLINE_PROPOSAL` | Req 15.1 has no voice decline intent; the system prompt asks the LLM to add this trigger whenever `hitl_proposal` is present, so a spoken "no" can decline (Req 13.17). |
+
+## Technology Stack
+
+| Area | Choice | Rationale |
+|---|---|---|
+| Backend runtime | Python 3.12, asyncio, FastAPI, uvicorn (with `websockets`) | D-1. FastAPI already hosts the vendored `/api/offer` routes. |
+| Schemas | pydantic v2 models for CSP, Wire_Protocol, ledger, feedback | One model per contract gives validation, JSON Schema export (used in the LLM system prompt), and canonical serialization (Req 1.21, 1.22, 3.13). |
+| L1 memory | In-process `dict`s keyed by `session_id` (backend); Kotlin in-memory state holders (phone) | Req 20.1: cleared on session end; ≤ 5 ms. |
+| L2 memory | Android Room (SQLite) database `capme_l2.db` | Req 20.2: survives restart; ≤ 20 ms. |
+| L3 memory | SQLite in WAL mode via `aiosqlite`, file `data/capme_l3.db` | Req 20.6: durable, transactional state transitions (ledger guard, journal), ≤ 50 ms. |
+| L4 memory | Second SQLite database `data/capme_l4.db` (WAL) with FTS5 | Req 20.7. Bi-temporal spans need range queries on (`entity_key`, `claim_predicate`), which B-tree indexes serve directly. Source retrieval in v1 is lexical over a single user's corpus, which FTS5 (BM25) handles. A vector DB would add a service, a model dependency, and an operational surface for no v1 requirement. Revisit if semantic retrieval is added. |
+| LLM | `LLMProvider` protocol; `AnthropicProvider` on the official `anthropic` Python SDK with `messages.stream` | Req 2.1, 2.2. Model from `CAPME_LLM_MODEL`, max tokens from `CAPME_LLM_MAX_TOKENS` (default 4096). |
+| Jev_Classifier | `httpx.AsyncClient` to `{OLLAMA_HOST}/v1/systemone`, model `tev1` | Req 21.7. Request body `{model, state, questions}`; question types `choice`, `score`, `noul` ([Databricks System One reference](https://learn.microsoft.com/azure/databricks/machine-learning/model-serving/query-systemone-models)). |
+| Desktop_Client | TypeScript 5, React 18, Vite; Web Audio API; IndexedDB for the client journal | Req 9.2, 22. Built to static assets served by FastAPI. |
+| Android_App | Kotlin 2, Jetpack Compose, OkHttp, Moshi, Room, Google Play Services Activity Recognition (Transition API), `AudioTrack` | Req 5, 9.1, 16. Reuses the vendored Kotlin sources unmodified except for the D-9 `transport-layer` task. |
+| Property testing (Part 2 detail) | Hypothesis (Python), fast-check (TypeScript), Kotest property (Kotlin) | Req 24.29 |
+
+### Android package constraint
+
+The vendored Kotlin sources are in package `com.example` and reference `com.example.MainActivity` and `com.example.ui.call.IncomingCallActivity`. The Android_App therefore uses Kotlin namespace `com.example` (application id `ai.capme.android`), provides those two activities, and puts CAPME code under `com.example.capme.*`. The vendored directory is added as an extra source set (`sourceSets["main"].kotlin.srcDir("../../../transport/audio/android")`) so it compiles unmodified. The backend implements only the parts of the vendored `VoiceBridgeApiService` that `BridgeRtcClient` calls (`POST /api/offer`, `PATCH /api/offer`).
+
+### D-9 `transport-layer` change to `VoiceBridgeWebSocket`
+
+One task tagged `transport-layer` makes these backward-compatible changes and nothing else:
+
+1. Constructor flag `autoAck: Boolean = true`. CAPME passes `false` and acks after envelope-shape validation (Req 3.4, 3.12).
+2. `incomingRaw: SharedFlow<String>` emitting each received text frame before Moshi parsing, so defaults such as `ts = now()` cannot mask a missing field (Req 3.12).
+3. Never auto-ack an envelope whose `type` is `ack` (Req 3.4).
+4. `fun send(envelope: Envelope): Boolean` overload so the caller controls `id` for journaling (Req 3.5).
+
+### Repository layout
+
+```
+playerone/
+├── src/
+│   ├── capme/                      # backend (Python package)
+│   │   ├── app.py                  # FastAPI factory, lifespan (startup checks, warm-up)
+│   │   ├── main.py                 # uvicorn entry: bind resolution, TLS
+│   │   ├── config.py               # Settings (env + secrets file)
+│   │   ├── csp/                    # models.py, validator.py, errors.py, sources.py,
+│   │   │                           # stream_scanner.py, pipeline.py, prompts.py, headline.py, earcon_rule.py
+│   │   ├── llm/                    # provider.py (protocol), anthropic_provider.py
+│   │   ├── bridge/                 # envelope.py, events.py, server.py (WS), journal.py,
+│   │   │                           # sessions.py, rest.py, kinetic_renderer.py
+│   │   ├── audio/                  # vendor_loader.py (D-11), adapter.py, voice_config.py
+│   │   ├── epistemic/              # propositions.py, derivation.py, belnap.py, allen.py, conflicts.py, glance_select.py
+│   │   ├── hitl/                   # scopes.py, risk.py, gate.py, dialogue.py, executor.py
+│   │   ├── ledger/                 # ledger.py
+│   │   ├── voice/                  # intent.py
+│   │   ├── affect/                 # combine.py
+│   │   ├── feedback/               # router.py
+│   │   ├── evolution/              # bandit.py, salience.py, pkm.py, prompt_versions.py,
+│   │   │                           # regression_suite.py, calibration.py, versions.py, questions.py
+│   │   ├── memory/                 # l1.py, l3.py, l4.py, migrations/{l3,l4}/*.sql
+│   │   ├── jev/                    # client.py, ollama.py, callsites.py, calibrated.py, eval.py
+│   │   └── security/               # auth.py, bind.py, startup.py, redact.py
+│   ├── capme_verification/         # Verification_MCP server (detailed in Part 2)
+│   ├── desktop/                    # Desktop_Client (Vite project)
+│   │   ├── package.json, vite.config.ts, tsconfig.json
+│   │   └── src/{main.tsx, wire/, mode/, compiler/, pruner/, viewport/, allen/,
+│   │            earcon/, cells/, components/, diff/, ledger/, feedback/}
+│   └── android/                    # Android_App (Gradle project)
+│       ├── settings.gradle.kts, build.gradle.kts
+│       └── app/src/main/kotlin/com/example/
+│           ├── MainActivity.kt, ui/call/IncomingCallActivity.kt
+│           └── capme/{wire, mode, affect, earcon, compiler, pruner, viewport, allen, pkm, ui}
+├── transport/                      # vendored, unchanged except D-9 (transport-layer task)
+├── tests/
+│   ├── unit/
+│   │   ├── python/  desktop/  android/
+│   │   └── fixtures/render/        # shared Presentation_Compiler / pruner / viewport fixtures
+│   └── properties/                 # locked harness (Verifier_Compiler only)
+│       ├── python/  desktop/  android/
+├── verification/
+│   ├── tier_registry.json, gate_status.json
+│   ├── log/verification_log.jsonl, log/summary_report.md
+│   ├── jev_eval/<question>.jsonl
+│   └── vanilla/<task_id>/
+├── config/                         # capme.example.toml, secrets.env (git-ignored)
+└── data/                           # capme_l3.db, capme_l4.db, sources/<sha256> (git-ignored)
+```
+
+Vitest and Gradle are configured to read tests from `tests/unit/{desktop,android}` and `tests/properties/{desktop,android}` so that test code stays inside the paths the hooks allow (Req 24.24).
+
+## Architecture
+
+### Component diagram
+
+```mermaid
+flowchart LR
+  subgraph Phone["Android_App (MOBILE_PORTRAIT_TOUCH)"]
+    AMD[Mode_Detector]
+    AAE[Affect_Estimator]
+    APC[Presentation_Compiler<br/>Graph_Pruner, Viewport_Verifier]
+    AEE[Earcon_Engine AudioTrack]
+    AWS[WireSession over VoiceBridgeWebSocket]
+    ARTC[BridgeRtcClient + VoiceCallService]
+    AL2[(L2 Room: PKM, ALWAYS rules, journal)]
+  end
+  subgraph Desk["Desktop_Client (DESKTOP_LANDSCAPE)"]
+    DMD[Mode_Detector]
+    DPC[Presentation_Compiler<br/>Graph_Pruner, Viewport_Verifier]
+    DEE[Earcon_Engine Web Audio]
+    DWS[WireClient WebSocket]
+  end
+  subgraph Backend["CAPME backend (Python)"]
+    BR[CAPME_Bridge<br/>WS, REST, journal, dedupe]
+    KR[KineticRenderer]
+    CP[CSP_Pipeline]
+    LLM[LLM_Provider]
+    JC[Jev_Core]
+    AV[Allen_Verifier]
+    BV[Belnap_Verifier]
+    MRG[Mutation_Risk_Gate]
+    VIR[Voice_Intent_Resolver]
+    FR[Feedback_Router]
+    EVO[Self-evolution L1-L5]
+    CL[Continuity_Ledger]
+    L1[(L1 session dicts)]
+    L3[(L3 SQLite)]
+    L4[(L4 SQLite + FTS5)]
+    AT[Audio_Transport<br/>VoiceGateway, SpeechQueue, Pipecat]
+  end
+  ANTH[(Anthropic API)]
+  OLL[(Ollama tev1 /v1/systemone)]
+
+  AWS <-->|Wire_Protocol WSS| BR
+  DWS <-->|Wire_Protocol WSS| BR
+  ARTC <-->|SmallWebRTC audio| AT
+  BR --> CP
+  CP --> LLM --> ANTH
+  CP --> JC
+  CP --> AV
+  CP --> BV
+  CP --> MRG
+  JC --> OLL
+  MRG --> JC
+  MRG --> CL
+  AT -->|on_transcript| BR
+  BR --> VIR --> JC
+  VIR --> MRG
+  VIR --> FR
+  BR --> FR --> EVO
+  FR --> JC
+  BR --> KR --> AT
+  BR -->|say / interrupt| AT
+  CL --> L3
+  BR --> L3
+  EVO --> L3
+  EVO --> L4
+  AV --> L4
+  JC --> L4
+  CP --> L4
+  BR --> L1
+  AMD --> AWS
+  AAE --> AWS
+  AL2 --> AWS
+  DMD --> DWS
+```
+
+### Sequence: one Kinetic voice turn
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant U as User (phone, headphones)
+  participant AT as Audio_Transport
+  participant BR as CAPME_Bridge
+  participant VIR as Voice_Intent_Resolver
+  participant CP as CSP_Pipeline
+  participant LLM as LLM_Provider
+  participant J as Jev_Core (tev1)
+  participant V as Allen + Belnap
+  participant A as Android_App
+  U->>AT: speech
+  AT->>BR: on_transcript(Transcript(text, turn_seq, during_bot=false))
+  BR->>BR: is_stop_phrase? no
+  BR->>VIR: resolve(transcript)
+  VIR->>J: batch {kinetic_voice_intent, is_new_request, contains_pin_memo, requested_mode}
+  J-->>VIR: every intent p < 0.80, is_new_request = 0.93
+  VIR->>CP: start_turn(text, message_id = uuid4)
+  CP->>LLM: stream(system prompt + schema + sources)
+  LLM-->>CP: tokens {"epistemic_summary":{"earcon_cue":"CHIME_VERIFIED",...
+  CP->>BR: draft earcon_cue
+  BR->>A: earcon.cue {message_id, CHIME_VERIFIED} (draft)
+  A->>A: play earcon (first sample <= 200 ms after first token)
+  LLM-->>CP: remaining fields
+  CP->>CP: per-field validation, full validation, provenance splice
+  CP->>J: span_entails_claim batches (per claim)
+  J-->>CP: probabilities
+  CP->>V: Allen pair classification, Belnap aggregation
+  V-->>CP: dominant_derivation = CONFLICT_DETECTED, has_unresolved_conflict = true
+  CP->>BR: verified CSP (earcon_cue = ALERT_CONFLICT)
+  BR->>A: earcon.cue {message_id, ALERT_CONFLICT} (differs from draft)
+  A->>A: stop draft cue, play ALERT_CONFLICT
+  BR->>A: csp.ready {message_id, csp, render_cell = KINETIC_MOBILE}
+  BR->>AT: say(bluf_headline, key = message_id)
+  BR->>AT: say(voice_options_prompt, key = message_id + ":options")
+  AT->>U: TTS audio
+```
+
+Req 15 has no path for a spoken question that is not a command. The design adds the Bool `is_new_request` to the same batch; the exact rule and its interaction with Req 15.3–15.5 are in the Voice_Intent_Resolver component and flagged as a requirements gap.
+
+### Sequence: HIGH_CRITICAL proposal from Kinetic to desk approval
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant CP as CSP_Pipeline
+  participant J as Jev_Core
+  participant G as Mutation_Risk_Gate
+  participant CL as Continuity_Ledger
+  participant BR as CAPME_Bridge
+  participant AT as Audio_Transport
+  participant D as Desktop_Client
+  participant X as MutationExecutor
+  CP->>J: mutation_risk batch {risk_tier, reversible}
+  J-->>CP: risk_tier = MEDIUM, reversible = 0.97
+  CP->>CP: target_scope intersects Critical_Scope -> HIGH_CRITICAL
+  CP->>G: route(proposal, classification, scopes, KINETIC_MOBILE)
+  G-->>BR: RouteDecision(DEFER, HIGH_CRITICAL_DEFERRED, allowed_surfaces=[DESKTOP_DIFF])
+  BR->>CL: create(PINNED_UNRESOLVED, HIGH_CRITICAL_DEFERRED)
+  CL-->>BR: entry
+  BR->>AT: say("Pinned for desk — high-risk change queued")
+  BR-->>BR: ledger.update to connected clients
+  Note over D: later, user opens the Desktop_Client
+  D->>BR: WSS connect (bearer token)
+  BR->>D: ledger.update x N (HIGH_CRITICAL_DEFERRED first, then created_at asc)
+  D->>BR: mode.state {MODE_3_DEEP_AUDIT, DESKTOP_LANDSCAPE}
+  BR->>D: hitl.request {proposal_id, risk_tier=HIGH_CRITICAL, allowed_surfaces=[DESKTOP_DIFF]}
+  D->>D: open split diff modal, confirm disabled until both panes visible 2 s
+  D->>BR: hitl.answer {APPROVE, DESKTOP_DIFF, confirmation_step=2}
+  BR->>G: check(answer, connection = desktop, render_cell = DEEP_AUDIT_DESKTOP)
+  G->>X: execute(proposal)
+  X-->>G: ExecutionResult(ok)
+  G->>CL: transition(entry, RESOLVED)
+  BR->>D: ledger.update {entry RESOLVED}
+```
+
+### State diagram: Continuity_Ledger entry (Req 14)
+
+```mermaid
+stateDiagram-v2
+  [*] --> PINNED_UNRESOLVED: create (USER_PIN, HIGH_CRITICAL_DEFERRED,<br/>APPROVAL_TIMEOUT, GATE_UNAVAILABLE, CALIBRATION_QUESTION)
+  [*] --> DECLINED: DECLINE for a proposal with no entry (Req 13.17)
+  PINNED_UNRESOLVED --> RESOLVED: proposal approved and executed /<br/>user marks resolved / reconciliation accepted
+  PINNED_UNRESOLVED --> SUPERSEDED: pin_superseded_by_turn >= 0.90
+  PINNED_UNRESOLVED --> DECLINED: DECLINE hitl.answer /<br/>reconciliation declined
+  RESOLVED --> [*]
+  SUPERSEDED --> [*]
+  DECLINED --> [*]
+```
+
+Any request to change a terminal entry is rejected and leaves the row unchanged (Req 14.13, 14.14, 14.17).
+
+### State diagram: Double_Confirmation_Dialogue (Req 13.11, 13.12, 13.16)
+
+```mermaid
+stateDiagram-v2
+  [*] --> READING_REQUEST: MEDIUM proposal, VOICE surface active
+  READING_REQUEST --> AWAIT_FIRST_YES: request reading finished (bot stopped)
+  AWAIT_FIRST_YES --> READING_BACK: APPROVE (during_bot = false, bot not speaking)
+  AWAIT_FIRST_YES --> DECLINED: DECLINE
+  AWAIT_FIRST_YES --> TIMED_OUT: 60 s after hitl.request
+  READING_BACK --> AWAIT_SECOND_YES: read-back finished, record turn_seq_at_end
+  AWAIT_SECOND_YES --> EXECUTED: APPROVE with turn_seq > turn_seq_at_end
+  AWAIT_SECOND_YES --> DECLINED: DECLINE
+  AWAIT_SECOND_YES --> TIMED_OUT: 60 s after read-back end
+  TIMED_OUT --> [*]: defer APPROVAL_TIMEOUT
+  EXECUTED --> [*]
+  DECLINED --> [*]
+```
+
+In every state, a Transcript with `during_bot = true` or one received while `SpeechQueue.bot_speaking` is true is ignored (Req 13.12). A TAP or DESKTOP_DIFF approve from a visual Render_Cell bypasses the dialogue (Req 13.14).
+
+### Sessions and clients
+
+| Concept | Definition |
+|---|---|
+| Session | Starts when a client connects and no session is active; ends 30 min after the last client disconnects (`CAPME_SESSION_IDLE_S = 1800`). Session end clears backend L1 and THIS_ONCE overrides (Req 17.7, 20.1). |
+| Client | One WebSocket connection identified by a persistent `client_id` (UUID kept in L2 on the phone and IndexedDB on the desktop) and a `client_type` ∈ {`android`, `desktop`}. Each client has its own Cognitive_Mode, `manual_override`, and Render_Cell (Req 5.10). |
+| Turn origin client | The client whose `text.input` started the turn, or the client holding the audio session for a Transcript. Its Render_Cell, Cognitive_Mode, and activity state are the context for the headline ceiling, bandit, HITL deferral, and feedback scope. |
+| Audio session client | The client currently joined through `/api/offer`. The vendored pipeline allows one call; a new call replaces the old one. |
+| Active CSP | The most recently released CSP of the session (Req 15.1, 17.3). |
+
+
+## Components and Interfaces
+
+Signatures use Python type hints for backend code, TypeScript for the Desktop_Client, and Kotlin for the Android_App. Model types are defined in Data Models.
+
+### 1. CSP models, validator, and SourceStore
+
+**Implements:** Req 1.1–1.22, 10.1–10.3, 12.3.
+
+**Validation order.** `validate_csp` stops at the first failing step and returns that step's failure kind. Steps 5 and 6 are SCHEMA_FAILURE by Req 2.10.
+
+| Step | Check | Failure kind | Req |
+|---|---|---|---|
+| 1 | Strip one optional leading ```` ```json ```` fence and trailing fence; `json.loads` | PARSE_FAILURE | 1.18 |
+| 2 | `csp_version` matches `^(0\|[1-9]\d*)\.(0\|[1-9]\d*)\.(0\|[1-9]\d*)$`, MAJOR = `SUPPORTED_MAJOR`, MINOR ≥ `SUPPORTED_MIN_MINOR` | VERSION_MISMATCH | 1.2, 1.3 |
+| 3 | pydantic structural validation (required fields, enums, ranges, `message_id` UUIDv4, `message_id` = pre-assigned turn id (D-2)) | SCHEMA_FAILURE | 1.1, 1.4, 1.6–1.10, 1.13, 1.15, 1.19 |
+| 4 | Referential checks: unique node `id`, unique `span_id`, edge endpoints exist, all cited span ids exist, unique `priority_rank`, ≤ 3 distinct `mapped_action_id` | SCHEMA_FAILURE | 1.7–1.10, 1.14 |
+| 5 | For each span with both `valid_from` and `valid_to`: `valid_from` < `valid_to` | SCHEMA_FAILURE | 12.3 |
+| 6 | Headline checks: 12 ≤ words ≤ ceiling (Req 10.2/10.3) and `words × 60 / KOKORO_WPM` < 15 s | SCHEMA_FAILURE | 1.7, 10.1–10.3 |
+| 7 | Provenance splice: resolve `source_title` in SourceStore, `byte_end` ≤ length, bytes decode as UTF-8; set `text`, discard LLM text | SCHEMA_FAILURE | 1.10–1.12 |
+| 8 | Discard LLM `risk_tier`, `reversible`, claim `confidence`; assign `proposal_id = uuid4()` | — | 1.15 |
+
+Constants: `SUPPORTED_CSP_VERSION = "1.0.0"`, `SUPPORTED_MAJOR = 1`, `SUPPORTED_MIN_MINOR = 0`, `KOKORO_WPM = 165`.
+
+With 165 wpm, the 32-word cap is 11.6 s, so check 6's duration clause can fail only if `KOKORO_WPM` is configured below 128.
+
+**Headline ceiling (Req 10.2, 10.3).**
+
+```
+def headline_ceiling(affect: AffectEstimate | None) -> int:
+    if affect is None or affect.arousal_phys <= 0.55: return 32
+    x = 32 - 20 * (affect.arousal_phys - 0.55) / 0.45
+    return floor(x + 0.5)          # round half up; 12 at arousal 1.0
+```
+
+Word count is `len(text.split())` (whitespace-delimited tokens, Req 1.7).
+
+```python
+# csp/validator.py
+class ValidationFailure(BaseModel):
+    kind: Literal["PARSE_FAILURE", "SCHEMA_FAILURE", "VERSION_MISMATCH"]
+    reason: str                                  # redacted, ≤ 500 chars
+    step: int
+
+def validate_csp(raw: str, *, expected_message_id: UUID, headline_ceiling: int,
+                 sources: SourceStore) -> CSP | ValidationFailure: ...
+def validate_field(name: str, raw_value: str) -> None | ValidationFailure: ...   # Req 2.5
+def make_system_error(kind: SystemErrorKind, reason: str) -> CSP: ...           # Req 1.20
+def csp_to_json(csp: CSP) -> bytes: ...                                         # Req 1.21
+def csp_from_json(data: bytes) -> CSP: ...                                      # Req 1.22
+```
+
+**SYSTEM_ERROR construction (Req 1.20).** `make_system_error` returns a CSP with `csp_version = SUPPORTED_CSP_VERSION`, a fresh `uuid4()` `message_id`, `system_error = {kind, reason}`, headline per kind (PARSE_FAILURE: "I couldn't read that response. Please retry."; SCHEMA_FAILURE and VERSION_MISMATCH: "That response was malformed. Please retry."), empty `voice_options_prompt` and `grammar_triggers`, `epistemic_summary = {earcon_cue: null, dominant_derivation: null, has_unresolved_conflict: false}`, empty `provenance_ledger` and `audit_claims`, and no optional fields. The pydantic model uses a discriminated validator: when `system_error` is present, checks of Req 1.6, 1.7, 1.16, 1.17 are skipped.
+
+**Canonical serialization (Req 1.21, 1.22).** `csp_to_json` = `json.dumps(csp.model_dump(mode="json", exclude_none=False), ensure_ascii=False, separators=(",", ":"))` after removing absent optional top-level fields (`visual_topology`, `comparative_matrix`, `hitl_proposal`, `glossary`, `system_error`). Field order is declaration order, which equals the streaming order of Req 2.4. Floats use Python's shortest round-trip `repr`. Datetimes are serialized as UTC ISO-8601 with millisecond precision and `Z`; the parser normalises to the same form, so serialize → parse → serialize is byte-identical.
+
+**SourceStore.** `source_title` is the identifier the LLM sees. Titles are unique within the registry; each title maps to an immutable content snapshot keyed by `source_id = sha256(content)`, so byte offsets stay valid even if the original file changes.
+
+```python
+class SourceStore(Protocol):
+    async def resolve(self, source_title: str) -> SourceRef | None: ...
+    async def read_bytes(self, source_id: str, start: int, end: int) -> bytes: ...
+    async def length(self, source_id: str) -> int: ...
+    async def register(self, title: str, content: bytes, origin_path: str | None) -> SourceRef: ...
+    async def segments(self, query: str, k: int = 40) -> list[SourceSegment]: ...   # FTS5 BM25
+
+class LocalFileSourceStore(SourceStore):
+    """Content copied to data/sources/<source_id>; metadata in L4 `sources`; sentence segments in L4 `source_segments` (FTS5)."""
+```
+
+Retrieval for a turn: `segments(user_text, k=40)` returns sentence-level segments with exact `byte_start`/`byte_end`. The system prompt lists them as `{source_title, byte_start, byte_end, text}` and instructs the LLM to cite by copying a segment's offsets (or the first start and last end of adjacent segments). LLMs do not count bytes reliably; copying offsets they were given does work.
+
+### 2. CSP_Pipeline and LLM_Provider
+
+**Implements:** Req 2.1–2.15, 10.1–10.3, 18.7, and orchestration of Req 11, 12, 13.1.
+
+```python
+# llm/provider.py
+class LLMRequest(BaseModel):
+    system: str
+    messages: list[ChatMessage]
+    max_tokens: int
+    request_id: UUID
+
+class LLMProvider(Protocol):
+    def stream(self, req: LLMRequest) -> AsyncIterator[str]: ...   # yields text deltas; raises LLMProviderError
+    async def complete_text(self, req: LLMRequest) -> str: ...     # used when CSP generation is disabled (Req 2.14)
+
+class AnthropicProvider(LLMProvider):
+    def __init__(self, api_key: SecretStr, model: str, max_tokens: int = 4096): ...
+```
+
+`get_provider(settings)` returns `AnthropicProvider` when `CAPME_LLM_PROVIDER` is unset or `anthropic` (Req 2.2).
+
+**System prompt (Req 2.3, 2.4).** Built by `csp/prompts.py` from: the CSP JSON Schema exported from the pydantic model; the instruction to output exactly one JSON object and nothing else; the key order `epistemic_summary` (with `earcon_cue` first), `spoken_projection`, then the rest; the pre-assigned `message_id`; the headline target from the L1 stance policy and the current ceiling; the source segment table; concept-definition instructions (Req 18.7); the `DECLINE_PROPOSAL` trigger convention; and, on retries, the previous failure reason.
+
+**Incremental scanner (D-3).**
+
+```python
+# csp/stream_scanner.py
+class ScanEvent(BaseModel):
+    kind: Literal["DRAFT_EARCON", "FIELD_COMPLETE", "DOCUMENT_COMPLETE", "SCAN_ERROR"]
+    key: str | None = None
+    raw: str | None = None          # raw JSON text of the completed top-level value
+
+class CspStreamScanner:
+    def feed(self, delta: str) -> list[ScanEvent]: ...
+    def finish(self) -> list[ScanEvent]: ...
+```
+
+The scanner is a character state machine tracking string/escape state and nesting depth. When a depth-1 member value closes it emits `FIELD_COMPLETE(key, raw)`. It emits `DRAFT_EARCON` exactly when the first depth-1 key is `epistemic_summary`, the first depth-2 key inside it is `earcon_cue`, and that string value has closed with a valid Earcon name (Req 2.6). Any other shape sets `draft_possible = False` and no draft is sent (Req 2.7). Leading whitespace and one ```` ```json ```` fence are skipped. A structural error emits `SCAN_ERROR`, which is a PARSE_FAILURE.
+
+**Turn algorithm.**
+
+```
+run_turn(session, origin_client, text):
+  message_id = uuid4()                                   # D-2, shared by all attempts
+  if not session.csp_enabled:                            # Req 2.13-2.15
+      reply = provider.complete_text(...); send notice(PLAIN_RESPONSE, reply); return
+  for attempt in 0..2:                                   # 1 try + 2 retries (Req 2.9)
+      ceiling = headline_ceiling(latest_affect(session))
+      scanner = CspStreamScanner(); last_token_at = now()
+      try:
+          async for delta in with_token_timeout(provider.stream(req), first=30s, gap=30s):  # Req 2.11
+              for ev in scanner.feed(delta):
+                  DRAFT_EARCON   -> bridge.send_earcon(message_id, ev.cue, draft=True)
+                  FIELD_COMPLETE -> f = validate_field(ev.key, ev.raw); if f: raise Invalid(f)  # Req 2.5
+          csp = validate_csp(joined, expected_message_id=message_id, headline_ceiling=ceiling, ...)
+          if isinstance(csp, ValidationFailure): raise Invalid(csp)
+      except LLMProviderError | TokenTimeout as e:
+          last = ("LLM", e); log_failure(message_id, str(e), attempt); continue
+      except Invalid as e:
+          last = ("CSP", e.failure); log_failure(message_id, e.failure.reason, attempt); continue   # Req 2.12
+      csp = await enrich(csp, session)                   # Jev derivations, Allen, Belnap, risk, earcon rule
+      await bridge.release(csp, draft_cue_sent)          # verified earcon.cue rules, csp.ready, say
+      return
+  if last[0] == "LLM": send notice(LLM_UNAVAILABLE); return                 # Req 2.11
+  bridge.release(make_system_error(last[1].kind, last[1].reason))           # Req 2.10
+```
+
+`with_token_timeout` raises `TokenTimeout` if no delta arrives within 30 s of the request or of the previous delta. A field-level failure aborts the stream early (the HTTP stream is closed) and counts as that attempt's failure.
+
+**Enrichment order (`enrich`).**
+
+1. Apply L2 salience priors to `criticality_weight` and `priority_rank` (component 16).
+2. Allen_Verifier pair classification and L4 reclassification (Req 12), which may set CONFLICT_DETECTED on claims and nodes, `has_unresolved_conflict`, and `precedes` edges.
+3. Claim derivations through Jev_Core with Allen precedence (Req 11.1–11.7).
+4. Belnap aggregation → `dominant_derivation` (Req 11.8–11.12).
+5. If `hitl_proposal`: risk classification (Req 13.1–13.4).
+6. Earcon rule (below).
+7. Persist CSP to L3 `csp_history`, spans to L4, and PKM `TOUCH` changes for referenced concepts (Req 18.6, 20.4).
+
+**Earcon rule (Req 1.16, 1.17, 12.9).**
+
+```
+def verified_cue(csp) -> Earcon | None:
+    if csp.system_error: return None
+    if csp.epistemic_summary.has_unresolved_conflict: return ALERT_CONFLICT
+    if csp.hitl_proposal and csp.hitl_proposal.risk_tier in {LOW, MEDIUM, HIGH_CRITICAL} \
+       and csp.epistemic_summary.dominant_derivation != CONFLICT_DETECTED: return PROMPT_HITL
+    return {DIRECT_EXTRACTION: CHIME_VERIFIED, MULTI_HOP_INFERENCE: TONE_INFERRED,
+            SPECULATIVE_EXTRAPOLATION: TONE_SPECULATIVE, CONFLICT_DETECTED: ALERT_CONFLICT}[dominant]
+```
+
+**Release (Req 2.7, 2.8, 3.2, 4.1, 6.3).**
+
+```
+release(csp, draft_cue):
+  if not system_error:
+      if draft_cue is None or draft_cue != csp.epistemic_summary.earcon_cue:
+          send earcon.cue {message_id, cue = verified}                    # before csp.ready
+  for client in session.clients: send csp.ready {message_id, csp, render_cell = client.render_cell_snapshot()}
+  audio.speak_csp(csp, audio_client_render_cell)                          # component 4
+  if render cell of origin client is KINETIC_*: kinetic_renderer.on_release(csp)
+```
+
+**Concept definitions (Req 18.7).** Before building the prompt, `pkm.concepts_in(text)` matches the user text case-insensitively on whole words against PKM concept keys and aliases and against the L4 vocabulary of known `entity_key`/`concept_key` values. Each match with F_k(t) < 0.50, or present in the L4 vocabulary but absent from the PKM, adds the instruction "Define <concept> in at most 25 words in `glossary`."
+
+### 3. CAPME_Bridge and Wire_Protocol
+
+**Implements:** Req 3.1–3.13, 2.13–2.15, 14.15, 14.16, 22.1, 22.3, 23.1–23.3.
+
+```python
+# bridge/envelope.py
+PROTOCOL_VERSION = 1
+
+def parse_envelope(text: str) -> Envelope | EnvelopeError: ...      # Req 3.12: shape and types only
+def parse_payload(env: Envelope) -> EventPayload | PayloadError | UnknownType: ...   # Req 3.9, 3.11
+def envelope_to_json(env: Envelope) -> str: ...                     # Req 3.13
+
+# bridge/server.py
+class ClientConnection:
+    client_id: UUID; client_type: Literal["android", "desktop"]; session_id: UUID
+    cognitive_mode: CognitiveMode; device_class: DeviceClass; manual_override: bool
+    activity_state: ActivityState                                     # from Android mode.state context, else UNKNOWN
+    ws: WebSocket
+
+class CapmeBridge:
+    async def on_connect(self, ws: WebSocket, client_id: UUID, client_type: str) -> None: ...
+    async def on_text_frame(self, conn: ClientConnection, text: str) -> None: ...
+    async def send(self, conn: ClientConnection, type: str, payload: BaseModel) -> UUID: ...   # journals first
+    async def broadcast(self, session_id: UUID, type: str, payload: BaseModel) -> None: ...
+    async def on_ack(self, conn: ClientConnection, acked_id: UUID) -> None: ...
+    # pipeline.py Bridge protocol subset (vendored, D-11):
+    async def attach_voice(self, gw: VoiceGateway) -> None: ...
+    voice: VoiceGateway | None
+```
+
+**Receive algorithm (one text frame).**
+
+```
+1. env = parse_envelope(text)
+   if EnvelopeError: send notice(INVALID_ENVELOPE) to sender; no ack; stop        # Req 3.12
+2. if env.type == "ack": journal.delete(env.payload.id); stop                    # acks are never acked
+3. send ack(env.id)                                                              # Req 3.4 (also for 10, 11)
+4. if dedupe.seen(env.id): stop                                                  # Req 3.8
+5. if env.v != PROTOCOL_VERSION: dedupe.mark(env.id); notice(PROTOCOL_VERSION_MISMATCH); stop   # Req 3.10
+6. p = parse_payload(env)
+   UnknownType  -> dedupe.mark(env.id); stop                                     # Req 3.9
+   PayloadError -> dedupe.mark(env.id); notice(INVALID_PAYLOAD); stop            # Req 3.11
+7. dedupe.mark(env.id) and dispatch(p) in one L3 transaction where dispatch writes L3
+```
+
+Step 3 sends the `ack` before processing; the `id` is marked processed in step 4–7, so a replay arriving after the ack is discarded and re-acked (Req 3.8). The step-1 shape check requires a JSON object with `v` int, `id` string, `type` string, `ts` int, `payload` object. Step 3 runs only if `id` is a UUIDv4 (Req 3.4); otherwise the envelope is treated as invalid under step 1.
+
+**Journal and replay (Req 3.5, 3.6).** `send` inserts `(envelope_id, client_id, seq, json)` into L3 `wire_journal` before writing to the socket; `on_ack` deletes the row. On reconnect, `on_connect` streams every journal row for that `client_id` in `seq` order before any new envelope; new sends during replay wait on a per-client `asyncio.Lock`. The backend dedupe set is L3 `processed_envelopes` with a 7-day retention purge.
+
+**Client side (Req 3.5, 3.7, 3.8).** Both clients keep the same three structures: an outbound journal (IndexedDB store `journal` on desktop, Room table `journal` on Android), a processed-id set (IndexedDB `processed`, Room `processed`, 7-day retention), and the same receive algorithm without the `notice` replies. On reconnect a client resends its journal in order before new envelopes.
+
+**Event routing.**
+
+| Inbound event | Handler | Req |
+|---|---|---|
+| `text.input` | `CspPipeline.run_turn` (after Jev text-affect batch is started concurrently) | 2, 16.7 |
+| `hitl.answer` | `MutationRiskGate.on_answer` | 13 |
+| `mode.state` | update `ClientConnection`, `AffectStore.on_phone_estimate` | 5, 16 |
+| `feedback.event` | `FeedbackRouter.route` | 17 |
+| `pkm.snapshot` | `PkmReplica.replace` | 20.3, 20.4 |
+| `control` | stop / pause / resume → `AudioAdapter`; `capme_enable`/`capme_disable` → session flag | 2.13, 2.14, 4.6, 4.7 |
+
+**REST endpoints.** All require the bearer token except static assets (Req 23.1).
+
+| Method and path | Purpose | Req |
+|---|---|---|
+| `GET /`, `GET /assets/*` | Desktop_Client static assets (no token) | 22.1, 23.1 |
+| `GET /ws?client_id=&client_type=` | WebSocket upgrade; token in `Authorization` (Android) or `Sec-WebSocket-Protocol: capme.bearer.<token>` (browser) | 22.3, 23.1 |
+| `POST /api/offer`, `PATCH /api/offer` | Vendored SmallWebRTC signalling | 4 |
+| `GET /api/status` | Classifier readiness and reason, audio session state, protocol and CSP versions | 21.12, 21.14 |
+| `POST /api/ledger/pin` `{message_id?}` | Pin for Desk from a visual control | 14.5, 22.10 |
+| `POST /api/ledger/{entry_id}/resolve` | Mark resolved from the Desktop_Client | 14.10 |
+| `POST /api/calibration/{entry_id}/accept` and `/decline` | Reconciliation decision | 19.7, 19.8 |
+| `GET /api/policy/diffs`, `POST /api/policy/diffs/{diff_id}/revert` | Policy_Evolution_Diff drawer | 17.12, 17.14 |
+| `POST /api/policy/rollback/{artifact}` | One-step rollback of a learned artifact | 18.14 |
+| `POST /api/interactions` `{message_id, action ∈ {EXPAND, COLLAPSE, OPEN_SOURCE}, element_ref}` | Revealed-preference signals for Req 19.4 | 19.4 |
+| `POST /api/sources`, `GET /api/sources` | Register and list sources | 1.10–1.12 |
+
+`POST /api/interactions` carries discrete UI commands only, never sensor or timing streams, so it stays outside the affect perimeter of Req 16.4.
+
+**`notice` codes.** `LLM_UNAVAILABLE`, `PLAIN_RESPONSE`, `PROTOCOL_VERSION_MISMATCH`, `INVALID_PAYLOAD`, `INVALID_ENVELOPE`, `AUDIO_UNAVAILABLE`, `LEDGER_WRITE_FAILED`, `HITL_APPROVAL_REJECTED`, `HITL_ALREADY_DECIDED`, `FEEDBACK_CONFIRMED`, `CALIBRATION_QUESTION`, `CLASSIFIER_NOT_READY`, `SET_MODE` (text = Cognitive_Mode), and the D-12 timing codes `SPEECH_STARTED`, `SPEECH_ENDED` (text = `message_id`), `USER_TURN_STARTED` (text = `turn_seq`), `CLARIFICATION` (text = empty).
+
+### 4. Audio integration
+
+**Implements:** Req 4.1–4.10, 6.4, 10.5, 13.8, 15.3, 15.4, 17.11.
+
+**Vendor loader (D-11).** `audio/vendor_loader.py` registers modules in `sys.modules` before importing the pipeline: package `voice_bridge` (empty), `voice_bridge.bridge` with submodule `speech` loaded from `transport/audio/python/speech.py`, `voice_bridge.voice` with `__path__ = [transport/audio/python/voice]`, and `voice_bridge.config` exposing a `Config` type alias for `CapmeVoiceConfig`. `CapmeVoiceConfig` supplies the attributes `pipeline.py` reads: `voice.enabled`, `voice.stt`, `voice.tts.voice`, `voice.min_interrupt_words`, `voice.vad_stop_secs`, `voice.greeting = ""`, `speech.gap_s = 0.6`, `speech.max_wait_for_gap_s`. A unit test parses `pipeline.py` with `ast` and fails if it reads an attribute the config or the Bridge protocol subset does not provide.
+
+```python
+# audio/adapter.py
+class AudioAdapter:
+    def __init__(self, bridge: CapmeBridge, settings: Settings): ...
+    async def attach(self, gw: VoiceGateway) -> None: ...      # sets gw.on_transcript, decorates bot_started/stopped, user_started
+    async def say(self, text: str, key: str) -> bool: ...      # False if unavailable or error -> caller sends AUDIO_UNAVAILABLE
+    async def interrupt(self) -> None: ...
+    def is_bot_speaking(self) -> bool: ...                     # gw.queue.bot_speaking
+    def current_turn_seq(self) -> int: ...                     # gw.turn_seq
+    async def speak_csp(self, csp: CSP, audio_cell: RenderCell | None) -> None: ...
+```
+
+- `speak_csp`: if paused, do nothing (Req 4.7). If `audio_cell` ∈ {KINETIC_*, GLANCEABLE_*} and the headline is non-blank, `say(bluf_headline, key=str(message_id))` verbatim with no HeuristicSummarizer (Req 4.1–4.3). In KINETIC cells also `say(voice_options_prompt, key=f"{message_id}:options")` (Req 6.4). If `gw` is absent, not connected, or `say` raises, send `notice(AUDIO_UNAVAILABLE)`; `csp.ready` has already been sent (Req 4.9).
+- Transcript handling: `on_transcript(t)` → if `is_stop_phrase(t.text)`: `interrupt()`, cancel the turn's in-flight LLM task, mark the turn closed so no later `csp.ready`/`earcon.cue` is sent, and do not forward (Req 4.6). Else if `is_digest_request(t.text)`: forward to the Voice_Intent_Resolver with `digest=True` (Req 4.8). Else forward.
+- `control` stop has the same effect as a stop phrase. `pause` calls `interrupt()` once and sets `paused`; `resume` clears it (Req 4.7).
+- Speech timing (D-12): at `attach`, the adapter wraps the instance methods `gw.bot_started`, `gw.bot_stopped`, and `gw.user_started` (no vendored file changes). The adapter keeps a FIFO of `(key, future)` for every `say` it issued; on `bot_started` it drops completed futures from the head and reports the head key as speaking. Timing notices go to the audio session client.
+- The vendored greeting is disabled (`greeting = ""`) so every utterance passes through the FIFO.
+
+### 5. Mode_Detector
+
+**Implements:** Req 5.1–5.13, 17.8.
+
+Shared state per client: `{cognitive_mode, manual_override, last_auto_change_at, pending_reeval}`.
+
+```
+evaluate_auto(now):                             # Req 5.4-5.9, 5.12
+  if manual_override: return
+  target = rules(now)                           # None if no rule applies
+  if target is None or target == current: return
+  if now - last_auto_change_at < 10 s:
+      schedule re-evaluation at last_auto_change_at + 10 s; return
+  set(target); last_auto_change_at = now; send mode.state within 500 ms
+```
+
+**Android rules** (`com.example.capme.mode.AndroidModeRules`). Inputs: `PowerManager.isInteractive` with `ACTION_SCREEN_ON/OFF`; `interactiveSince` timestamp; headphones = any output device of type `TYPE_WIRED_HEADSET`, `TYPE_WIRED_HEADPHONES`, `TYPE_BLUETOOTH_A2DP`, `TYPE_BLUETOOTH_SCO`, `TYPE_USB_HEADSET`, or `TYPE_BLE_HEADSET` from `AudioManager.getDevices(GET_DEVICES_OUTPUTS)`; activity from the Activity Recognition Transition API (`STILL`, `WALKING`, `RUNNING`, `ON_BICYCLE`, `IN_VEHICLE`), mapped to `UNKNOWN` when permission is denied or no transition has been received (Req 5.8).
+
+| Rule | Condition | Mode | Req |
+|---|---|---|---|
+| R5 | interactive ∧ (activity ∈ MOVING ∨ now − interactiveSince < 20 s) | MODE_2_GLANCEABLE | 5.5 |
+| R6 | ¬interactive ∧ headphones ∧ activity ∈ MOVING | MODE_1_KINETIC | 5.6 |
+| R7 | activity = STILL ∧ interactive ∧ now − interactiveSince ≥ 20 s | MODE_3_DEEP_AUDIT | 5.7 |
+
+MOVING = {WALKING, RUNNING, ON_BICYCLE, IN_VEHICLE}. The rules are mutually exclusive: R6 requires a non-interactive screen, and R5 and R7 differ on activity (MOVING vs STILL) or on the 20 s clause. A timer fires at `interactiveSince + 20 s` so R7 can take effect without another input change.
+
+**Desktop rule.** R4: `document.hasFocus()` with `focus`/`blur` and `visibilitychange` listeners → MODE_3_DEEP_AUDIT while focused (Req 5.4). When unfocused no rule applies and the mode is retained (Req 5.9).
+
+**Connect and override.** On connect with no prior mode in the session: `manual_override = false`, evaluate rules, default MODE_3_DEEP_AUDIT (desktop) or MODE_2_GLANCEABLE (Android), send `mode.state` within 500 ms (Req 5.11). A manual selection (UI toggle, or voice SET_MODE as described next) sets `manual_override = true` and holds the mode (Req 5.1, 5.2). Clearing the override evaluates the rules immediately, exempt from the 10 s spacing (Req 5.3).
+
+Voice SET_MODE (Req 15.11) is resolved on the backend, but Mode_Detector state lives on the client. The backend applies the selection to the audio session client's `ClientConnection` at once, so the next Render_Cell uses it, and sends `notice(code = SET_MODE, text = <CognitiveMode>)` to that client. The client's Mode_Detector applies it as a manual selection and echoes `mode.state`.
+
+The Feedback_Router needs the Android activity state for THIS_CONTEXT scope (Req 17.8), and the `mode.state` payload of Req 3.3 has no field for it. The design adds the optional field `activity_state` ∈ {STILL, WALKING, RUNNING, ON_BICYCLE, IN_VEHICLE, UNKNOWN} to `mode.state` (see Data Models). The activity state is a discrete label, not raw telemetry, so it is consistent with Req 16.4.
+
+### 6. Presentation_Compiler
+
+**Implements:** Req 6.1–6.13, 10.4, 10.5, 22.5.
+
+**Decision (D-4).** One rendering specification (this section plus the fixture set) and two implementations: `src/desktop/src/compiler/` (TypeScript) and `src/android/.../capme/compiler/` (Kotlin). Both are pure functions from `(csp, renderCell, viewport, settings)` to a `RenderPlan`, a list of typed component specs; React and Compose views only draw a `RenderPlan`. Both implementations run the same fixtures in `tests/unit/fixtures/render/*.json` (`{csp, render_cell, viewport, expected_plan}`). Alternatives considered: a single TypeScript core in an Android WebView (rejected: Compose gestures, AudioTrack timing, and thumb-zone ergonomics are worse in a WebView) and Kotlin Multiplatform shared code (rejected for v1: adds a JS target toolchain and a second build system for the desktop).
+
+```ts
+// src/desktop/src/compiler/types.ts
+type RenderCell = "KINETIC_MOBILE" | "KINETIC_DESKTOP" | "GLANCEABLE_MOBILE" | "GLANCEABLE_DESKTOP"
+                | "DEEP_AUDIT_MOBILE" | "DEEP_AUDIT_DESKTOP";
+const RENDER_CELL: Readonly<Record<CognitiveMode, Record<DeviceClass, RenderCell>>>;   // Req 6.1
+interface Viewport { widthPx: number; heightPx: number; density: number }
+interface ComponentSpec { kind: ComponentKind; key: string; rect?: Rect; props: Record<string, unknown> }
+interface RenderPlan { cell: RenderCell; components: ComponentSpec[]; pulseNodeId: string | null; camera: { dy: number } }
+function compile(csp: CSP, cell: RenderCell, vp: Viewport, s: CompilerSettings): RenderPlan;
+function activeSurfaces(cell: RenderCell): ReadonlySet<Surface>;                      // Req 6.11
+function statusColour(d: EpistemicDerivation | null): "green" | "amber" | "red" | "grey"; // Req 6.10
+```
+
+The Kotlin port has the same names (`RenderCells.of(mode, device)`, `compile(...)`, `activeSurfaces(...)`).
+
+**Render cell capture (Req 6.2).** The client stores the `render_cell` from `csp.ready` with the CSP and renders with it for that CSP's lifetime on screen; later `mode.state` changes apply to the next CSP.
+
+**Component registry.** `ComponentKind` values per cell; absent optional fields drop their components (Req 6.13).
+
+| Cell | Components (CSP field → kind) | Req |
+|---|---|---|
+| KINETIC_MOBILE, KINETIC_DESKTOP | none (empty `components`); speech realised by backend `KineticRenderer` | 6.4, 6.5 |
+| GLANCEABLE_MOBILE | summary → `BannerPill` (full width, 18 pt bold label); spoken → `SubtitleBar`; topology → `PrunedStackTD` (100% width, no pan/zoom, kept set from Graph_Pruner K=3); matrix → `HeroKpiCard` (rank-1 attribute of critical entity); ledger → `SourceCountBadge` "[N Sources Verified]"; proposal → `ThumbDock` (band 0.75H–0.95H, `SwipeToApprove` 64 dp + `PinForDesk` 64 dp) | 6.6 |
+| GLANCEABLE_DESKTOP | `HudStatusBadge` (top-right, 240 × 64 px, 16 px inset) + audio cue; `HudCaption`; `PrunedFlowLR` (K=4, large KPI badges); `DualKpiDeltaCards` (top 2 entities × top 2 attributes); `SourceTitleBadge` (primary = first span by `byte_start` of the first claim, else first span); `HudActionBar` (Space = approve, P = pin) | 6.7 |
+| DEEP_AUDIT_MOBILE | `HeaderSummaryBar` → `ConflictSummarySheet`; `CalloutBox` (headline, speech muted); `FoldedDagTD` ("[+N Nominal]" pills); `EntityDeck` (swipe); `EpistemicChips` → `BottomSheet50`; `InlineDiffCard` (Before/After pill, swipe-to-confirm) | 6.8 |
+| DEEP_AUDIT_DESKTOP | `TelemetryHeader` (filter per derivation); `ExecutiveBanner`; `InteractiveCanvasLR` (pan, zoom, edge metrics, filters); `SortableMatrix`; `SplitInspector` (hover → highlight within 100 ms); `SplitDiffModal` | 6.9 |
+
+"Critical entity" = the first entity with `is_anomalous = true`, else the first entity. "Top 2 entities" = anomalous entities first, then CSP order.
+
+**HITL controls (Req 6.11, 6.12).** `activeSurfaces`: KINETIC → {VOICE}; GLANCEABLE → {VOICE, TAP}; DEEP_AUDIT_MOBILE → {TAP}; DEEP_AUDIT_DESKTOP → {DESKTOP_DIFF}. Approve controls are emitted only for `activeSurfaces(cell) ∩ allowed_surfaces`. If that set is empty, visual cells emit only `PinForDesk`.
+
+**Glanceable constraints (Req 10.4, 10.5).** In GLANCEABLE cells the plan contains only the registry components and only kept nodes. `pulseNodeId` = first kept node ordered (CONFLICT first, `criticality_weight` desc, `id` asc). The view starts the pulse on `notice(SPEECH_STARTED, message_id)` and stops it on `SPEECH_ENDED`, on a local barge-in, or on `control` stop. The 100 ms budget is met when the notice path (backend → WSS → client) is under 100 ms; this is measured in an integration test on the reference setup.
+
+**KineticRenderer (backend, D-5).** `on_release(csp)` relies on `release` for the pre-speech earcon and the headline/options speech. On voice intents: EXPAND_WHY speaks `verbal_causal_summary(csp)` then `verbal_matrix_summary(csp)`; READ_SOURCE speaks "Source: <source_title>, <recorded_at date or registration date>". `verbal_causal_summary` uses `glance_select(topology, k=3)` (the retention and ordering of Req 7.1–7.5 without bridging) and the template "<label 1> is <status>. It connects to <label 2>[ and <label 3>]."; `verbal_matrix_summary` speaks "<entity label>: <rank-1 attribute label> is <value><unit>."
+
+### 7. Graph_Pruner
+
+**Implements:** Req 7.1–7.12. Runs in both client compilers (D-4); `glance_select` (steps 1–3 only) also exists in Python for the KineticRenderer and the L2 replay.
+
+```ts
+interface PrunedGraph {
+  layout: "TD" | "LR";
+  nodes: TopologyNode[];                       // kept nodes, in the order of `order` below
+  edges: Array<TopologyEdge | BridgeEdge>;     // original kept-kept edges + bridges
+}
+interface BridgeEdge { source: string; target: string; kind: "BRIDGE"; label: string;   // "via +k steps"
+                       k: number; weight: number; viaIds: string[]; allenRelations?: AllenRelation[] }
+function prune(t: VisualTopology, device: DeviceClass): PrunedGraph;
+```
+
+**Definitions.** `isConflict(n) = n.status == CONFLICT || n.epistemic_type == CONFLICT_DETECTED`. `order(a, b)`: CONFLICT nodes first, then `criticality_weight` descending, then `id` ascending. `K = 3, layout TD` on MOBILE_PORTRAIT_TOUCH; `K = 4, layout LR` on DESKTOP_LANDSCAPE.
+
+```
+prune(T, device):
+  if T.nodes is empty: return empty graph
+  R = { n | n.status ∈ {CRITICAL, CONFLICT, WARNING} or isConflict(n) or n.criticality_weight >= 0.75 }   # 7.1
+  if R is empty: keep = { min(T.nodes, by (-weight, id)) }                                               # 7.5
+  else:
+    C = { n ∈ R | isConflict(n) }
+    if |C| >= K: keep = C                                                                                # 7.4
+    elif |R| <= K: keep = R
+    else: keep = C ∪ first (K - |C|) of sort(R \ C, by (-weight, id))                                    # 7.3
+  edges = [e ∈ T.edges | e.source ∈ keep and e.target ∈ keep]
+  for u in keep (sorted by id):
+    for v in keep, v != u:
+      p = best_bridge_path(T, keep, u, v)                                                                # 7.6, 7.7
+      if p: edges.append(bridge(u, v, p))
+  return { layout, nodes: sort(keep, order), edges }
+```
+
+**`best_bridge_path(T, keep, u, v)`.** Considers only paths `u → x1 → … → xk → v` with k ≥ 1 and every `xi ∉ keep`. Selection is maximum bottleneck value (⊗ = min over edge weights, ⊕ = max across paths), then fewest intermediates, then lexicographically smallest `id` sequence (Req 7.7).
+
+1. **Bottleneck value.** Widest-path Dijkstra from `u` over the subgraph H whose vertices are `{u, v} ∪ (V \ keep)`, excluding the direct edge `u → v` and any edge out of `v` or into `u`. Max-heap on the bottleneck label. Gives `B*(u, v)`; if `v` is unreachable, no bridge.
+2. **Restrict.** H' = edges of H with `weight >= B*`. Every `u → v` path in H' has bottleneck exactly `B*`, and every path with bottleneck `B*` lies in H'.
+3. **Fewest intermediates.** Reverse BFS from `v` in H' gives `dist(x)` to `v`. The shortest length is `dist(u)`; shortest paths are simple.
+4. **Lexicographic order.** Walk forward from `u`, at each step choosing the smallest-`id` successor `y` with `dist(y) = dist(current) − 1`. Greedy choice yields the lexicographically smallest sequence among shortest paths.
+
+Separating the bottleneck search from the tie-breaks avoids the known failure of a single Dijkstra with lexicographic labels: max-min labels are not strictly monotone, so a path discarded early for a lower bottleneck can tie after a later `min`.
+
+**Bridge edge.** `label = "via +k steps"`, `k = dist(u) − 1`, `weight = B*`, `viaIds = [x1 … xk]`.
+
+**TEMPORAL_TIMELINE labels (Req 7.8).** For each edge `(a, b)` on the bridge path, `rel(a, b) = allenRelation(interval(a), interval(b))` when both nodes have `valid_from`/`valid_to` (absent bound = ∓∞), else undefined. `allenRelations = rel(u,x1) ∘ rel(x1,x2) ∘ … ∘ rel(xk,v)`, where `∘` on relation sets is `S ∘ T = ⋃_{s∈S, t∈T} COMP[s][t]` with the composition table of component 11. If any edge relation is undefined, `allenRelations` = all 13 relations.
+
+**Invariants this algorithm gives.**
+
+- Reachability (Req 7.9): any input path from kept `u` to kept `v` splits at kept nodes into segments whose intermediates are unkept; each segment is a kept-kept edge (retained) or has a bridge. Bridges exist only where such a segment exists, so no new reachability is added.
+- Determinism (Req 7.10): every choice is defined by total orders on (weight, id) and id sequences; iteration is over id-sorted collections.
+- Conflict preservation (Req 7.11): every CONFLICT node is in R and in `keep` in every branch.
+
+**Complexity.** Steps 1–3 of the main routine: O(V log V). Bridges: for each kept `u`, one Dijkstra O(E log V), plus one restricted BFS per target `v`, O(V + E). Total O(|keep| · (E log V + |keep| · (V + E))). With K ≤ 4 (the usual case) that is under 20 graph passes over ≤ 1,200 elements. The worst case is the CONFLICT override with many kept nodes, which leaves few unkept intermediates and shrinks H. The 1 ms p99 budget (Req 7.12) is checked by a benchmark test on 200-node / 1,000-edge generated graphs on the reference hardware (Chrome on the backend reference machine; the Req 16.3 reference phone).
+
+### 8. Viewport_Verifier
+
+**Implements:** Req 8.1–8.10. Client-side, both ports.
+
+```ts
+interface Interval { start: number; end: number }          // px (desktop) or dp (Android); y grows downward
+interface Rect { x: Interval; y: Interval }
+interface Overlay { rect: Rect; anchor: "TOP" | "BOTTOM" }
+function allenRelation(a: Interval, b: Interval): AllenRelation;             // same function as component 11
+function isOccluded(node: Rect, o: Rect): boolean;                           // Req 8.2
+function resolveCamera(checked: CheckedNode[], overlays: Overlay[], vp: Viewport, margin: number):
+  { dy: number; unresolved: string[] };                                      // Req 8.4-8.6
+function placeTapTargets(targets: TapTarget[], vp: Viewport): TapTarget[];   // Req 8.7-8.9
+```
+
+**Occlusion (Req 8.1, 8.2).** `DISJOINT = {<, >, m, mi}`. `isOccluded(n, o) = !(DISJOINT.has(allen(n.x, o.x)) || DISJOINT.has(allen(n.y, o.y)))`. Checked nodes: `status ∈ {CRITICAL, CONFLICT}`, `epistemic_type = CONFLICT_DETECTED`, or the current `pulseNodeId`, ordered CONFLICT first, then `criticality_weight` desc, then `id` asc.
+
+**Overlays (Req 8.3).** DEEP_AUDIT_MOBILE: `BottomSheet50` = `[0, W] × [0.5H, H]`, anchor BOTTOM. GLANCEABLE_DESKTOP: `HudStatusBadge` = `[W − 256, W − 16] × [16, 80]`, anchor TOP. Margin = 8 dp (mobile) or 8 px (desktop).
+
+**Camera algorithm.** `dy` is the signed content translation; negative moves content up.
+
+```
+resolveCamera(checked, overlays, vp, m):
+  cands = {0}
+  for n in checked, o in overlays with isOccluded(n.rect, o.rect):
+      if o.anchor == BOTTOM: cands.add(-(n.y.end - o.rect.y.start + m))      # Req 8.4
+      else:                  cands.add(+(o.rect.y.end - n.y.start + m))      # Req 8.5
+  cleared(dy, n) = n shifted by dy is inside [0,W]×[0,H] and not occluded by any overlay
+  full = [dy ∈ cands | ∀ n: cleared(dy, n)]
+  if full: return { dy: argmin over full of (|dy|, dy), unresolved: [] }
+  prefix(dy) = length of the longest prefix of `checked` with cleared(dy, n)
+  best = argmax over cands of (prefix(dy), -|dy|, -dy)
+  log VIEWPORT_UNRESOLVED { nodes: [n.id | not cleared(best, n)] }            # Req 8.6
+  return { dy: best, unresolved }
+```
+
+For several nodes under one bottom sheet, the candidate for the lowest node is the largest upward shift and clears the others too, so the "clears all" branch returns the Req 8.4 value for the binding node.
+
+**Thumb zone (Req 8.7–8.9).** `Z = [0.05W, 0.95W] × [0.45H, 0.95H]`. Each approve and "Pin for Desk" target has width and height ≥ 64 dp (enforced at construction; smaller targets are enlarged). Placement: a target is inside Z iff `(allen(t.x, Z.x), allen(t.y, Z.y)) ∈ {d, s, f, =}²`. Otherwise it is clamped: `x.start = clamp(x.start, 0.05W, 0.95W − w)`, `y.start = clamp(y.start, 0.45H, 0.95H − h)`. The ThumbDock already places both controls in the band 0.75H–0.95H, inside Z, so clamping is a guard for unusual viewports.
+
+**Budget (Req 8.10).** O(N · M) for N ≤ 200 nodes and M ≤ 10 overlays per candidate, with at most N · M + 1 candidates; the implementation precomputes per-node shifted bounds so each candidate test is O(N · M) arithmetic. A benchmark test checks the 1 ms p99.
+
+### 9. Earcon_Engine
+
+**Implements:** Req 9.1–9.14, 1.5, 2.6.
+
+**Synthesis.** All cues are rendered once at startup into float buffers at the output sample rate (44,100 Hz on Android; the `AudioContext` rate on desktop, with sample counts recomputed from the durations). Peak amplitude 0.5 full scale (TONE_SPECULATIVE 0.25). Each tone segment has a 5 ms linear attack and 5 ms linear release inside its duration, so total durations are exact.
+
+| Cue | Waveform | Frequencies | Segments | Samples @ 44.1 kHz | Peak | Req |
+|---|---|---|---|---|---|---|
+| CHIME_VERIFIED | sine, simultaneous | 523 Hz + 659 Hz (each 0.25) | one 160 ms segment | 7,056 | 0.5 | 9.3 |
+| TONE_INFERRED | triangle | 330 Hz | one 220 ms segment | 9,702 | 0.5 | 9.4 |
+| TONE_SPECULATIVE | triangle | 330 Hz | one 120 ms segment | 5,292 | 0.25 | 9.5 |
+| ALERT_CONFLICT | sine, simultaneous | 440 Hz + 622 Hz (each 0.25) | 120 ms pulse, 60 ms silence, 120 ms pulse | 5,292 + 2,646 + 5,292 = 13,230 | 0.5 | 9.6 |
+| PROMPT_HITL | sine, sequential | 523, 659, 784 Hz | three segments of 4,116 samples (93.33 ms) | 12,348 | 0.5 | 9.7 |
+
+Sample-exact buffers give duration error below 0.03 ms (Req 9.8).
+
+**Playback path.**
+
+- Android (Req 9.1, 9.9, 9.11): one `AudioTrack` in `MODE_STREAM`, `ENCODING_PCM_FLOAT`, 44,100 Hz mono, `PERFORMANCE_MODE_LOW_LATENCY`, created at app start and kept playing silence-free (paused, primed). On a cue the engine calls `write(buffer, …, WRITE_NON_BLOCKING)`; the first sample enters the buffer in well under 5 ms. Usage `USAGE_VOICE_COMMUNICATION` follows the call route; `setPreferredDevice` selects the speaker or earpiece from `VoiceCallService.voiceState.value.isSpeakerOn`.
+- Desktop (Req 9.2, 9.9): pre-built `AudioBuffer`s; on a cue, `new AudioBufferSourceNode(ctx, {buffer}).start()`. The `AudioContext` is created on the first user gesture (browser autoplay rule) and kept running.
+
+**Gating (applied in order on each received cue).**
+
+```
+onCue(messageId, cue, csp):
+  if csp?.system_error: discard                                                     # 9.14
+  if muteToggle || outputVolume == 0 || dndActive: discard                          # 9.12
+  if mode == MODE_3_DEEP_AUDIT && !settings.deepAuditEarcons: discard               # 9.13 (default off)
+  prev = lastCue[messageId]
+  if prev == cue: discard                                                           # 1.5, 9.10
+  if prev != null && playing(messageId): stop(messageId)                            # 9.10
+  play(cue); lastCue[messageId] = cue
+```
+
+`dndActive` on Android = `NotificationManager.currentInterruptionFilter != INTERRUPTION_FILTER_ALL`; desktop has no DND signal and uses only the mute toggle and the app volume. Output volume on Android = `AudioManager.getStreamVolume(STREAM_VOICE_CALL)`. A draft cue for a `message_id` whose CSP has not arrived yet is checked against `system_error` when `csp.ready` arrives; a SYSTEM_ERROR CSP has a fresh `message_id`, so its draft cannot exist.
+
+**Latency chain for Req 2.6.** First LLM token at backend → scanner sees `"earcon_cue":"…"` (typically within the first 15 tokens) → WSS send → client write ≤ 5 ms. The design budget is 120 ms for tokens, 50 ms network, 5 ms write, measured end to end in an integration test.
+
+### 10. Epistemic verification: propositions, derivations, Belnap_Verifier
+
+**Implements:** Req 11.1–11.16.
+
+**Atomic propositions (D-6).** `split_propositions(statement) -> list[str]` is deterministic: split at `[.;!?]` followed by whitespace, then at the clause coordinators `, and `, `, but `, `; `, ` whereas `; trim each part, drop parts with fewer than 2 words, and return `[statement]` if nothing remains. This is a v1 heuristic, revisited against the claim-derivation eval set.
+
+**Entailment.** For each claim c with propositions `P = [p1..pn]` and cited spans `S = [s1..sm]`, one Jev call (call site `span_entailment`) with state `{"propositions": P, "spans": [{span_id, text}]}` and one `noul` question `e_i_j` per (pi, sj): "Does span j state or directly imply proposition i?". Let `prob(i, j)` be the (L5-calibrated) answer.
+
+- `E(sj) = { pi | prob(i, j) ≥ 0.50 }`.
+- Claim-span entailment probability (Req 11.2) = `max_i prob(i, j)`. It is below 0.50 exactly when `E(sj)` is empty, which is also the disjointness condition of Req 11.7. The two criteria therefore fire together.
+- `claim.confidence = mean_i max_j prob(i, j)` over the remaining spans (0.0 if none).
+
+**Derivation algorithm (Req 11.1–11.7).**
+
+```
+derive(c, allen_conflict: bool, jev_ok: bool):
+  if not jev_ok:                                        # 11.5, safe default prob = 0.0 (21.17)
+      c.cited_span_ids = []; d = SPECULATIVE
+  else:
+      removed = [s for s in S if E(s) == ∅]             # 11.2, 11.7
+      c.cited_span_ids = [s for s in S if s not in removed]
+      U = ⋃ E(s)
+      if removed or not S:            d = SPECULATIVE   # 11.2 (and 11.7 when nothing remains)
+      elif ∃ s: set(P) ⊆ E(s):        d = DIRECT        # 11.3
+      elif set(P) ⊆ U:                d = MULTI_HOP     # 11.4
+      else:                           d = SPECULATIVE   # 11.6 (P ∩ U ≠ ∅ since every remaining span entails ≥ 1 p)
+  return CONFLICT_DETECTED if allen_conflict else d     # precedence 11.1
+```
+
+Note for review: because Req 11.2 sets SPECULATIVE whenever any span is removed, a claim with one irrelevant citation among good ones is SPECULATIVE. That is the literal reading; if the intent was to downgrade only when no span remains (Req 11.7), Req 11.2 should be narrowed.
+
+**Belnap values.** `FOUR = {T, F, N (⊥), B (⊤)}`. F is never produced by the mapping of Req 11.8 and is included only so the operations are total.
+
+Knowledge-order join ⊕_k (least upper bound with N bottom, B top, T and F incomparable):
+
+| ⊕_k | N | T | F | B |
+|---|---|---|---|---|
+| **N** | N | T | F | B |
+| **T** | T | T | B | B |
+| **F** | F | B | F | B |
+| **B** | B | B | B | B |
+
+Knowledge-order meet ⊗_k:
+
+| ⊗_k | N | T | F | B |
+|---|---|---|---|---|
+| **N** | N | N | N | N |
+| **T** | N | T | N | T |
+| **F** | N | N | F | F |
+| **B** | N | T | F | B |
+
+```python
+# epistemic/belnap.py
+class Belnap(StrEnum): T = "T"; F = "F"; N = "N"; B = "B"
+JOIN: Final[Mapping[tuple[Belnap, Belnap], Belnap]]
+MEET: Final[Mapping[tuple[Belnap, Belnap], Belnap]]
+def node_value(n: TopologyNode) -> Belnap: ...                 # DIRECT,MULTI_HOP -> T; SPECULATIVE -> N; CONFLICT -> B
+def claim_value(c: AuditClaim, csp: CSP) -> Belnap: ...        # Req 11.8, 11.9
+def dominant(csp: CSP) -> EpistemicDerivation: ...             # Req 11.10, 11.12
+```
+
+- `claim_value`: DIRECT → T, SPECULATIVE → N, CONFLICT → B. For MULTI_HOP: path = non-MULTI_HOP claims and nodes sharing at least one `span_id` with `c.cited_span_ids`; value = `MEET`-fold of their criterion-8 values, or N if the path is empty (Req 11.9).
+- `dominant`: if no claims and no nodes → SPECULATIVE (Req 11.12). Else `v = JOIN`-fold over all claim and node values; B → CONFLICT_DETECTED; N → SPECULATIVE; T → DIRECT_EXTRACTION if every contributor with value T has derivation/epistemic_type DIRECT_EXTRACTION, else MULTI_HOP_INFERENCE; F cannot occur.
+
+CONFLICT_DETECTED results only from B (Req 11.11). B is absorbing for ⊕_k (Req 11.13), ⊕_k is commutative and associative (Req 11.14), and without a B input the fold over {T, N} stays in {T, N} (Req 11.15).
+
+**Conflict preservation (Req 11.16).** Only `epistemic/conflicts.py` may assign or clear CONFLICT_DETECTED. Learning, feedback, preference, and HITL code receive CSPs as frozen pydantic models (`model_config = ConfigDict(frozen=True)`) and have no write path to derivations; this is checked by a unit test that scans imports and by the firewall property in Part 2.
+
+### 11. Allen_Verifier
+
+**Implements:** Req 12.1–12.10, 7.8; Python reference implementation, ported to TypeScript and Kotlin for component 7.
+
+```python
+# epistemic/allen.py
+class AllenRelation(StrEnum):
+    BEFORE="<"; AFTER=">"; MEETS="m"; MET_BY="mi"; OVERLAPS="o"; OVERLAPPED_BY="oi"
+    STARTS="s"; STARTED_BY="si"; DURING="d"; CONTAINS="di"; FINISHES="f"; FINISHED_BY="fi"; EQUALS="="
+OVERLAP = frozenset({o, oi, s, si, d, di, f, fi, EQUALS})       # Req 12.4
+SEQUENTIAL = frozenset({BEFORE, AFTER, MEETS, MET_BY})          # Req 12.5
+
+@dataclass(frozen=True)
+class Interval: start: float; end: float                        # epoch ms; -inf / +inf for absent bounds (Req 12.2)
+
+def relation(a: Interval, b: Interval) -> AllenRelation: ...
+COMP: Final[Mapping[tuple[AllenRelation, AllenRelation], frozenset[AllenRelation]]]
+def compose(r1: frozenset[AllenRelation], r2: frozenset[AllenRelation]) -> frozenset[AllenRelation]: ...
+def classify_pair(a: ProvenanceSpan, b: ProvenanceSpan) -> PairClass: ...   # CONFLICT_DETECTED | TEMPORAL_EVOLUTION | CONSISTENT
+```
+
+**Relation function.** For half-open intervals with `start < end`:
+
+```
+if a.end < b.start: <      if b.end < a.start: >
+if a.end == b.start: m     if b.end == a.start: mi
+if a.start == b.start and a.end == b.end: =
+if a.start == b.start: s if a.end < b.end else si
+if a.end == b.end:     f if a.start > b.start else fi
+if b.start < a.start and a.end < b.end: d
+if a.start < b.start and b.end < a.end: di
+return o if a.start < b.start else oi
+```
+
+IEEE infinities compare equal to themselves, so two spans with absent `valid_from` share a start (s, si, or =), which is the intended reading of −∞ = −∞. Every pair of valid intervals gets exactly one of the 13 relations.
+
+**Composition table.** Computed once at import by brute force: enumerate all intervals with integer endpoints in {0, …, 5} and `start < end` (15 intervals), and for every triple (a, b, c) add `relation(a, c)` to `COMP[relation(a,b), relation(b,c)]`. Six points are enough to realise every ordering of three intervals' six endpoints, so all 169 entries are complete. A unit test checks known entries (for example `o ∘ o = {<, m, o}`, `d ∘ di = all 13`), and the TypeScript and Kotlin ports load a generated JSON copy (`allen_comp.json`) checked byte-equal to the Python output.
+
+**Pair classification (Req 12.4–12.7).** For spans sharing (`entity_key`, `claim_predicate`): same `value` → CONSISTENT; else relation ∈ OVERLAP → CONFLICT_DETECTED; else (relation ∈ SEQUENTIAL) → TEMPORAL_EVOLUTION. The three branches partition all pairs.
+
+**Effects on the CSP.**
+- CONFLICT_DETECTED: claims citing either span → `derivation = CONFLICT_DETECTED`; nodes citing either span → `epistemic_type = CONFLICT_DETECTED`, `status = CONFLICT`; `has_unresolved_conflict = true`.
+- TEMPORAL_EVOLUTION: earlier = the span whose interval is first (relation < or m from earlier to later); add `Edge(kind=PRECEDES, weight=1.0)` from each node citing the earlier span to each node citing the later span, skipping duplicates and self-edges; nothing if `visual_topology` is absent or a side has no citing node (Req 12.5).
+
+**Cross-CSP reclassification (Req 12.10).** L4 `provenance_spans` is bi-temporal: valid time (`valid_from`, `valid_to`) and transaction time (`tx_from`, `tx_to`). An open conflict for a key is recorded in L4 `open_conflicts`. When a new CSP carries a span for a key with an open conflict:
+
+1. Supersession: a new span with the same (`entity_key`, `claim_predicate`, `source_title`) as a current record sets that record's `tx_to = now`.
+2. Reclassify every pair among the current records (`tx_to IS NULL`) for the key, including the new spans.
+3. If any pair is CONFLICT_DETECTED, the key stays open and the new CSP gets `has_unresolved_conflict = true`; claims and nodes of the new CSP citing a conflicting span are marked as above. If none remains, the open-conflict row is closed and contributes nothing.
+
+**Budget (Req 12.8).** `classify_pair` is constant-time arithmetic and string comparison; the benchmark asserts p99 < 1 ms.
+
+### 12. Mutation_Risk_Gate and Double_Confirmation_Dialogue
+
+**Implements:** Req 13.1–13.19, 16.15, 21.17.
+
+**Risk classification (Jev_Core call site `mutation_risk`).** State = `{target_resource, target_scope, state_before, state_after, human_rationale}` only (Req 13.5). Questions: Choice `risk_tier` over {NONE, LOW, MEDIUM, HIGH_CRITICAL}; `noul` `reversible`. Deterministic post-processing:
+
+```python
+def classify_risk(p: HitlProposal, ans: JevAnswers | None, scopes: Sequence[CriticalScope]) -> RiskClassification:
+    if ans is None:                                     # error, timeout, or not ready (Req 13.4, 21.13, 21.17)
+        tier, rev = HIGH_CRITICAL, 0.0
+    else:
+        tier, rev = ans.risk_tier.top_choice, ans.reversible.probability_true
+        if rev < 0.95: tier = max(tier, MEDIUM)         # Req 13.2 (ordered NONE < LOW < MEDIUM < HIGH_CRITICAL)
+    if any(intersects(s, p.target_scope) for s in scopes): tier = HIGH_CRITICAL   # Req 13.3
+    return RiskClassification(risk_tier=tier, reversible=rev)
+```
+
+Results are cached in L4 by `sha256(canonical_json(proposal fields))`, so the same proposal yields the same tier on every evaluation regardless of any other input (Req 13.5).
+
+**Critical_Scope syntax and intersection.** `target_scope` and patterns are `/`-separated paths (for example `prod/db/users`). Segments are matched case-sensitively; `*` matches exactly one segment; `**` matches zero or more segments. Empty paths and `..` segments are rejected at validation. A scope denotes the subtree rooted at its path. `intersects(pattern, target)` is true iff some path Q matching the pattern is a prefix of target (target inside a critical region) or has target as a prefix (target contains a critical region). Equivalently, run the segment matcher and return true as soon as either sequence is exhausted with all consumed segments matching. In RCC8 terms (from `pre-plans/Capme/capme-systemine.md` §5.2), true covers PO, EQ, TPP, NTPP, TPPi, NTPPi and false covers DC and EC.
+
+```python
+@dataclass(frozen=True)
+class CriticalScope: pattern: str            # from config `critical_scopes = ["prod/**", "*/billing/**"]`
+def intersects(scope: CriticalScope, target_scope: str) -> bool: ...
+```
+
+**Routing (pure function, Req 13.6–13.8, 13.15).**
+
+```python
+class RouteDecision(BaseModel):
+    action: Literal["EXECUTE_NOW", "REQUEST_APPROVAL", "DEFER"]
+    allowed_surfaces: list[Surface]
+    defer_reason: DeferReason | None
+    double_confirm_on_voice: bool
+    speak: str | None
+
+def route(p: HitlProposal, c: RiskClassification, origin_cell: RenderCell) -> RouteDecision:
+    surfaces = {HIGH_CRITICAL: [DESKTOP_DIFF], MEDIUM: [VOICE, TAP, DESKTOP_DIFF],
+                LOW: [VOICE, TAP, DESKTOP_DIFF], NONE: []}[c.risk_tier]                      # Req 13.7
+    if c.risk_tier == NONE: return RouteDecision("EXECUTE_NOW", surfaces, None, False, None) # Req 13.15
+    if c.risk_tier == HIGH_CRITICAL and mode_of(origin_cell) in {KINETIC, GLANCEABLE}:
+        return RouteDecision("DEFER", surfaces, HIGH_CRITICAL_DEFERRED, False,
+                             "Pinned for desk — high-risk change queued")                    # Req 13.8
+    return RouteDecision("REQUEST_APPROVAL", surfaces, None, c.risk_tier == MEDIUM, None)
+```
+
+`route` reads no affect, urgency, or mood (Req 16.15). A NONE proposal executes without a `hitl.request`. REQUEST_APPROVAL sends `hitl.request` to every connected client and starts a 60 s deadline stored in L3 `hitl_proposals.deadline_at` (Req 13.16). When a Desktop_Client connects, every deferred proposal is re-offered with `hitl.request` after ledger hydration, without a deadline.
+
+**Answer checks (`on_answer`, Req 13.9–13.14, 13.17, 13.18).**
+
+```
+on_answer(a, conn):
+  p = proposals.get(a.proposal_id)
+  if p.status in {EXECUTED, DECLINED}: notice(HITL_ALREADY_DECIDED); return               # 13.18
+  if a.decision == DECLINE: proposals.cas(p, -> DECLINED); ledger.decline_or_create(p); return   # 13.17, 14.11
+  if a.surface == VOICE and a.origin != INTERNAL_VOICE: reject                             # only the backend speaks for VOICE
+  if a.surface not in p.allowed_surfaces: reject
+  if p.risk_tier == HIGH_CRITICAL:
+      ok = a.surface == DESKTOP_DIFF and conn.client_type == "desktop" \
+           and conn.render_cell == DEEP_AUDIT_DESKTOP and a.confirmation_step == 2           # 13.9
+      if not ok: notice(HITL_APPROVAL_REJECTED); keep deferred (ensure ledger entry); return
+      execute(p)                                                                           # 13.10
+  elif a.surface in {TAP, DESKTOP_DIFF}:
+      if renders_visual(conn.render_cell): execute(p) else reject                         # 13.14
+  elif p.risk_tier == LOW: execute(p)                                                      # 13.13
+  else: dialogue(p).on_yes(a)                                                              # 13.11
+```
+
+`confirmation_step = 2` on a DESKTOP_DIFF answer is the value the Desktop_Client sends only from the enabled confirm control of the split diff modal (Req 22.7). `execute` moves the proposal status with a compare-and-set (`UPDATE … SET status='EXECUTING' WHERE proposal_id=? AND status IN ('AWAITING','DEFERRED')`); a lost race is treated as already decided. It then calls the `MutationExecutor`, sets `EXECUTED`, and resolves the ledger entry if one exists (Req 14.10).
+
+```python
+class MutationExecutor(Protocol):
+    async def execute(self, p: HitlProposal) -> ExecutionResult: ...
+class ExecutorRegistry:                           # longest target_resource prefix wins
+    def register(self, prefix: str, ex: MutationExecutor) -> None: ...
+class RecordOnlyExecutor(MutationExecutor): ...   # v1 default: records the approved change in L3, returns ok
+```
+
+**Double_Confirmation_Dialogue (CAPME-native, Req 13.11, 13.12, 13.16).**
+
+```python
+class DialogueState(StrEnum):
+    READING_REQUEST; AWAIT_FIRST_YES; READING_BACK; AWAIT_SECOND_YES; EXECUTED; DECLINED; TIMED_OUT
+
+class DoubleConfirmation:
+    def __init__(self, p: HitlProposal, audio: AudioAdapter, clock: Clock): ...
+    async def start(self) -> None: ...                       # say(summary, key=f"{proposal_id}:req")
+    async def on_transcript_answer(self, decision: Decision, t: Transcript) -> None: ...
+    async def on_bot_stopped(self, key: str) -> None: ...    # advances READING_* states
+    async def on_deadline(self) -> None: ...                 # -> TIMED_OUT, defer APPROVAL_TIMEOUT
+```
+
+Rules: every Transcript with `during_bot = true`, or arriving while `audio.is_bot_speaking()`, is ignored. When the read-back utterance (`key = f"{proposal_id}:readback"`, text "Confirm: <target_resource> from <before summary> to <after summary>. Say yes again to apply.") finishes, the dialogue records `turn_seq_at_end = audio.current_turn_seq()`. The second yes is accepted only if `t.turn_seq > turn_seq_at_end`; VoiceGateway increments `turn_seq` when the user starts speaking, so this means the turn began after the read-back ended and is a later turn than the first yes. Deadlines: 60 s from `hitl.request` for the first yes and 60 s from the read-back end for the second (Req 13.16).
+
+**Gate unavailable (Req 13.19).** If `classify_risk`, `route`, or the L3 write raises an unexpected exception, the CAPME_Bridge catches it, defers the proposal with `defer_reason = GATE_UNAVAILABLE`, and executes nothing.
+
+### 13. Continuity_Ledger
+
+**Implements:** Req 14.1–14.17, 13.8, 13.16, 13.17, 19.3, 19.4.
+
+```python
+class ContinuityLedger:
+    async def create(self, *, message_id: UUID | None, proposal_id: UUID | None, bluf_headline: str,
+                     csp_ref: str | None, defer_reason: DeferReason | None, status: LedgerStatus = PINNED_UNRESOLVED,
+                     voice_note_transcript: str | None = None) -> LedgerEntry | ExistingEntry: ...
+    async def transition(self, entry_id: UUID, to: LedgerStatus) -> LedgerEntry | TransitionRejected: ...
+    async def unresolved_for_hydration(self) -> list[LedgerEntry]: ...
+    async def find_open_by_message(self, message_id: UUID) -> LedgerEntry | None: ...
+```
+
+- **Uniqueness (Req 14.6).** Partial unique index on `message_id WHERE status = 'PINNED_UNRESOLVED' AND message_id IS NOT NULL`. `create` uses `INSERT … ON CONFLICT DO NOTHING` and returns the existing entry unchanged.
+- **Transition guard (Req 14.13, 14.14, 14.17).** `UPDATE ledger_entries SET status = :to, resolved_at = :now WHERE entry_id = :id AND status = 'PINNED_UNRESOLVED'`; zero rows changed → `TransitionRejected`. `to` must be RESOLVED, SUPERSEDED, or DECLINED. Because the only writable source state is PINNED_UNRESOLVED, each entry changes status at most once.
+- **Direct DECLINED creation.** A DECLINE for a proposal with no ledger entry creates one with status DECLINED and `resolved_at = now` (Req 13.17); this is the only non-PINNED creation.
+- **Atomicity (Req 14.4).** Every creation or transition runs in one L3 transaction together with its outbound `ledger.update` journal row. On failure the transaction rolls back, the row is unchanged, and the bridge sends `notice(LEDGER_WRITE_FAILED)` with no `ledger.update`.
+- **Pin target (Req 14.5).** The active CSP of the session; `proposal_id` = its proposal if `hitl_proposals.status ∈ {AWAITING}`, else null.
+- **Voice memo (Req 14.8).** If created from a voice turn and `contains_pin_memo ≥ 0.70`, store the Transcript text.
+- **Supersession (Req 14.9).** After each user turn, a Jev call (`pin_superseded_by_turn`) with state `{turn_text, entries: [{entry_id, bluf_headline, voice_note_transcript}]}` and one Score per entry (levels: "unrelated", "related but still open", "partly answered", "fully answered or replaced"), batched 16 entries per call. Entries scoring ≥ 0.90 move to SUPERSEDED.
+- **Hydration (Req 14.15).** `SELECT … WHERE status = 'PINNED_UNRESOLVED' ORDER BY (defer_reason = 'HIGH_CRITICAL_DEFERRED') DESC, created_at ASC, entry_id ASC`, one `ledger.update` per row.
+
+### 14. Voice_Intent_Resolver
+
+**Implements:** Req 15.1–15.13, 4.8, 14.8, 5.1.
+
+One batched Jev call per Transcript (call site `voice_intent`): state = `{text, previous_turns: last 3 user inputs, active_csp: {bluf_headline, grammar_triggers}, awaiting_proposal: bool}`.
+
+| Question | Type | Options / levels | Use |
+|---|---|---|---|
+| `kinetic_voice_intent` | choice | {EXPAND_WHY, READ_SOURCE, PIN_FOR_DESK, APPROVE_PROPOSAL, INLINE_FEEDBACK, SET_MODE, UNRECOGNIZED_NOISE} ∪ active `mapped_action_id`s | Req 15.1 |
+| `is_new_request` | noul | — | extension (requirements gap) |
+| `contains_pin_memo` | score | "no memo", "a few words of context", "a clear note", "a detailed note" | Req 14.8 |
+| `requested_mode` | choice | {MODE_1_KINETIC, MODE_2_GLANCEABLE, MODE_3_DEEP_AUDIT, NONE} | Req 15.11 |
+
+```
+resolve(t, digest: bool):
+  if t.during_bot: discard; return                                       # 15.7 (stops were handled by AudioAdapter)
+  retry = now <= clarification_ended_at + 5 s and not retry_used          # 15.4
+  ans = jev(voice_intent, timeout)                                        # None on error/timeout/not ready (15.6)
+  if ans and max_p(ans.kinetic_voice_intent) >= 0.80:                     # 15.2
+      dispatch(argmax, ans); return
+  if is_stop_phrase(t.text): dispatch(control stop); return              # 15.3
+  if is_digest_request(t.text): say(active.bluf_headline + " " + active.voice_options_prompt); return
+  if ans and ans.is_new_request.probability_true >= 0.80: csp_pipeline.run_turn(t.text); return
+  if retry: retry_used = True; discard silently; return                  # 15.5
+  say("Say again?"); notice(CLARIFICATION); clarification_ended_at = <bot_stopped time of that utterance>
+```
+
+The `is_new_request` branch comes after both matchers, so stop phrases and digest requests keep their Req 15.3 behaviour. Without the extension the literal Req 15.4 would answer every spoken question with "Say again?".
+
+**Dispatch table.**
+
+| Action | Behaviour | Req |
+|---|---|---|
+| EXPAND_WHY, READ_SOURCE | KineticRenderer speech for the active CSP | 6.4 |
+| PIN_FOR_DESK | `ledger.create(... USER_PIN ...)` with memo rule | 14.5, 14.8 |
+| APPROVE_PROPOSAL | `MutationRiskGate.on_answer(APPROVE, surface=VOICE, origin=INTERNAL_VOICE)` | 15.9 |
+| `DECLINE_PROPOSAL` (grammar trigger) | `on_answer(DECLINE, VOICE)` | 13.17 |
+| other `mapped_action_id` | follow-up turn: `run_turn(phrase, action_id=…)` | 15.1 |
+| INLINE_FEEDBACK | `FeedbackRouter.from_natural_language(t.text)` | 15.12 |
+| SET_MODE | `requested_mode` ≠ NONE → manual selection (component 5); NONE → clarification path | 15.11 |
+| UNRECOGNIZED_NOISE | discard silently | 15.8 |
+| nothing pending | EXPAND_WHY, READ_SOURCE, PIN_FOR_DESK with no active CSP, or APPROVE_PROPOSAL with no awaiting proposal → say "Nothing is pending right now." (5 words) | 15.10 |
+
+**Budget (Req 15.13).** Measured from `on_transcript` entry to dispatch call. Dev/test: Jev timeout 600 ms + ≤ 50 ms local work < 800 ms. Prod: 100 ms timeout + ≤ 30 ms < 150 ms. `contains_pin_memo` and `requested_mode` ride in the same call, so they add no round trip.
+
+### 15. Affect estimation (phone) and combination (backend)
+
+**Implements:** Req 16.1–16.15, 10.2, 19.2.
+
+**Reference device (Req 16.3).** An Android phone with a Snapdragon 7 Gen 1–class SoC (or newer), 8 GB RAM, Android 13+. The same device is the reference for Req 20.9.
+
+**Phone inputs.** All stay on the phone (Req 16.4).
+
+| Input | Source | Window |
+|---|---|---|
+| `m_i = |a_i|` | `Sensor.TYPE_LINEAR_ACCELERATION` at 50 Hz | last 10 s (500 samples) |
+| activity | Activity Recognition Transition API, else UNKNOWN | latest |
+| inter-turn latency `L` | voice: `notice(SPEECH_ENDED)` receipt → next `notice(USER_TURN_STARTED)` receipt; text: `csp.ready` receipt → next `text.input` send | per turn |
+| retries `R` | `notice(CLARIFICATION)` received, plus a `text.input` sent within 15 s of the previous one with no `csp.ready` in between | last 120 s |
+| barge-ins `Bg` | `USER_TURN_STARTED` received after `SPEECH_STARTED` and before the matching `SPEECH_ENDED` | last 120 s |
+| session length `T` | minutes since session start | — |
+| turns `N60`, `Nsess` | user turns in last 60 s / in session | — |
+
+**Formulas (deterministic, no classifier; Req 16.1).** `sat(x) = min(1, max(0, x))`.
+
+| Component | Formula |
+|---|---|
+| Arousal_phys | σ = stddev(m) over the window; `A_motion = sat(σ / 4.0 m/s²)`. Activity prior `p`: STILL 0.0, IN_VEHICLE 0.15, WALKING 0.35, ON_BICYCLE 0.60, RUNNING 0.85. If activity is known: `0.6·A_motion + 0.4·p`; if UNKNOWN: `A_motion`. |
+| Fatigue_cog | `sat(0.5·sat(T / 120) + 0.5·sat((L_med − L_base) / 3.0 s))`, where `L_med` = median of the last 5 latencies and `L_base` = median of the first 5 latencies of the session (1.5 s until 5 exist). The latency term is 0 with fewer than 2 latencies. |
+| Frustration_ui (phone part) | `sat(0.2·R + 0.25·min(1, Bg))` |
+| Urgency_task (phone part) | `sat(0.6·sat((2.0 s − L_last) / 1.5 s) + 0.4·sat(N60 / 6))`; the latency term is 0 with no latency yet |
+| confidence | `0.4·[accelerometer coverage ≥ 80% of the window] + 0.3·[activity ≠ UNKNOWN] + 0.3·sat(Nsess / 3)` |
+
+Calibration points: running with σ ≈ 4.5 m/s² gives Arousal 0.94 and a headline ceiling of 15 words; walking with σ ≈ 1.5 gives 0.37 and no compression; a still user gives ≈ 0.05.
+
+**Cadence (Req 16.2, 16.3, 16.6).** A `Handler` tick every 5 s (twice the required rate) computes the estimate in O(500) arithmetic, well under the 15 ms p95 budget, and sends `mode.state` immediately. If `confidence < 0.40`, `affect` is null.
+
+**Backend text components (Req 16.7–16.11).** On every `text.input` or Transcript, the Jev call `text_affect` (state = new text + previous 3 user inputs from the CAPME_Bridge only, Req 16.8): `noul` `is_semantic_reask`, Choice `message_stance` ∈ {VENTING, ASKING, DECIDING, EXPLICIT_STANCE_CMD}. It runs concurrently with the turn.
+
+```python
+def effective_affect(phone: AffectEstimate | None, text: TextAffect | None, now_ms: int) -> AffectEstimate | None:
+    if text is None: return phone                                         # Req 16.11
+    base = phone or AffectEstimate(0, 0, 0, 0, confidence=0.5, updated_at=now_ms)   # Req 16.10
+    f = base.frustration_ui + (0.25 if text.reask_p >= 0.75 else 0) + (0.30 if text.stance == VENTING else 0)
+    u = base.urgency_task + (0.20 if text.stance == DECIDING else 0)
+    return base.copy(frustration_ui=min(1, f), urgency_task=min(1, u))   # Req 16.9
+
+def latest_affect(session, now_ms) -> AffectEstimate | None:             # Req 16.12, 16.13
+    e = session.effective_affect
+    return None if e is None or now_ms - e.updated_at > 30_000 else e
+```
+
+`updated_at` keeps the phone's value when a phone estimate exists, so staleness tracks the sensor data. Every backend consumer (headline ceiling, bandit context, question gate, w_skip) calls `latest_affect`; `route` never does (Req 16.15).
+
+**Skip weighting (Req 16.14).** A skip = stop phrase or barge-in Transcript during playback of a `bluf_headline`. The Feedback_Router records an L2 negative-salience evidence row with weight `w_skip = max(0, 1 − arousal^1.5)`, or 1 if `latest_affect` is null.
+
+### 16. Feedback_Router, self-evolution (L1–L5), and question budget
+
+**Implements:** Req 17.1–17.14, 18.1–18.14, 19.1–19.8.
+
+#### Feedback_Router
+
+```python
+class FeedbackRouter:
+    async def route(self, ev: FeedbackEvent, conn: ClientConnection) -> FeedbackOutcome: ...
+    async def from_natural_language(self, text: str, session: Session) -> FeedbackOutcome: ...   # Req 17.3
+    async def revert(self, diff_id: UUID) -> PolicyEvolutionDiff: ...                          # Req 17.12, 17.14
+```
+
+**Validation (Req 17.2).** Reject with `notice(INVALID_PAYLOAD)` and no change if: `message_id` not in L3 `csp_history`; `element_ref` set but its key does not resolve (claim index out of range, unknown node `id`, unknown `priority_rank`); `target = CORRECTNESS` with `element_ref` null or kind not in {CLAIM, NODE}; `target = PRESENTATION` with `knob` null, or another target with non-null `knob` (Req 17.1).
+
+**Natural-language classification (Req 17.3).** Jev call `feedback_classification`: state = `{text, csp: {bluf_headline, claims: [index, statement], nodes: [id, label], attributes: [priority_rank, label]}}`; Choice questions `fb_target`, `fb_kind`, `fb_scope`, `fb_strength`, `fb_knob` (+ NONE), `fb_element` (NONE, `CLAIM:<i>`, `NODE:<id>`, `MATRIX_ATTRIBUTE:<rank>`, capped at 255 options). If any top probability is below 0.50 or the assembled payload fails validation, the feedback is stored as unclassified with no change and no confirmation (the Req 21.17 safe default).
+
+**Routing (Req 17.4–17.6).** Exactly one destination per event:
+
+| `target` | Destination | Effect | Never touches |
+|---|---|---|---|
+| PRESENTATION | L1 stance policy | knob adjustment per scope; bandit pseudo-reward | derivations, spans, conflict flags, confidences |
+| SELECTION | L2 evidence table | row in `salience_evidence` for the nightly batch | same |
+| KNOWLEDGE | PersonalKnowledgeModel | `pkm.change` to the phone | same |
+| CORRECTNESS | L5 label candidates | row in `calibration_labels` (pending until verified, Req 18.12) | stance and salience policy |
+
+The router receives a frozen CSP and has no import path to `epistemic/conflicts.py` or the derivation writer (Req 17.13).
+
+**Knobs and directions (Req 17.1, 17.10).** Magnitude `m` = 1 (MILD) or 3 (STRONG).
+
+| Knob | Range | Default | TOO_LONG | TOO_SHORT |
+|---|---|---|---|---|
+| `headline_words` | 12–32 | bandit choice | −2m | +2m |
+| `option_count` | 1–3 | 3 | −1 (−2 if STRONG) | +1 (+2 if STRONG) |
+| `detail_depth` | 0–2 | 1 | −1 | +1 |
+| `pacing` | SLOW, NORMAL, BRISK | NORMAL | one step toward BRISK | one step toward SLOW |
+
+WRONG_TIME and WRONG_MODE give the bandit a reward of −m for the turn's arm and change no knob. `pacing` changes phrasing instructions in the prompt only; Kokoro's rate is fixed because `VoiceGateway.say` exposes no rate parameter, and changing that needs a `transport-layer` task.
+
+**Scopes (Req 17.7–17.9).** Effective knob value precedence: THIS_ONCE (L1 session override) > THIS_CONTEXT (L3 `policy_entries` keyed `(knob, cognitive_mode, activity_state)`, activity UNKNOWN when unavailable) > ALWAYS (pinned rule from the PKM snapshot) > default/bandit. More specific scopes win. ALWAYS writes go to the phone as `pkm.change {op: PUT_ALWAYS_RULE}`; the backend uses the rule after the phone's next `pkm.snapshot` (Req 20.3–20.5). If no phone is connected, the change waits in the journal.
+
+**Confirmation and diff (Req 17.11, 17.12, 17.14).** Each accepted event produces a confirmation of at most 12 words within 2 s: `say` in KINETIC/GLANCEABLE cells, `notice(FEEDBACK_CONFIRMED)` shown on screen in DEEP_AUDIT cells. Templates: "Okay, headlines capped at {n} words {scope phrase}." (≤ 12 words by construction), "Noted, I'll review that tonight.", "Got it, I won't explain {concept} again.", "Thanks, flagged for correction." Each applied policy change writes a `PolicyEvolutionDiff` with `before_value` and `after_value`; `revert(diff_id)` writes `before_value` back to the same `policy_key` in one transaction and sets `reverted_at`.
+
+#### L1: presentation stance bandit (Req 18.1, 18.2)
+
+- Arms: `headline_words ∈ {12, 14, 16, …, 32}` (11 arms).
+- Context `x ∈ ℝ¹²`: bias 1; one-hot Cognitive_Mode (3); one-hot activity (STILL, WALKING, RUNNING, ON_BICYCLE, IN_VEHICLE, UNKNOWN); Arousal_phys; Urgency_task (0 when affect is null).
+- Model: per arm, Bayesian linear regression with `A_a = λI + Σ x xᵀ`, `b_a = Σ r x`, λ = 1, noise scale v = 0.5. Selection: sample `θ_a ~ N(A_a⁻¹ b_a, v² A_a⁻¹)` and pick `argmax xᵀθ_a` over arms with `12 ≤ arm ≤ headline_ceiling(latest_affect)`; arm 12 is always eligible, so selection is always inside [12, 32] and under the ceiling.
+- Rewards per turn: +1 if no negative signal; −m for TOO_LONG, TOO_SHORT, WRONG_TIME, WRONG_MODE on the chosen arm, plus pseudo-reward −m for every longer arm (TOO_LONG) or shorter arm (TOO_SHORT) in the same context; −w_skip for a skip.
+- Effective headline target = THIS_ONCE / THIS_CONTEXT / ALWAYS value if set, else the bandit arm; always clamped to [12, ceiling]. The target is a prompt instruction; validation still uses 12 and the ceiling.
+- Persistence: in-memory state per process; snapshot to `artifact_versions` (artifact `l1_bandit`) daily and on shutdown.
+
+#### L2: selection and salience (Req 18.3–18.5)
+
+- Priors: `salience_priors(concept_key → δ ∈ [−0.3, 0.3])` in L4. Applied in CSP enrichment: node `criticality_weight' = clamp(w + δ, 0, 1)`; attribute order key `priority_rank − 5·δ`, ties by original rank, then ranks reassigned 1..n. Items without `concept_key` are unaffected. CONFLICT nodes are retained by the pruner regardless of weight.
+- Nightly batch (03:00 in the configured time zone): `δ' = clamp(δ + 0.05·Σ m·s, −0.3, 0.3)` with s = +1 for MISSED_ITEM and −1 for NOT_USEFUL, plus skip rows at `−0.02·w_skip`.
+- Replay gate: for every CSP in the last 30 days of `csp_history`, apply current and proposed priors, run `glance_select` for the CSP's GLANCEABLE device class, and count an item flagged MISSED_ITEM as recalled if it is in the kept set (NODE) or has rank ≤ 2 (MATRIX_ATTRIBUTE). Activate only if `recall(proposed) ≥ recall(current)`. With zero MISSED_ITEM items in the window, keep the current priors (Req 18.5).
+
+#### L3: PersonalKnowledgeModel (Req 18.6, 18.7, 20.10)
+
+- Item: `{concept_key, aliases, volatility_class ∈ {CORE, ARCH, TRANSIENT}, f0 ∈ [0,1], t0_ms}`; `λ = 0.002, 0.015, 0.055` per day.
+- `familiarity(item, now) = f0 · exp(−λ · (now − t0_ms) / 86_400_000)`, applied on every read and promotion.
+- A released CSP that references the concept (node `concept_key` or span `entity_key`) produces `pkm.change {op: TOUCH_ITEM}`: `f0 := familiarity(now)`, `t0 := now`. Decay restarts from the current value, so Δt is always "days since last referenced".
+- ALREADY_KNEW (KNOWLEDGE): MILD → `f0 := min(1, familiarity(now) + 0.5)`, STRONG → `f0 := 1.0`; `t0 := now`. Unknown concept → `UPSERT_ITEM` with class ARCH by default.
+
+#### L4: generation prompts (Req 18.8, 18.9)
+
+- `prompt_versions(version, system_template, exemplars_json, created_at, status)`; one ACTIVE.
+- Regression suite `evolution/regression_suite.py` runs a candidate against `tests/unit/fixtures/l4_regression/*.json` (≥ 30 turns, including ≥ 10 with conflicting bi-temporal spans) through the full pipeline with the real LLM_Provider and `tev1`. Checks: (a) every fixture containing a CONFLICT_DETECTED claim or node yields `dominant_derivation = CONFLICT_DETECTED`; (b) every `bluf_headline` has 12–32 words; (c) every fixture produces a valid CSP within the 2 retries; (d) `earcon_cue` is the first key of `epistemic_summary` in ≥ 95% of streams. Any failure leaves the active version unchanged.
+
+#### L5: truth calibration (Req 18.10–18.13)
+
+- Per Jev question, an isotonic regression (pool-adjacent-violators, implemented in `evolution/calibration.py`, about 40 lines, no scikit-learn dependency) mapping raw probability → calibrated probability. `jev/calibrated.py` applies the active map before any threshold.
+- Labels (`calibration_labels`): only (a) an operator-marked WRONG claim or node with a correction text (labels the `span_entailment` answers of that claim as false), or (b) a recorded incident or rollback linked to a `proposal_id` (labels `risk_tier`/`reversible`). Any candidate whose source is an approve/decline decision or presentation feedback is discarded at insert (Req 18.13).
+- Fit when ≥ 30 labels exist for the question; holdout = labels with `sha256(label_id) mod 5 == 0`. Activate if `Brier(new, holdout) ≤ Brier(active, holdout)`; record each version's Brier score (Req 18.10, 18.11).
+
+#### Version retention (Req 18.14)
+
+`artifact_versions` stores every learned artifact (`l1_bandit`, `l1_policy_entries`, `l2_priors`, `l4_prompt`, `l5_calibration:<question>`). On activation, the previous active version becomes `PREVIOUS`; rows beyond the active one plus 3 previous are deleted. `rollback(artifact)` makes the newest PREVIOUS active in one transaction.
+
+#### Calibration question budget and reconciliation (Req 19.1–19.8)
+
+```
+on_candidate_question(q, session):
+  a = latest_affect(session)
+  if a and (a.arousal_phys > 0.55 or a.frustration_ui > 0.40 or a.urgency_task > 0.60): discard; return   # 19.2
+  if origin mode == MODE_1_KINETIC: ledger.create(CALIBRATION_QUESTION, message_id=None, bluf_headline=q); return  # 19.3
+  if question_budget[today_local] >= 2: ledger.create(CALIBRATION_QUESTION, ...); return                  # 19.1
+  ask(q); question_budget[today_local] += 1                     # say in GLANCEABLE, notice(CALIBRATION_QUESTION) in DEEP_AUDIT
+```
+
+`today_local` uses `CAPME_USER_TZ` (IANA name, default the host zone). Candidate sources: staged policy changes from the nightly batches ("Three policy adjustments staged today — keep them?").
+
+Reconciliation (Req 19.4–19.8): for each turn where an ALWAYS rule set a knob, Jev call `behavior_contradicts_preference` (state: rule, knob value, this turn's interactions from `/api/interactions` and feedback; Score with levels "consistent", "mildly contradicts", "contradicts", "strongly contradicts"). `reconciliation_counters(rule_id)` increments on score ≥ 0.85 and resets to 0 otherwise. At 5, if no open prompt exists for the rule, create one CALIBRATION_QUESTION ledger entry with text built from counts, e.g. "You expanded 8 of the last 10 diagrams. Show 4 nodes by default?". Accept → apply change via `pkm.change`, write a diff, entry RESOLVED. Decline → rule unchanged, entry DECLINED, counter 0. Reconciliation prompts are desk items, not proactive questions, so they bypass Req 19.1–19.3.
+
+### 17. Memory tiers
+
+**Implements:** Req 20.1–20.10.
+
+| Data | Home tier | Store |
+|---|---|---|
+| Current CSP, Cognitive_Mode, AffectEstimate, THIS_ONCE overrides, dialogue state, bandit working state | L1 (backend and phone, separately) | `memory/l1.py` `SessionMemory` dicts; phone `SessionState` objects |
+| PersonalKnowledgeModel, ALWAYS rules, phone wire journal and processed ids | L2 | Android Room `capme_l2.db` |
+| Continuity_Ledger, CSP history, HITL proposals, feedback events, Policy_Evolution_Diffs, policy entries, staged policy changes, artifact versions, question budget, reconciliation counters, Wire_Protocol journal and processed ids, calibration labels, interactions | L3 | `data/capme_l3.db` |
+| Bi-temporal ProvenanceSpans, open conflicts, sources and segments, salience priors and evidence, Jev decision telemetry, risk cache | L4 | `data/capme_l4.db` |
+| Backend copy of PKM and ALWAYS rules | replica of L2, not a home tier (Req 20.8) | L1 `PkmReplica` |
+
+**PKM sync (Req 20.3–20.5).**
+
+```mermaid
+sequenceDiagram
+  participant A as Android_App (L2 authoritative)
+  participant B as Backend (read-only replica)
+  A->>B: pkm.snapshot {pkm, always_rules}  (on connect, and within 1 s of any L2 change)
+  B->>B: replace replica whole
+  Note over B: KNOWLEDGE feedback, ALWAYS rule, accepted reconciliation, TOUCH
+  B->>A: pkm.change {change}
+  A->>A: apply to L2 (idempotent by change_id)
+  A->>B: pkm.snapshot (full)
+```
+
+With no snapshot, every backend component sees an empty PKM and no ALWAYS rules (Req 20.5). `pkm.change` ops are idempotent by `change_id`, so a replayed change is harmless (Req 3.6).
+
+**Latency targets (Req 20.9).** Backend reference hardware: x86-64, 8 or more cores, 32 GB RAM, NVMe SSD, NVIDIA RTX 2070 SUPER 8 GB (which also hosts Ollama `tev1`). Targets at p95: backend L1 ≤ 5 ms, L3 ≤ 50 ms, L4 ≤ 200 ms; phone L1 ≤ 5 ms, L2 ≤ 20 ms on the Req 16.3 reference device. SQLite settings: `journal_mode=WAL`, `synchronous=NORMAL`, `busy_timeout=2000`, one writer connection per database behind an `asyncio.Lock`, a small reader pool. All tables used on hot paths have covering indexes (see DDL).
+
+### 18. Jev_Classifier
+
+**Implements:** Req 21.1–21.24, 24.34.
+
+```python
+# jev/client.py
+QuestionType = Literal["choice", "score", "noul"]
+
+class JevQuestion(BaseModel):
+    type: QuestionType
+    instructions: str
+    criteria: dict[str, str | None] | list[str] | None      # choice: option -> description; score: ordered levels
+
+class JevChoiceResult(BaseModel):  top_choice: str; probabilities: dict[str, float]; confidence: float; model_version: str
+class JevScoreResult(BaseModel):   value: float; level_probabilities: list[float]; confidence: float; model_version: str
+class JevBoolResult(BaseModel):    probability_true: float; confidence: float; model_version: str
+JevResult = JevChoiceResult | JevScoreResult | JevBoolResult
+
+class JevClient(Protocol):
+    async def evaluate(self, state: dict | str, questions: dict[str, JevQuestion], *,
+                       timeout_s: float) -> dict[str, JevResult]: ...     # same keys, request order (Req 21.5)
+    @property
+    def ready(self) -> bool: ...
+
+class OllamaJevClient(JevClient):
+    def __init__(self, host: str, model: str = "tev1", keep_alive: str = "30m"): ...
+    async def warm_up(self) -> None: ...                    # Req 21.12
+    async def model_version(self) -> str: ...               # "tev1@sha256:<digest>" (Req 21.11)
+```
+
+**Wire mapping (Req 21.1–21.4, 21.10).** Request: `POST {OLLAMA_HOST}/v1/systemone` with `{"model": "tev1", "state": …, "questions": {…}}`; Bool is sent as type `noul`. Response mapping:
+
+| API answer | Result | Notes |
+|---|---|---|
+| `{"type":"choice","choice","probabilities","confidence"}` | `JevChoiceResult` | probabilities renormalised to sum to 1 (±1e-6) |
+| `{"type":"score","score","probabilities","legend","confidence"}` | `JevScoreResult` | `value = score / (n − 1)` for n levels; levels from `legend` order |
+| `{"type":"noul","noul"}` | `JevBoolResult` | `confidence = 2·|p − 0.5|` because the API returns no confidence for `noul` |
+
+**Environment (Req 21.7–21.9).** `CAPME_ENV ∈ {dev, test, prod}`. dev/test: always `OllamaJevClient(OLLAMA_HOST, "tev1")`; if `JEV_PROVIDER` is set to anything other than `ollama`, or `JEV_API_KEY` is set, startup fails with "hosted Jev provider configured in dev/test". prod: `JEV_PROVIDER` (default `ollama`) and `JEV_MODEL` (default `tev1`); a hosted provider uses `HostedJevClient` with the same interface and `JEV_API_KEY`.
+
+**Warm-up and readiness (Req 21.12–21.14).** At startup: `POST {OLLAMA_HOST}/api/generate {"model": "tev1", "keep_alive": "30m"}` (loads the model), then a probe `/v1/systemone` call with one `noul` question. `ready = True` only after the probe returns a valid answer; `GET /api/status` reports `{classifier_ready, reason}`. On failure (unreachable, model missing per `GET /api/tags`) the backend still starts and retries every 30 s. While not ready, `evaluate` raises `NotReady` without network I/O and callers apply their safe default.
+
+**Call-site registry (Req 21.15–21.17, 21.6).** Every call goes through `callsites.call(site, state, questions)`, which applies the site timeout, maps any error, timeout, or `NotReady` to the site's safe default for every question in the batch, applies L5 calibration, checks degraded status (Req 21.23), and enqueues the L4 decision-log write without awaiting it (Req 21.18, 21.19).
+
+| Call site | Questions | dev/test timeout | prod timeout | Safe default |
+|---|---|---|---|---|
+| `mutation_risk` | `risk_tier`, `reversible` | 1000 ms | 150 ms | HIGH_CRITICAL, 0.0 |
+| `voice_intent` | `kinetic_voice_intent`, `is_new_request`, `contains_pin_memo`, `requested_mode` | 600 ms | 100 ms | matchers only; memo false; no new request |
+| `claim_derivation` | wraps all `span_entailment` calls of one claim | 1000 ms | 300 ms | SPECULATIVE_EXTRAPOLATION |
+| `span_entailment` | `e_i_j` per (proposition, span) | 1000 ms | 300 ms | probability 0.0 (citation removed) |
+| `pin_memo` (in `voice_intent` batch) | `contains_pin_memo` | 1000 ms | 300 ms | false |
+| `pin_superseded_by_turn` | one Score per entry | 1000 ms | 300 ms | false |
+| `behavior_contradicts_preference` | one Score | 1000 ms | 300 ms | false |
+| `feedback_classification` | `fb_*` | 1000 ms | 300 ms | unclassified, no change, no confirmation |
+| `text_affect` | `is_semantic_reask`, `message_stance` | 1000 ms | 300 ms | phone estimate unchanged |
+
+`contains_pin_memo` normally rides in the `voice_intent` batch and inherits its timeout; the `pin_memo` row applies when it is asked alone (a Pin for Desk tap with a pending voice note). All timeouts are overridable by `CAPME_JEV_TIMEOUT_<SITE>_MS` (Req 21.16). Thresholds (0.50, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95) are compared in the calling component, never in the client (Req 21.20).
+
+**Evaluation sets (Req 21.21–21.24).** `verification/jev_eval/<question>.jsonl`, one `{state, question, label}` per line, ≥ 50 lines per question. `jev/eval.py` runs when `model_version` differs from the last recorded run (checked at startup and after each warm-up), computes accuracy, Brier score, expected calibration error (10 equal-width bins), and p50/p95 latency, and appends a JEV_EVAL event to the Verification_Log. A question below its minimum is marked degraded: `callsites.call` returns its safe default without using the classifier result, and `/api/status` lists it.
+
+Starting per-question minimum accuracy, to be revisited after the first JEV_EVAL run:
+
+| Question | Minimum accuracy |
+|---|---|
+| `risk_tier` | 0.90 |
+| `reversible` (thresholded at 0.95) | 0.90 |
+| `kinetic_voice_intent` | 0.85 |
+| span entailment (`e_i_j`) | 0.85 |
+| claim derivation (end-to-end derivation vs label) | 0.80 |
+| `is_semantic_reask`, `message_stance`, `contains_pin_memo`, `pin_superseded_by_turn`, `behavior_contradicts_preference`, feedback classification, `is_new_request`, `requested_mode` | 0.75 |
+
+### 19. Desktop_Client
+
+**Implements:** Req 22.1–22.11, 3.4–3.8, 5.4, 6.7, 6.9, 9.2.
+
+```
+src/desktop/src/
+  main.tsx                 # token prompt (sessionStorage), app bootstrap
+  wire/WireClient.ts       # WebSocket, envelope validation, ack, journal (IndexedDB), dedupe, reconnect
+  mode/DesktopMode.ts      # focus rule, manual toggle, mode.state
+  compiler/, pruner/, viewport/, allen/   # D-4 pure functions
+  earcon/EarconEngine.ts   # Web Audio
+  cells/GlanceableDesktop.tsx, DeepAuditDesktop.tsx, KineticDesktop.tsx (empty plan, chrome only)
+  diff/SplitDiffModal.tsx  # 2 s gate
+  ledger/LedgerPanel.tsx   # hydration list in received order (Req 22.8)
+  keyboard/HudKeys.ts      # Space / P
+```
+
+```ts
+class WireClient {
+  constructor(url: string, token: string, clientId: string);
+  connect(): void;
+  send<T extends ClientEvent>(type: T["type"], payload: T["payload"]): Promise<string>;   // returns envelope id
+  on<T extends ServerEvent>(type: T["type"], h: (p: T["payload"], env: Envelope) => void): void;
+  readonly status: "connected" | "disconnected" | "connecting";
+}
+```
+
+- **Transport (Req 22.1, 22.3).** `wss://<backend host>/ws?client_id=…&client_type=desktop` with subprotocol `capme.bearer.<token>`.
+- **Reconnect (Req 22.4).** On a close not initiated by the user: show the disconnected banner, disable every approve and confirm control (a global `connected` flag read by those components), retry with delays 0.5, 1, 2, 4, then 5 s repeating; never above 5 s. On reconnect, resend the journal before new envelopes (Req 3.7).
+- **Diff modal gate (Req 22.6, 22.7).** Two `IntersectionObserver`s (threshold 1.0) on the `state_before` and `state_after` panes plus `document.visibilityState`. A timer starts when both panes are fully visible and the document is visible, resets when either condition breaks or the modal reopens, and enables Confirm at 2,000 ms. Clicking enabled Confirm sends `hitl.answer {APPROVE, DESKTOP_DIFF, confirmation_step: 2}`.
+- **HUD keys (Req 22.9–22.11).** A `keydown` listener on `window` ignores events whose target is `input`, `textarea`, `select`, or `[contenteditable]`. In GLANCEABLE_DESKTOP: Space with an awaiting LOW/MEDIUM proposal → `hitl.answer {APPROVE, TAP, confirmation_step: 1}` and `preventDefault`; Space with none or HIGH_CRITICAL → nothing; P → `POST /api/ledger/pin {message_id: displayed CSP}`.
+- **TLS (Req 22.1, 22.2).** Served by uvicorn with `ssl_certfile = CAPME_TLS_CERT` and `ssl_keyfile = CAPME_TLS_KEY` (for Tailscale hosts, `tailscale cert` produces both). Startup loads both into an `ssl.SSLContext` first; if either is unset or fails to load, the process exits naming the failing item, and no plain-HTTP listener is ever created.
+
+### 20. Security and secrets
+
+**Implements:** Req 23.1–23.11, 21.8, 22.2.
+
+```python
+# security/auth.py
+def token_ok(presented: str | None, expected: SecretStr) -> bool:
+    return presented is not None and hmac.compare_digest(presented.encode(), expected.get_secret_value().encode())   # Req 23.3
+
+class BearerAuthMiddleware:          # pure ASGI middleware, runs before routing
+    EXEMPT = (re.compile(r"^/$"), re.compile(r"^/index\.html$"), re.compile(r"^/assets/[\w.\-/]+$"), re.compile(r"^/favicon\.ico$"))
+```
+
+- **Checks (Req 23.1, 23.2).** HTTP: `Authorization: Bearer <token>`. WebSocket: `Authorization` header or subprotocol `capme.bearer.<token>`. Missing or invalid → HTTP 401 before any handler runs; for WebSocket the middleware sends a denial response (ASGI `websocket.http.response`) with status 401, so the upgrade never completes. The exempt paths serve only built static files.
+- **Bind address (Req 23.4, 23.5).** `CAPME_BIND_ADDRESS` if set (including `0.0.0.0`). Else run `tailscale ip -4` with a 2 s timeout; if it exits 0 and prints an address in 100.64.0.0/10, bind to it; else `127.0.0.1`.
+- **Secrets (Req 23.6, 23.7).** Read from environment variables or `CAPME_SECRETS_FILE` (default `config/secrets.env`, listed in `.gitignore`). Startup refuses to run, naming the condition but never the value, if: `CAPME_BEARER_TOKEN` is unset, empty, or shorter than 32 characters; the secrets file is tracked (`git ls-files --error-unmatch <path>` exits 0); TLS items fail (Req 22.2); or a hosted Jev provider is configured in dev/test (Req 21.8).
+- **Redaction (Req 23.8, 23.9, 23.11).** `security/redact.py` exposes `redact(text: str) -> str`, used by a `logging.Filter` installed on the root logger, by `log_oracle_event`, and by `submit_langfuse_trace`. It replaces every configured secret value (the token, LLM keys, Langfuse keys) and every match of the configured patterns (`sk-ant-[A-Za-z0-9_\-]{10,}`, `pk-lf-[A-Za-z0-9\-]{10,}`, `sk-lf-[A-Za-z0-9\-]{10,}`, `Bearer\s+\S+`, `capme\.bearer\.\S+`) with `[REDACTED]`. Values are replaced longest first and the pass repeats until no value occurs, so overlapping or adjacent secrets cannot survive. Startup rejects any configured secret shorter than 8 characters or contained in the marker string, which guarantees termination and the redaction invariant.
+- **Committed files (Req 23.8).** Hook JSON files reference only environment variable names. A unit test greps the repository (excluding `data/` and git-ignored files) for the configured secret patterns.
+
+## Data Models
+
+Python pydantic v2 definitions are normative. The TypeScript and Kotlin types are generated from the JSON Schema that `capme.csp.models.export_schemas()` writes, so the three stay identical. `Id = constr(pattern=r"^[A-Za-z0-9_.:\-]{1,64}$")`. Every model uses `extra="forbid"` unless noted.
+
+### Enumerations
+
+```python
+class EpistemicDerivation(StrEnum): DIRECT_EXTRACTION; MULTI_HOP_INFERENCE; CONFLICT_DETECTED; SPECULATIVE_EXTRAPOLATION
+class Earcon(StrEnum): CHIME_VERIFIED; TONE_INFERRED; TONE_SPECULATIVE; ALERT_CONFLICT; PROMPT_HITL
+class NodeStatus(StrEnum): NOMINAL; WARNING; CRITICAL; CONFLICT
+class TopologyKind(StrEnum): CAUSAL_CHAIN; SYSTEM_ARCHITECTURE; STATE_DIFF; DEPENDENCY_GRAPH; TEMPORAL_TIMELINE
+class EdgeKind(StrEnum): DEFAULT; PRECEDES
+class SystemErrorKind(StrEnum): PARSE_FAILURE; SCHEMA_FAILURE; VERSION_MISMATCH
+class RiskTier(IntEnum): NONE = 0; LOW = 1; MEDIUM = 2; HIGH_CRITICAL = 3      # serialized by name
+class Surface(StrEnum): VOICE; TAP; DESKTOP_DIFF
+class CognitiveMode(StrEnum): MODE_1_KINETIC; MODE_2_GLANCEABLE; MODE_3_DEEP_AUDIT
+class DeviceClass(StrEnum): MOBILE_PORTRAIT_TOUCH; DESKTOP_LANDSCAPE
+class RenderCell(StrEnum): KINETIC_MOBILE; KINETIC_DESKTOP; GLANCEABLE_MOBILE; GLANCEABLE_DESKTOP; DEEP_AUDIT_MOBILE; DEEP_AUDIT_DESKTOP
+class ActivityState(StrEnum): STILL; WALKING; RUNNING; ON_BICYCLE; IN_VEHICLE; UNKNOWN
+class LedgerStatus(StrEnum): PINNED_UNRESOLVED; RESOLVED; SUPERSEDED; DECLINED
+class DeferReason(StrEnum): USER_PIN; HIGH_CRITICAL_DEFERRED; APPROVAL_TIMEOUT; GATE_UNAVAILABLE; CALIBRATION_QUESTION
+```
+
+Render_Cell table (Req 6.1), identical in all three languages:
+
+| | MOBILE_PORTRAIT_TOUCH | DESKTOP_LANDSCAPE |
+|---|---|---|
+| MODE_1_KINETIC | KINETIC_MOBILE | KINETIC_DESKTOP |
+| MODE_2_GLANCEABLE | GLANCEABLE_MOBILE | GLANCEABLE_DESKTOP |
+| MODE_3_DEEP_AUDIT | DEEP_AUDIT_MOBILE | DEEP_AUDIT_DESKTOP |
+
+### CSP (Req 1)
+
+Field order below is the serialization and streaming order (Req 2.4).
+
+```python
+class EpistemicSummary(BaseModel):
+    earcon_cue: Earcon | None                       # null only in SYSTEM_ERROR
+    dominant_derivation: EpistemicDerivation | None # null only in SYSTEM_ERROR
+    has_unresolved_conflict: bool
+
+class GrammarTrigger(BaseModel):
+    phrase: constr(min_length=1, max_length=80)
+    mapped_action_id: Id
+
+class SpokenProjection(BaseModel):
+    bluf_headline: str                              # 12-32 words unless SYSTEM_ERROR (Req 1.7)
+    voice_options_prompt: str
+    grammar_triggers: list[GrammarTrigger]          # <= 3 distinct mapped_action_id
+
+class ProvenanceSpan(BaseModel):
+    span_id: Id
+    source_title: constr(min_length=1, max_length=300)
+    byte_start: conint(ge=0)
+    byte_end: conint(gt=0)                          # byte_start < byte_end <= source length
+    text: str | None = None                         # set by splicing; LLM value discarded (Req 1.11)
+    entity_key: str | None = None
+    claim_predicate: str | None = None
+    value: str | None = None
+    valid_from: AwareDatetime | None = None         # valid time; absent = -inf
+    valid_to: AwareDatetime | None = None           # absent = +inf
+    recorded_at: AwareDatetime | None = None        # transaction time reported by the source
+
+class AuditClaim(BaseModel):
+    statement: constr(min_length=1, max_length=1000)
+    derivation: EpistemicDerivation                 # replaced by Jev_Core / Allen (Req 11.1)
+    cited_span_ids: list[Id]
+    confidence: confloat(ge=0, le=1) | None = None  # extension; computed, LLM value discarded
+
+class TopologyNode(BaseModel):
+    id: Id
+    label: str | None = None                        # extension; display defaults to id
+    status: NodeStatus
+    criticality_weight: confloat(ge=0, le=1)
+    epistemic_type: EpistemicDerivation
+    provenance_span_ids: list[Id]
+    concept_key: str | None = None                  # extension (L2 salience, PKM)
+    valid_from: AwareDatetime | None = None         # extension (TEMPORAL_TIMELINE)
+    valid_to: AwareDatetime | None = None
+
+class TopologyEdge(BaseModel):
+    source: Id
+    target: Id
+    weight: confloat(ge=0, le=1) = 1.0
+    kind: EdgeKind = EdgeKind.DEFAULT               # extension; PRECEDES added by Allen_Verifier
+    label: str | None = None
+
+class VisualTopology(BaseModel):
+    topology_kind: TopologyKind
+    nodes: list[TopologyNode]
+    edges: list[TopologyEdge]
+
+class MatrixEntity(BaseModel):
+    entity_id: Id; label: str; is_anomalous: bool = False
+
+class MatrixAttribute(BaseModel):
+    attribute_id: Id; label: str; priority_rank: PositiveInt; unit: str | None = None; concept_key: str | None = None
+
+class MatrixCell(BaseModel):
+    entity_id: Id; attribute_id: Id
+    value: StrictStr | StrictInt | StrictFloat | None
+    provenance_span_ids: list[Id] = []
+
+class ComparativeMatrix(BaseModel):
+    entities: list[MatrixEntity]; attributes: list[MatrixAttribute]; cells: list[MatrixCell]
+
+class HitlProposal(BaseModel):
+    proposal_id: UUID4 | None = None                # assigned by the pipeline
+    target_resource: constr(min_length=1, max_length=300)
+    target_scope: constr(pattern=r"^(?!.*(^|/)\.\.(/|$))[^/]+(/[^/]+)*$")
+    state_before: JsonValue
+    state_after: JsonValue
+    human_rationale: constr(min_length=1, max_length=2000)
+    risk_tier: RiskTier | None = None               # LLM value discarded; set by Jev_Core + rules
+    reversible: confloat(ge=0, le=1) | None = None  # LLM value discarded
+
+class GlossaryEntry(BaseModel):
+    concept_key: str; definition: str               # <= 25 words (extension, Req 18.7)
+
+class SystemError(BaseModel):
+    kind: SystemErrorKind; reason: constr(max_length=500)
+
+class CSP(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    epistemic_summary: EpistemicSummary
+    spoken_projection: SpokenProjection
+    csp_version: str                                # MAJOR.MINOR.PATCH (Req 1.2)
+    message_id: UUID4
+    provenance_ledger: list[ProvenanceSpan]
+    audit_claims: list[AuditClaim]
+    visual_topology: VisualTopology | None = None
+    comparative_matrix: ComparativeMatrix | None = None
+    hitl_proposal: HitlProposal | None = None
+    glossary: list[GlossaryEntry] | None = None
+    system_error: SystemError | None = None
+```
+
+Enrichment produces new frozen instances with `model_copy(update=...)`; only the pipeline and `epistemic/conflicts.py` construct updated derivations.
+
+**SYSTEM_ERROR example (Req 1.20).**
+
+```json
+{"epistemic_summary":{"earcon_cue":null,"dominant_derivation":null,"has_unresolved_conflict":false},
+ "spoken_projection":{"bluf_headline":"That response was malformed. Please retry.","voice_options_prompt":"","grammar_triggers":[]},
+ "csp_version":"1.0.0","message_id":"5f0b2a4e-8c1d-4d7e-9b7a-2f3e1c0d9a11",
+ "provenance_ledger":[],"audit_claims":[],
+ "system_error":{"kind":"SCHEMA_FAILURE","reason":"spoken_projection.bluf_headline: 41 words > 32"}}
+```
+
+### HITL classification and routing
+
+```python
+class RiskClassification(BaseModel):
+    risk_tier: RiskTier; reversible: confloat(ge=0, le=1)
+    jev_model_version: str | None                   # None when the safe default was applied
+    critical_scope_match: str | None                # matching pattern, if any
+
+class ProposalRecord(BaseModel):                    # L3 hitl_proposals
+    proposal_id: UUID4; message_id: UUID4; proposal: HitlProposal; classification: RiskClassification
+    allowed_surfaces: list[Surface]
+    status: Literal["AWAITING", "DEFERRED", "EXECUTING", "EXECUTED", "DECLINED"]
+    deadline_at: int | None; created_at: int; decided_at: int | None
+```
+
+### Wire_Protocol (Req 3)
+
+```python
+class Envelope(BaseModel):
+    v: StrictInt; id: UUID4; type: constr(min_length=1, max_length=64); ts: StrictInt; payload: dict[str, Any]
+    model_config = ConfigDict(extra="forbid")
+```
+
+Server → client payloads:
+
+| `type` | Payload model |
+|---|---|
+| `csp.ready` | `{message_id: UUID4, csp: CSP, render_cell: RenderCell}` |
+| `earcon.cue` | `{message_id: UUID4, cue: Earcon}` |
+| `hitl.request` | `{proposal_id: UUID4, message_id: UUID4, risk_tier: RiskTier, reversible: float, summary: str, allowed_surfaces: list[Surface]}` |
+| `ledger.update` | `{entry: LedgerEntry}` |
+| `pkm.change` | `{change: PkmChange}` |
+| `notice` | `{code: str (UPPER_SNAKE), text: str}` |
+
+Client → server payloads:
+
+| `type` | Payload model |
+|---|---|
+| `text.input` | `{text: constr(min_length=1, max_length=8000)}` |
+| `hitl.answer` | `{proposal_id: UUID4, decision: Literal["APPROVE","DECLINE"], surface: Surface, confirmation_step: Literal[1, 2]}` |
+| `mode.state` | `{cognitive_mode: CognitiveMode, device_class: DeviceClass, manual_override: bool, affect: AffectEstimate \| None, activity_state: ActivityState \| None = None}` (`activity_state` is the extension of component 5) |
+| `feedback.event` | `FeedbackEvent` |
+| `pkm.snapshot` | `{pkm: PkmDocument, always_rules: list[AlwaysRule]}` |
+| `control` | `{action: Literal["stop","pause","resume","capme_enable","capme_disable"]}` |
+| `ack` | `{id: UUID4}` |
+
+`confirmation_step` meaning: VOICE 1 = first yes, 2 = second yes (internal only); TAP 1; DESKTOP_DIFF 2 = confirm action of the split diff modal.
+
+### Continuity_Ledger entry (Req 14.1, 14.2)
+
+```python
+class LedgerEntry(BaseModel):
+    entry_id: UUID4
+    message_id: UUID4 | None                        # null only for CALIBRATION_QUESTION
+    proposal_id: UUID4 | None
+    bluf_headline: str                              # question text for CALIBRATION_QUESTION
+    csp_ref: str | None                             # "csp_history:<message_id>"; null only for CALIBRATION_QUESTION
+    status: LedgerStatus
+    defer_reason: DeferReason | None
+    voice_note_transcript: str | None
+    created_at: int                                 # epoch ms
+    resolved_at: int | None
+```
+
+A model validator enforces the null rules of Req 14.1 (`message_id` and `csp_ref` null iff `defer_reason == CALIBRATION_QUESTION`).
+
+### AffectEstimate (Req 16.1)
+
+```python
+class AffectEstimate(BaseModel):
+    arousal_phys: confloat(ge=0, le=1)
+    frustration_ui: confloat(ge=0, le=1)
+    urgency_task: confloat(ge=0, le=1)
+    fatigue_cog: confloat(ge=0, le=1)
+    confidence: confloat(ge=0, le=1)
+    updated_at: StrictInt                           # epoch ms
+
+class TextAffect(BaseModel):
+    reask_p: confloat(ge=0, le=1); stance: Literal["VENTING","ASKING","DECIDING","EXPLICIT_STANCE_CMD"]
+```
+
+### feedback.event (Req 17.1)
+
+```python
+class ElementRef(BaseModel):
+    element_kind: Literal["CLAIM", "NODE", "MATRIX_ATTRIBUTE"]
+    element_key: StrictInt | Id                     # claim index (int), node id (str), or priority_rank (int)
+
+class FeedbackEvent(BaseModel):
+    message_id: UUID4
+    element_ref: ElementRef | None
+    target: Literal["PRESENTATION", "SELECTION", "KNOWLEDGE", "CORRECTNESS"]
+    kind: Literal["TOO_LONG", "TOO_SHORT", "WRONG_TIME", "WRONG_MODE", "NOT_USEFUL", "MISSED_ITEM", "ALREADY_KNEW", "WRONG"]
+    scope: Literal["THIS_ONCE", "THIS_CONTEXT", "ALWAYS"]
+    strength: Literal["MILD", "STRONG"]
+    knob: Literal["headline_words", "option_count", "detail_depth", "pacing"] | None
+```
+
+A model validator enforces `knob` required iff `target == PRESENTATION` and the CORRECTNESS `element_ref` rule; existence checks against the CSP run in the router (Req 17.2).
+
+### Policy_Evolution_Diff (Req 17.12, 19.7)
+
+```python
+class PolicyEvolutionDiff(BaseModel):
+    diff_id: UUID4
+    created_at: int
+    layer: Literal["L1", "L2", "L3", "L4", "L5"]
+    policy_key: str            # e.g. "L1:headline_words:THIS_CONTEXT:MODE_1_KINETIC:RUNNING", "L1:headline_words:ALWAYS"
+    scope: Literal["THIS_ONCE", "THIS_CONTEXT", "ALWAYS", "BATCH"]
+    before_value: JsonValue    # null = no entry existed
+    after_value: JsonValue
+    cause: dict[str, str]      # {"feedback_id": ...} or {"ledger_entry_id": ...}
+    reverted_at: int | None = None
+```
+
+### PersonalKnowledgeModel (Req 18.6, 20.2–20.4)
+
+```python
+class PkmItem(BaseModel):
+    concept_key: constr(min_length=1, max_length=200)
+    aliases: list[str] = []
+    volatility_class: Literal["CORE", "ARCH", "TRANSIENT"]
+    f0: confloat(ge=0, le=1)
+    t0_ms: StrictInt           # last referenced (released CSP or KNOWLEDGE event)
+
+class PkmDocument(BaseModel):
+    schema_version: Literal[1] = 1
+    items: list[PkmItem]
+
+class AlwaysRule(BaseModel):
+    rule_id: UUID4; knob: Literal["headline_words", "option_count", "detail_depth", "pacing"]
+    value: StrictInt | StrictStr; created_at: int; source: dict[str, str]
+
+class PkmChange(BaseModel):
+    change_id: UUID4
+    op: Literal["UPSERT_ITEM", "TOUCH_ITEM", "PUT_ALWAYS_RULE", "DELETE_ALWAYS_RULE"]
+    item: PkmItem | None = None
+    concept_key: str | None = None   # TOUCH_ITEM
+    rule: AlwaysRule | None = None
+    rule_id: UUID4 | None = None     # DELETE_ALWAYS_RULE
+    at_ms: StrictInt
+```
+
+### Jev request and answer types
+
+Defined in component 18 (`JevQuestion`, `JevChoiceResult`, `JevScoreResult`, `JevBoolResult`). Raw API shapes:
+
+```json
+// request
+{"model":"tev1","state":{"text":"pin that, it's about the prod rollout"},
+ "questions":{"kinetic_voice_intent":{"type":"choice","instructions":"Which action does the user want?",
+                "criteria":{"EXPAND_WHY":null,"READ_SOURCE":null,"PIN_FOR_DESK":null,"APPROVE_PROPOSAL":null,
+                            "INLINE_FEEDBACK":null,"SET_MODE":null,"UNRECOGNIZED_NOISE":null}},
+              "is_new_request":{"type":"noul","instructions":"Is this a new question or request rather than a command?"},
+              "contains_pin_memo":{"type":"score","instructions":"How much note content beyond the command?",
+                "criteria":["no memo","a few words of context","a clear note","a detailed note"]}}}
+// answer (per question)
+{"type":"choice","choice":"PIN_FOR_DESK","confidence":0.94,"probabilities":{"PIN_FOR_DESK":0.97,"...":0.03}}
+{"type":"noul","noul":0.04}
+{"type":"score","score":1.8,"confidence":0.81,"legend":{"0":"no memo","1":"...","2":"...","3":"..."},"probabilities":{"0":0.05,"1":0.2,"2":0.65,"3":0.1}}
+```
+
+Here `contains_pin_memo` normalises to 1.8 / 3 = 0.60, below the 0.70 memo threshold.
+
+### L3 DDL (`data/capme_l3.db`)
+
+```sql
+PRAGMA journal_mode = WAL;
+
+CREATE TABLE csp_history (
+  message_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, created_at INTEGER NOT NULL,
+  turn_text TEXT, csp_json TEXT NOT NULL, origin_render_cell TEXT NOT NULL);
+CREATE INDEX csp_history_created ON csp_history(created_at);
+
+CREATE TABLE wire_journal (
+  envelope_id TEXT PRIMARY KEY, client_id TEXT NOT NULL, seq INTEGER NOT NULL,
+  envelope_json TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE UNIQUE INDEX wire_journal_order ON wire_journal(client_id, seq);
+
+CREATE TABLE processed_envelopes (
+  envelope_id TEXT PRIMARY KEY, client_id TEXT NOT NULL, processed_at INTEGER NOT NULL);
+CREATE INDEX processed_envelopes_age ON processed_envelopes(processed_at);
+
+CREATE TABLE ledger_entries (
+  entry_id TEXT PRIMARY KEY, message_id TEXT, proposal_id TEXT, bluf_headline TEXT NOT NULL,
+  csp_ref TEXT,
+  status TEXT NOT NULL CHECK (status IN ('PINNED_UNRESOLVED','RESOLVED','SUPERSEDED','DECLINED')),
+  defer_reason TEXT CHECK (defer_reason IN ('USER_PIN','HIGH_CRITICAL_DEFERRED','APPROVAL_TIMEOUT','GATE_UNAVAILABLE','CALIBRATION_QUESTION')),
+  voice_note_transcript TEXT, created_at INTEGER NOT NULL, resolved_at INTEGER,
+  CHECK ((COALESCE(defer_reason, '') = 'CALIBRATION_QUESTION') = (message_id IS NULL)),
+  CHECK ((COALESCE(defer_reason, '') = 'CALIBRATION_QUESTION') = (csp_ref IS NULL)),
+  CHECK ((status = 'PINNED_UNRESOLVED') = (resolved_at IS NULL)));
+CREATE UNIQUE INDEX ledger_one_open_per_message ON ledger_entries(message_id)
+  WHERE status = 'PINNED_UNRESOLVED' AND message_id IS NOT NULL;
+CREATE INDEX ledger_hydration ON ledger_entries(status, defer_reason, created_at);
+
+CREATE TABLE hitl_proposals (
+  proposal_id TEXT PRIMARY KEY, message_id TEXT NOT NULL, proposal_json TEXT NOT NULL,
+  risk_tier TEXT NOT NULL, reversible REAL NOT NULL, allowed_surfaces TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('AWAITING','DEFERRED','EXECUTING','EXECUTED','DECLINED')),
+  deadline_at INTEGER, created_at INTEGER NOT NULL, decided_at INTEGER);
+CREATE INDEX hitl_deadline ON hitl_proposals(status, deadline_at);
+
+CREATE TABLE feedback_events (
+  feedback_id TEXT PRIMARY KEY, message_id TEXT NOT NULL, payload_json TEXT, raw_text TEXT,
+  classified INTEGER NOT NULL, destination TEXT, received_at INTEGER NOT NULL);
+
+CREATE TABLE interactions (
+  interaction_id TEXT PRIMARY KEY, message_id TEXT NOT NULL, action TEXT NOT NULL,
+  element_ref_json TEXT, at_ms INTEGER NOT NULL);
+
+CREATE TABLE policy_entries (                 -- THIS_CONTEXT values
+  policy_key TEXT PRIMARY KEY, value_json TEXT NOT NULL, updated_at INTEGER NOT NULL);
+
+CREATE TABLE policy_diffs (
+  diff_id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, layer TEXT NOT NULL, policy_key TEXT NOT NULL,
+  scope TEXT NOT NULL, before_json TEXT, after_json TEXT, cause_json TEXT NOT NULL, reverted_at INTEGER);
+
+CREATE TABLE staged_policy_changes (
+  change_id TEXT PRIMARY KEY, layer TEXT NOT NULL, payload_json TEXT NOT NULL, created_at INTEGER NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('STAGED','ACTIVATED','REJECTED')));
+
+CREATE TABLE artifact_versions (
+  artifact TEXT NOT NULL, version INTEGER NOT NULL, layer TEXT NOT NULL, blob BLOB NOT NULL,
+  metrics_json TEXT, created_at INTEGER NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('ACTIVE','PREVIOUS','CANDIDATE','REJECTED')),
+  PRIMARY KEY (artifact, version));
+CREATE UNIQUE INDEX artifact_one_active ON artifact_versions(artifact) WHERE state = 'ACTIVE';
+
+CREATE TABLE prompt_versions (
+  version INTEGER PRIMARY KEY, system_template TEXT NOT NULL, exemplars_json TEXT NOT NULL,
+  created_at INTEGER NOT NULL, status TEXT NOT NULL, regression_report_json TEXT);
+
+CREATE TABLE calibration_labels (
+  label_id TEXT PRIMARY KEY, question TEXT NOT NULL, raw_prob REAL NOT NULL, outcome INTEGER NOT NULL,
+  source_kind TEXT NOT NULL CHECK (source_kind IN ('WRONG_WITH_CORRECTION','INCIDENT','ROLLBACK')),
+  source_ref TEXT NOT NULL, created_at INTEGER NOT NULL);
+
+CREATE TABLE question_budget (local_date TEXT PRIMARY KEY, asked_count INTEGER NOT NULL);
+
+CREATE TABLE reconciliation_counters (
+  rule_id TEXT PRIMARY KEY, consecutive_count INTEGER NOT NULL, open_entry_id TEXT);
+```
+
+The `source_kind` CHECK makes Req 18.13 structural: a label from an approve/decline decision or presentation feedback cannot be stored.
+
+### L4 DDL (`data/capme_l4.db`)
+
+```sql
+PRAGMA journal_mode = WAL;
+
+CREATE TABLE sources (
+  source_id TEXT PRIMARY KEY,                  -- sha256 of content
+  title TEXT NOT NULL UNIQUE, path TEXT NOT NULL, byte_length INTEGER NOT NULL, registered_at INTEGER NOT NULL);
+
+CREATE VIRTUAL TABLE source_segments USING fts5(
+  text, source_id UNINDEXED, byte_start UNINDEXED, byte_end UNINDEXED, tokenize = 'unicode61');
+
+CREATE TABLE provenance_spans (
+  row_id INTEGER PRIMARY KEY, message_id TEXT NOT NULL, span_id TEXT NOT NULL, source_id TEXT NOT NULL,
+  source_title TEXT NOT NULL, byte_start INTEGER NOT NULL, byte_end INTEGER NOT NULL,
+  entity_key TEXT, claim_predicate TEXT, value TEXT,
+  valid_from_ms INTEGER, valid_to_ms INTEGER,  -- NULL = -inf / +inf
+  recorded_at_ms INTEGER,
+  tx_from_ms INTEGER NOT NULL, tx_to_ms INTEGER, -- transaction time; tx_to NULL = current record
+  UNIQUE (message_id, span_id));
+CREATE INDEX spans_key_current ON provenance_spans(entity_key, claim_predicate, tx_to_ms);
+
+CREATE TABLE open_conflicts (
+  entity_key TEXT NOT NULL, claim_predicate TEXT NOT NULL, opened_at INTEGER NOT NULL, closed_at INTEGER,
+  PRIMARY KEY (entity_key, claim_predicate, opened_at));
+
+CREATE TABLE salience_priors (
+  concept_key TEXT PRIMARY KEY, delta REAL NOT NULL CHECK (delta BETWEEN -0.3 AND 0.3),
+  version INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+
+CREATE TABLE salience_evidence (
+  evidence_id TEXT PRIMARY KEY, concept_key TEXT NOT NULL, message_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('MISSED_ITEM','NOT_USEFUL','SKIP')), weight REAL NOT NULL, at_ms INTEGER NOT NULL);
+
+CREATE TABLE jev_decisions (
+  decision_id TEXT PRIMARY KEY, call_site TEXT NOT NULL, inputs_sha256 TEXT NOT NULL,
+  outputs_json TEXT NOT NULL, model_version TEXT NOT NULL, latency_ms REAL NOT NULL,
+  safe_default_applied INTEGER NOT NULL, created_at INTEGER NOT NULL);
+CREATE INDEX jev_decisions_site_time ON jev_decisions(call_site, created_at);
+
+CREATE TABLE risk_cache (
+  proposal_sha256 TEXT PRIMARY KEY, risk_tier TEXT NOT NULL, reversible REAL NOT NULL,
+  model_version TEXT NOT NULL, created_at INTEGER NOT NULL);
+```
+
+`risk_cache` stores only Jev-derived classifications; safe-default results are not cached, so a later successful call can replace a timeout result.
+
+### Android L2 (Room) tables
+
+| Table | Columns |
+|---|---|
+| `pkm_items` | `concept_key` PK, `aliases_json`, `volatility_class`, `f0`, `t0_ms` |
+| `always_rules` | `rule_id` PK, `knob`, `value_json`, `created_at`, `source_json` |
+| `applied_changes` | `change_id` PK, `applied_at` (idempotent `pkm.change`) |
+| `journal` | `envelope_id` PK, `seq` unique, `envelope_json`, `created_at` |
+| `processed` | `envelope_id` PK, `processed_at` |
+
+<!-- PART 2: Verification Pipeline, Correctness Properties, Error Handling, Testing Strategy -->
