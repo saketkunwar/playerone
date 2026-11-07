@@ -1866,4 +1866,515 @@ CREATE TABLE risk_cache (
 | `journal` | `envelope_id` PK, `seq` unique, `envelope_json`, `created_at` |
 | `processed` | `envelope_id` PK, `processed_at` |
 
-<!-- PART 2: Verification Pipeline, Correctness Properties, Error Handling, Testing Strategy -->
+## Verification Pipeline
+
+**Implements:** Req 24.1–24.35, 25.1–25.12, 26.1–26.19, 21.21–21.24, 4.10, 23.8–23.10.
+
+The pipeline is a Python package, `src/capme_verification/`, used in two ways: as the stdio MCP server `capme-verification`, and in-process by the two Kiro hooks through a small CLI. Both call the same core functions, so a hook and an agent calling an MCP_Tool get identical behaviour.
+
+```mermaid
+flowchart LR
+  subgraph Kiro
+    PRE[PreTaskExec_Hook<br/>verification-pretask.json]
+    POST[PostTaskExec_Hook<br/>verification-posttask.json]
+    B[Builder agent]
+  end
+  CLI[capme_verification.hook<br/>pre / post]
+  MCP[capme-verification<br/>MCP server, stdio]
+  CORE[core: tiers, gate_status, snapshots, scope,<br/>stage0, stubs, harness, mutation, log, report]
+  AG[MCP-hosted agents:<br/>Verifier_Compiler, Vanilla_Baseline_Agent, Arbiter_Agent]
+  LOG[(verification_log.jsonl)]
+  GS[(gate_status.json)]
+  LF[(Langfuse)]
+  GIT[(git refs/capme/*<br/>temporary worktrees)]
+  PRE --> CLI
+  POST --> CLI
+  B -. MCP tools .-> MCP
+  CLI --> CORE
+  MCP --> CORE
+  CORE --> AG
+  CORE --> LOG
+  CORE --> GS
+  CORE --> GIT
+  AG --> LF
+  CORE --> LF
+```
+
+### Pipeline design decisions
+
+| ID | Decision | Rationale | Traces to |
+|---|---|---|---|
+| V-1 | The Verifier_Compiler, Vanilla_Baseline_Agent, and Arbiter_Agent run as LLM agent loops hosted inside `capme_verification` (Anthropic SDK), with file tools implemented by the pipeline, instead of as Kiro sub-agents | `generate_locked_harness`, `run_vanilla_baseline`, and `invoke_arbiter` are called from command hooks (Req 24.19, 24.22, 24.27). A command hook runs a shell command and cannot start a Kiro sub-agent. Hosting the loop in the pipeline also lets the pipeline decide exactly which files each agent can read and write. **Flagged for review:** the alternative is an `agent`-type hook that asks the orchestrating Kiro agent to start a sub-agent, which cannot be awaited by the gate. | Req 24.19, 24.20, 24.22, 24.27, 26.1, 26.2 |
+| V-2 | Every task is bracketed by two working-tree snapshot commits: `base` at the end of the PreTaskExec_Hook and `head` at the start of the PostTaskExec_Hook | Between those two points only the Builder acts, so the diff `base..head` is exactly the Builder's change, including any write to `tests/properties/`, `verification/`, or `.kiro/`. | Req 24.24, 4.10 |
+| V-3 | Mutation runs always happen in a temporary git worktree of `head`, never in the user's working tree | mutmut, Stryker, and PIT modify or rebuild sources; a crash must not leave a mutant in `src/`. | Req 24.5, 26.9 |
+| V-4 | Tool-reported mutants are post-filtered to changed lines of `base..head` in one normaliser, whatever range filter the tool itself supports | Gives the same diff scope in all three languages and both arms. | Req 24.5, 24.23, 26.9 |
+| V-5 | The PostTaskExec_Hook writes a pessimistic FAILED ("gate in progress") before it starts the gate and overwrites it at the end | If the hook is killed by its timeout, the task stays FAILED and blocks later tasks instead of leaving no status. | Req 24.15, 24.23 |
+| V-6 | Gate code is protected: after bootstrap, a Builder diff touching `src/capme_verification/` fails the gate unless the task is tagged `verification-layer` | Without this a Builder could weaken the gate that judges it. This is an additional FAILED condition, which Req 24.23, 24.25, and 24.26 allow ("PASSED only if"). **Flagged for review.** | Req 24.21–24.26 |
+
+### Bootstrap order
+
+The gate cannot verify itself before it exists. The first task group in tasks.md builds `src/capme_verification/` with hooks not yet installed, tagged Tier 1, and runs its own unit tests. The last bootstrap task writes `.kiro/settings/mcp.json`, the two hook files, `verification/pipeline.toml`, and the first Tier_Registry. Those files are outside `src/`, which is allowed only because no hook is active yet. The next task, "self-verification", runs `generate_locked_harness` for the Tier 2 pipeline components (Verification_Log writer, gate status logic, path-scope check, redaction) against the stub commit kept at `refs/capme/stubs/bootstrap`, then the locked harness and Mutation_Gate. No CAPME task runs until self-verification is PASSED. Later changes to hook or MCP configuration are made by the user outside spec tasks, because the PostTaskExec_Hook fails any Builder change to `.kiro/` (Req 24.24).
+
+Python packaging lives in `src/pyproject.toml` (packages `capme` and `capme_verification`, extras `dev`), because the Builder cannot write repository-root files. Bootstrap creates `.venv/` with `python3.12 -m venv .venv && .venv/bin/pip install -e "src[dev]"`.
+
+### Package layout
+
+```
+src/capme_verification/
+├── __main__.py            # `python -m capme_verification` -> MCP server over stdio
+├── server.py              # FastMCP app, tool registration (thin wrappers over core)
+├── config.py              # VerificationSettings (env) + PipelineConfig (verification/pipeline.toml)
+├── schemas.py             # pydantic I/O models for every MCP_Tool
+├── hook.py                # CLI: `python -m capme_verification.hook pre|post|backfill`
+├── hook_payload.py        # tolerant parser for Kiro's hook stdin JSON
+├── tiers.py               # tasks.md tag parser, Tier_Registry generation and lookup
+├── gate_status.py         # Gate_Status_File read/write (flock + atomic replace)
+├── snapshots.py           # snapshot commits, refs/capme/*, worktrees, changed-line maps
+├── scope.py               # Builder path-scope check
+├── stage0/                # extract.py (timing-clause IR), allen_pc.py (path consistency)
+├── stubs.py               # red-state check for Python, TypeScript, Kotlin stubs
+├── compiler/              # pass1_ir.py, pass2_codegen.py, prompts.py, templates/
+├── harness/               # runner.py, hashes.py, telemetry.py
+├── mutation/              # python_mutmut.py, ts_stryker.py, kotlin_pit.py, normalize.py
+├── agents/                # loop.py (budgeted tool loop), tools.py (allow-listed fs/run tools),
+│                          # vanilla.py, arbiter.py
+├── vanilla/               # view.py (barrier worktree), runner.py, coverage.py, shadow.py
+├── log/                   # schema.py, writer.py (append + lock + id index)
+├── langfuse_client.py     # trace submission with redaction and 10 s bound
+├── report/                # aggregate.py, render.py (Showcase_Report)
+└── jev_eval/              # __main__.py (CLI), metrics.py
+```
+
+The pipeline imports `capme.security.redact.redact` (component 20) so that logs, Verification_Log events, and Langfuse payloads share one redaction rule (Req 23.9). It does not import any other `capme` module; the Allen composition table used by Stage 0 is computed independently in `stage0/allen_pc.py` and cross-checked against `capme.epistemic.allen.COMP` by a unit test.
+
+### Configuration
+
+```python
+# capme_verification/config.py
+class VerificationSettings(BaseSettings):                       # Req 24.31
+    model_config = SettingsConfigDict(env_prefix="", extra="ignore")
+    LANGFUSE_PUBLIC_KEY: SecretStr | None = None
+    LANGFUSE_SECRET_KEY: SecretStr | None = None
+    LANGFUSE_HOST: str | None = None                            # Req 23.10; SDK default cloud host if unset
+    VERIFICATION_LOG_PATH: Path = Path("verification/log/verification_log.jsonl")
+    VERIFICATION_PROJECT_ID: str                                # required, non-empty (Req 24.32)
+    ANTHROPIC_API_KEY: SecretStr | None = None                  # agent loops (V-1); extension to Req 24.31
+
+class PipelineConfig(BaseModel):                                # verification/pipeline.toml, no secrets
+    builder_model: str                                          # declared model of the Kiro Builder
+    agent_model: str                                            # must equal builder_model (Req 26.1)
+    token_budget_per_task: int                                  # applied to Builder declaration and vanilla arm
+    mutation_threshold: float = 0.85                            # Req 24.23
+    hook_timeouts_s: dict[str, int] = {"pre": 900, "post": 1800}
+    price_per_mtok_usd: dict[str, tuple[float, float]]          # model -> (input, output), for token_cost_usd
+```
+
+Startup checks, in the MCP server and in the hook CLI: if `VERIFICATION_PROJECT_ID` is unset or empty, print `VERIFICATION_PROJECT_ID is not set` to stderr and exit (MCP server exit 1; PreTaskExec_Hook exit 2) (Req 24.32). If `agent_model != builder_model`, refuse to start, because the vanilla comparison would not be like-for-like (Req 26.1). Secret values are never printed (Req 23.7). Every log record goes through the redacting `logging.Filter`; the MCP server logs to stderr only, because stdout carries the stdio protocol.
+
+`ANTHROPIC_API_KEY` is not in the Req 24.31 list but the V-1 agent loops need it. It is read from the environment or the git-ignored secrets file like every other secret (Req 23.6). **Flagged as an extension.**
+
+### MCP server registration (Req 24.1)
+
+`server.py` uses the official MCP Python SDK (`mcp` package, `from mcp.server.fastmcp import FastMCP`). Each tool is a function with pydantic-typed parameters and return value, so the SDK publishes JSON Schemas for them. `__main__.py` calls `FastMCP("capme-verification").run(transport="stdio")`.
+
+`.kiro/settings/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "capme-verification": {
+      "command": ".venv/bin/python",
+      "args": ["-m", "capme_verification"],
+      "env": {
+        "VERIFICATION_PROJECT_ID": "capme",
+        "VERIFICATION_LOG_PATH": "verification/log/verification_log.jsonl"
+      },
+      "disabled": false,
+      "autoApprove": ["log_oracle_event", "run_stage0_consistency", "generate_showcase_report"]
+    }
+  }
+}
+```
+
+The file holds no secret. Langfuse and Anthropic keys are inherited from the environment Kiro was started in (Req 23.8). The relative command assumes Kiro starts workspace MCP servers with the workspace root as working directory; if it does not, the user sets an absolute path in a user-level override rather than in the committed file.
+
+### MCP_Tool schemas (Req 24.2–24.10)
+
+All tools return either the success model or `ToolError {code, message}`; `message` is redacted.
+
+```python
+# capme_verification/schemas.py
+AllenRel = Literal["<", ">", "m", "mi", "o", "oi", "s", "si", "d", "di", "f", "fi", "="]
+
+class ClauseRef(BaseModel):
+    requirement_id: str                  # e.g. "13.16"
+    text: str                            # the EARS clause text
+class Contradiction(BaseModel):          # Req 24.2
+    clause_a: ClauseRef; clause_b: ClauseRef
+    intervals: tuple[str, str]           # interval names, e.g. ("read_back", "second_yes")
+    relation_a: list[AllenRel]           # relation set implied by clause_a
+    relation_b: list[AllenRel]           # relation set implied by clause_b (after composition)
+
+class Stage0In(BaseModel):  task_id: str
+class Stage0Out(BaseModel): consistent: bool; contradictions: list[Contradiction]; ir_path: str
+
+class HarnessFile(BaseModel): path: str; sha256: str; language: Literal["python", "typescript", "kotlin"]
+class GenerateHarnessIn(BaseModel):  task_id: str; requirement_ids: list[str]; stub_paths: list[str]   # Req 24.3
+class GenerateHarnessOut(BaseModel): ir_path: str; harness_files: list[HarnessFile]
+
+class OracleResult(BaseModel):
+    oracle_name: str                     # "P17.belnap_join_laws"
+    property_id: int                     # Correctness Property number
+    oracle_type: OracleType; mr_class: MrClass | None; requirement_ids: list[str]
+    language: Literal["python", "typescript", "kotlin"]
+    outcome: Literal["PASSED", "FAILED", "ERROR"]
+    counterexample: str | None           # shrunk, redacted
+    hypothesis_examples_tried: int | None; hypothesis_shrink_steps: int | None
+    seed: str | None; wall_clock_ms: int
+class RunHarnessIn(BaseModel):  task_id: str; commit: str | None = None          # default: current head snapshot
+class RunHarnessOut(BaseModel): passed: bool; harness_tampered: bool; oracles: list[OracleResult]   # Req 24.4
+
+class Mutant(BaseModel): file: str; line: int; operator: str; status: Literal["KILLED", "SURVIVED", "TIMEOUT", "NO_COVERAGE", "ERROR"]; patch: str
+class MutationIn(BaseModel):  task_id: str; base: str; head: str; suite: Literal["hardened", "vanilla"]   # Req 24.5
+class MutationOut(BaseModel): mutation_kill_rate: float | None; mutants_total: int; killed: int
+                              surviving_mutants: list[Mutant]; passed: bool
+
+class VanillaIn(BaseModel):  task_id: str; pre_fix_snapshot: str | None                  # Req 24.6
+class VanillaOut(VanillaComparison): notes: str | None                                    # Req 26.10 fields
+
+class LogEventIn(BaseModel):  event: dict[str, Any]                                       # Req 24.7
+class LogEventOut(BaseModel): event_id: UUID
+
+class LlmCallTrace(BaseModel):                                                            # Req 24.8
+    stage: int; agent: Literal["VERIFIER_COMPILER_PASS1", "VERIFIER_COMPILER_PASS2", "BUILDER",
+                               "VANILLA_BASELINE", "ARBITER"]
+    model: str; input: Any; output: Any
+    input_tokens: int | None; output_tokens: int | None; cost_usd: float | None
+    started_at: datetime; ended_at: datetime; call_id: str
+class TraceIn(BaseModel):  task_id: str; trace: LlmCallTrace
+class TraceOut(BaseModel): langfuse_trace_id: str | None
+
+class FailureRecord(BaseModel): attempt: int; ts_utc: datetime; failing_oracles: list[str]; counterexamples: list[str]; mutation_kill_rate: float | None; out_of_scope_files: list[str]
+class ArbiterIn(BaseModel):  task_id: str; failure_history: list[FailureRecord]           # Req 24.9
+class ArbiterOut(BaseModel): resolution: Literal["SPEC_UPDATED", "TEST_UPDATED", "BOTH", "WONTFIX"]; changed_files: list[str]; rationale: str
+
+class ReportIn(BaseModel):  log_path: str                                                 # Req 24.10
+class ReportOut(BaseModel): report_path: str                                              # verification/log/summary_report.md
+```
+
+`VanillaComparison` and `VerificationEvent` are defined under "Verification_Log event" below.
+
+### Pipeline files
+
+| File | Owner | Format |
+|---|---|---|
+| `verification/tier_registry.json` | `tiers.py sync` (generated from tasks.md) | `{version: 1, tasks_md_sha256, tasks: [{task_id, title, tier, tags, requirement_ids, stubs}]}` in tasks.md order |
+| `verification/gate_status.json` | hooks | `{version: 1, tasks: {task_id: {status, ts_utc, failing_oracles, consecutive_failures, reason}}}` |
+| `verification/harness_hashes.json` | `generate_locked_harness`, Arbiter resolution | `{task_id: [{path, sha256}], "_shared": [{path, sha256}]}` |
+| `verification/task_state/<task_id>.json` | hooks | `{base, head, attempt, pre_fix_snapshot, stub_snapshot, seed}` |
+| `verification/ir/<task_id>.json` | Verifier_Compiler | property IR (Pass 1), including `timing_clauses` |
+| `verification/runs/<task_id>/<attempt>/` | harness and mutation runners | `telemetry.jsonl`, `junit.xml`, tool reports |
+| `verification/vanilla/<task_id>/` | Vanilla_Baseline_Agent and runner | `tests/`, `run.json`, `coverage.json`, `mutation.json`, `transcript.jsonl` |
+| `verification/arbiter/<task_id>/` | Arbiter_Agent | `changes.patch`, `resolution.json` |
+| `verification/jev_eval/<question>.jsonl`, `verification/jev_degraded.json` | eval runner | see "Jev evaluation runner" |
+| `verification/log/langfuse_costs.json` | `report` cost fetch step | `{trace_id: cost_usd}` snapshot |
+
+All JSON state files are written by `write_json_atomic(path, obj)`: take `fcntl.flock(LOCK_EX)` on `<path>.lock`, write `<path>.tmp`, `fsync`, `os.replace`. Readers take `LOCK_SH`.
+
+**Tier_Registry generation.** tasks.md is the source of truth. Each task carries metadata lines in the standard underscore style:
+
+```
+- [ ] 7.3 Implement Graph_Pruner bridge search (TypeScript)
+  - _Tier: 2_
+  - _Tags: ui-layout_
+  - _Stubs: src/desktop/src/pruner/prune.ts::prune, src/desktop/src/pruner/prune.ts::bestBridgePath_
+  - _Requirements: 7.6, 7.7, 7.9_
+```
+
+`python -m capme_verification.tiers sync <tasks.md>` parses these lines and rewrites the registry. A task with no `_Tier:_` line is omitted from the registry, so the PreTaskExec_Hook treats it as Tier 2 with a warning (Req 24.13). The registry stores `tasks_md_sha256`; when it differs from the current tasks.md, the PreTaskExec_Hook prints a warning to run `sync` but still uses the registry, because Req 24.14 reserves blocking for a missing or unparsable file.
+
+### Hook files (Req 24.11, 24.21)
+
+Both files are created with Kiro's hook tooling in the v2 JSON format.
+
+`.kiro/hooks/verification-pretask.json`:
+
+```json
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "CAPME verification pre-task gate",
+      "trigger": "PreTaskExec",
+      "action": {
+        "type": "command",
+        "command": ".venv/bin/python -m capme_verification.hook pre",
+        "timeout": 900
+      }
+    }
+  ]
+}
+```
+
+`.kiro/hooks/verification-posttask.json`:
+
+```json
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "CAPME verification post-task gate",
+      "trigger": "PostTaskExec",
+      "action": {
+        "type": "command",
+        "command": ".venv/bin/python -m capme_verification.hook post",
+        "timeout": 1800
+      }
+    }
+  ]
+}
+```
+
+If Kiro's hook schema names the timeout field differently, the file produced by the hook tooling is authoritative. Neither file references a secret value (Req 23.8).
+
+**CLI contract.** `hook.py` reads Kiro's JSON payload from stdin. `hook_payload.parse` accepts the task identifier under `task_id`, `taskId`, or `task.id`, and the tasks file under `tasks_file`, `tasksFilePath`, or `spec_path`; the exact field names are confirmed in the bootstrap task against a captured payload. Exit codes:
+
+| Mode | Exit 0 | Exit 2 | Other |
+|---|---|---|---|
+| `pre` | allow the task; warnings on stdout | block; reason on stderr (Req 24.14–24.19) | never: any unexpected exception is caught and turned into exit 2 (fail closed) |
+| `post` | always; results on stdout, status in the Gate_Status_File | not used: PostTaskExec cannot block (Req 24.21) | never: an unexpected exception writes FAILED with the exception class as reason |
+
+If the payload carries no task identifier, `pre` exits 2 ("cannot identify task") and `post` writes nothing and prints the error, because a Gate_Status_File entry needs a task ID.
+
+
+### Snapshots and refs (V-2)
+
+`snapshots.take(label) -> str` records the whole working tree as a commit without touching the user's index, branch, or files:
+
+```
+GIT_INDEX_FILE=$(mktemp) git read-tree HEAD
+GIT_INDEX_FILE=… git add -A                                   # tracked + untracked, honouring .gitignore
+GIT_INDEX_FILE=… git add -f -- verification/ tests/properties/ .kiro/   # pipeline-owned paths even if ignored
+tree=$(GIT_INDEX_FILE=… git write-tree)
+commit=$(git commit-tree "$tree" -p HEAD -m "capme snapshot <label>")
+git update-ref refs/capme/snap/<task_id>/<attempt>/<label> "$commit"
+```
+
+| Ref | Set when | Used by |
+|---|---|---|
+| `refs/capme/stubs/<task_id>` | first PreTaskExec run of a Tier 2 task, before harness generation | red-state check on reruns, harness regeneration after SPEC_UPDATED |
+| `refs/capme/snap/<task_id>/<n>/base` | end of PreTaskExec run n | scope check, mutation diff base |
+| `refs/capme/snap/<task_id>/<n>/head` | start of PostTaskExec run n | scope check, harness run, mutation diff head |
+| `refs/capme/prefix/<task_id>` | first PostTaskExec run whose `head` type-checks; never moved afterwards | Pre_Fix_Snapshot (Req 26.3) |
+
+**Changed lines.** `snapshots.changed_lines(base, head) -> dict[path, set[int]]` parses `git diff -U0 --no-renames base head` hunk headers (`@@ -a,b +c,d @@`) and returns the added or modified line numbers in `head`. `changed_paths(base, head)` uses `git diff --name-status -M` and returns both the old and new path for renames, plus deleted paths.
+
+**Pre_Fix_Snapshot detection (Req 26.3).** In each PostTaskExec run of a Tier 2 task with no `prefix` ref yet, the hook type-checks `head` in a temporary worktree for each language the diff touches: `mypy --strict src/capme src/capme_verification` (Python), `tsc --noEmit -p src/desktop` (TypeScript), `./gradlew :app:compileDebugKotlin` (Kotlin). The first run where all of them pass sets `refs/capme/prefix/<task_id>` to that `head`. Earlier non-compiling attempts do not set it; later attempts never move it.
+
+### Stage numbering
+
+The `stage` field of every Verification_Log event uses this numbering:
+
+| Stage | Name | Emitted by |
+|---|---|---|
+| 0 | Stage 0 Allen consistency of EARS timing clauses | PreTaskExec |
+| 1 | Verifier_Compiler (property IR and harness generation) | PreTaskExec |
+| 2 | Red-state stub check and type-check / Pre_Fix_Snapshot | PreTaskExec, PostTaskExec |
+| 3 | Locked harness run (property oracles) | PostTaskExec |
+| 4 | Mutation_Gate (hardened) | PostTaskExec |
+| 5 | Vanilla baseline (suite, run, coverage, vanilla mutation) | PostTaskExec |
+| 6 | Arbiter, Jev evaluation, report | PostTaskExec, eval runner |
+
+### PreTaskExec flow (Req 24.12–24.20)
+
+```
+pre(payload):
+  settings = load_settings()                                  # exit 2 if VERIFICATION_PROJECT_ID missing (24.32)
+  task_id = payload.task_id                                   # exit 2 if absent
+  reg = read_json("verification/tier_registry.json")          # missing or unparsable -> exit 2 naming the file (24.14)
+  gs  = read_json_or_empty("verification/gate_status.json")   # absent -> {} ; unparsable -> exit 2 naming the file (24.14)
+  entry = reg.lookup(task_id)
+  tier = entry.tier if entry else 2
+  if not entry: warn(f"task {task_id} not in Tier_Registry; treating as Tier 2")           # 24.13
+  if reg.tasks_md_sha256 != sha256(tasks.md): warn("Tier_Registry is stale; run tiers sync")
+  blockers = [t for t in reg.tasks_before(task_id)                                        # tasks.md order
+              if t.tier == 2 and gs.status(t.task_id) in {FAILED, ARBITRATING, RERUN}]
+  if blockers: exit 2 listing each blocker and its status                                  # 24.15
+  attempt = state(task_id).attempt + 1
+  if tier == 2:
+      if not ref_exists(f"refs/capme/stubs/{task_id}"):
+          update_ref(f"refs/capme/stubs/{task_id}", take("stubs"))                        # first run only
+      ir = stage0_extract(task_id, entry.requirement_ids)     # Verifier_Compiler Pass 1, timing part (see Stage 0)
+      r0 = run_stage0_consistency(task_id)
+      log stage 0 event (STAGE0_CONTRADICTION; outcome CAUGHT_BUG if contradiction else PASSED)
+      if r0 is ToolError: exit 2 with the tool error                                       # 24.17
+      if not r0.consistent: exit 2 printing each clause pair and Allen relation as a spec error   # 24.17
+      bad = red_state_check(entry.stubs, at=f"refs/capme/stubs/{task_id}")                 # 24.18
+      if bad: exit 2 naming each stub that does not raise NotImplementedError
+      if harness_needed(task_id):                             # no stored hashes, or SPEC_UPDATED since last generation
+          g = generate_locked_harness(task_id, entry.requirement_ids, entry.stub_paths)     # 24.19, 24.20
+          if g is ToolError or not g.harness_files: exit 2
+          store hashes in verification/harness_hashes.json
+  state(task_id).update(attempt=attempt, base=take("base"), seed=seed_for(task_id, attempt))   # V-2: last step
+  exit 0
+```
+
+`seed_for(task_id, attempt) = int.from_bytes(sha256(f"{project_id}:{task_id}:{attempt}").digest()[:8], "big")`. The seed is passed to all three property-testing libraries in the PostTaskExec run and recorded in each event's `notes`, so any gate run can be replayed.
+
+### Stage 0: Allen path-consistency of EARS timing clauses (Req 24.2, 24.16, 24.17)
+
+**Extraction.** `stage0/extract.py` asks the Verifier_Compiler Pass 1 for the timing part of the property IR of the task's requirement IDs (it reads requirements.md only for this step). The output is a list of timing clauses:
+
+```json
+{"clause_id": "13.16#1", "requirement_id": "13.16", "text": "IF no hitl.answer arrives within 60 s of the hitl.request ...",
+ "constraints": [{"a": "hitl_request", "b": "approval_window", "relations": ["m", "s"]},
+                 {"a": "approval_window", "b": "timeout_defer", "relations": ["m"]}]}
+```
+
+Interval names come from a fixed vocabulary in `compiler/templates/timing_vocabulary.json` (for example `first_token`, `draft_earcon`, `csp_ready`, `say_headline`, `bot_speaking`, `read_back`, `second_yes`, `approval_window`), so the same event in two clauses gets the same name. Unknown names are rejected by schema validation and reported as a tool error. The IR timing part is written to `verification/ir/<task_id>.json`; Pass 2 later reuses it unchanged, and `generate_locked_harness` fails if its own IR's timing part hashes differently.
+
+**Deterministic check.** `stage0/allen_pc.py` builds a qualitative constraint network: one variable per interval name, and for each ordered pair a relation set, initially all 13 relations. Each clause constraint intersects the pair's set (and the converse set on the reverse pair), recording the clause ID that last narrowed it. Path consistency then runs Allen's algorithm with a queue of pairs: for every triple (i, k, j), `R(i,j) := R(i,j) ∩ (R(i,k) ∘ R(k,j))`, where `∘` uses an independently brute-forced composition table (same method as component 11). When a set becomes empty, the tool reports a `Contradiction` whose `clause_a` is the clause that last narrowed `R(i,j)` and whose `clause_b` is the clause that last narrowed `R(i,k)` or `R(k,j)` (whichever was narrowed later), with both relation sets. Path consistency is complete for the pointisable subclass and sound in general; a network that passes is reported consistent, which can miss rare contradictions outside that subclass. This limitation is stated in the Showcase_Report.
+
+### Red-state stub check (Req 24.18)
+
+Each Tier 2 task lists its stubs as `path::symbol`. The check runs against `refs/capme/stubs/<task_id>` in a temporary worktree, so reruns check the original stubs and not the Builder's implementation.
+
+| Language | Stub convention | How the check calls it |
+|---|---|---|
+| Python | body is `raise NotImplementedError` | import the module; for functions, build arguments with `hypothesis.strategies.from_type` on each annotated parameter (falling back to `None`), call, and `await` if a coroutine; for classes, call each public method on `object.__new__(cls)`. Pass iff `NotImplementedError` is raised. |
+| TypeScript | `throw new NotImplementedError()` from `src/desktop/src/stub.ts` | `npx tsx stubs_check.ts <module> <symbol>`: import, call with `undefined` arguments, pass iff the thrown error is `instanceof NotImplementedError` |
+| Kotlin | `TODO()` (throws `kotlin.NotImplementedError`) | Gradle task `:app:stubCheck -Pstubs=<fqcn#method,…>`: reflection call with default-valued arguments on the JVM; pass iff `NotImplementedError` |
+
+A stub whose call raises anything else, returns normally, or cannot be imported is reported by name.
+
+### Verifier_Compiler and the Information_Barrier (Req 24.19, 24.20, 24.29, 24.34, 24.35)
+
+`generate_locked_harness` runs the Verifier_Compiler as an MCP-hosted agent loop (V-1) in two passes:
+
+1. **Pass 1 (EARS → property IR).** Input: the task's requirement texts from requirements.md, the Correctness Properties from design.md that list those requirement IDs, and the stub files from `refs/capme/stubs/<task_id>`. Output: `verification/ir/<task_id>.json` with one entry per property: `{property_id, oracle_type, mr_class, requirement_ids, language, subject (stub symbol), quantifier (generator sketch), assertion, classifier_mode ∈ {REAL_TEV1, INJECTED}}`.
+2. **Pass 2 (IR → executable tests).** Input: the IR, the stub files, and the language templates in `compiler/templates/`. Output: harness files under `tests/properties/{python,desktop,android}/<task_id>/`, written by the pipeline (not by the agent's own file access), plus the shared helpers if absent (`tests/properties/python/conftest.py`, `tests/properties/desktop/_telemetry.ts`, `tests/properties/android/CapmeProp.kt`). Each test carries the tag comment `# Feature: capme-engine, Property <n>: <title>`.
+
+The agent loop has exactly three tools: `read_input(name)` over an allow-list holding requirements.md, design.md, and the stub files read from the stub ref; `emit_ir(json)`; and `emit_file(relative_path, content)` restricted to the task's harness directory. It has no general file read, no shell, and no access to `src/` at the working tree. Pass 2 then runs the generated tests once against the stubs and expects every oracle to fail with `NotImplementedError` (harness red state); a test that passes against a stub is reported to the agent as vacuous, with up to 2 regeneration turns.
+
+Classifier rules (Req 24.34, 24.35): IR entries with `classifier_mode = REAL_TEV1` are generated to call `OllamaJevClient` against local `tev1`, with a session-scoped warm-up fixture called once before the first such test so cold-load time is excluded; IR entries with `INJECTED` supply generated answers through a `JevClient` test double built from the interface. The Correctness Properties below state which mode each property uses.
+
+**Barrier enforcement and its limits.** Kiro agents, including the Builder, run with the user's filesystem permissions and cannot be sandboxed at the filesystem level. The barrier therefore rests on four mechanisms:
+
+| Mechanism | What it stops | What it does not stop |
+|---|---|---|
+| (a) Restricted inputs: the Verifier_Compiler's context contains only the allow-listed files, and its only file tool reads from that list | the compiler seeing `src/` implementations | nothing for the Builder, which is a normal Kiro agent |
+| (b) Hash lock: SHA-256 of every harness file and shared helper in `verification/harness_hashes.json`, re-checked by `run_locked_harness` | any edit, deletion, or addition under the task's harness directory going unnoticed | the Builder reading the harness, which is allowed after locking |
+| (c) Diff path check: `base..head` scope check in the PostTaskExec_Hook | Builder writes to `tests/properties/`, `verification/`, `.kiro/`, or anywhere outside `src/` and `tests/unit/` (plus `transport/` for `transport-layer`) | changes made outside the `base..head` window, for example by the user between tasks |
+| (d) Recording: every violation makes the gate FAILED, lists the offending paths in the hook output and the Gate_Status_File `reason`, and is noted (`harness_tampered` or `out_of_scope: <paths>`) in the `notes` of that run's stage 3 and 4 events | silent violations | prevention; the pipeline detects violations after the fact, it does not prevent them |
+
+### PostTaskExec flow (Req 24.21–24.28, 26.7)
+
+```
+post(payload):
+  task_id = payload.task_id; entry = reg.lookup(task_id); tier = entry.tier if entry else 2
+  st = state(task_id); head = take("head"); st.head = head
+  gate_status.write(task_id, FAILED, reason="gate in progress")              # V-5
+  paths = changed_paths(st.base, head)
+  oos = scope.out_of_scope(paths, tags=entry.tags)                          # 24.24, 4.10, V-6
+  results = {}
+  if tier == 0:                                                              # 24.25
+      ok = typecheck(head) and lint(head) and (("ui-layout" not in entry.tags) or run_viewport_properties(head))
+  elif tier == 1:                                                            # 24.26
+      ok = schema_validation(head) and run_unit_tests(head, "tests/unit/")
+  else:                                                                      # 24.22, 24.23
+      if not ref_exists(prefix(task_id)) and typecheck(head): set_prefix(task_id, head)   # 26.3
+      h = safe(run_locked_harness, task_id, head)                           # each call runs regardless of earlier results
+      m = safe(run_mutation_gate, task_id, st.base, head, "hardened")
+      v = safe(run_vanilla_baseline, task_id, prefix_or_none(task_id))
+      for o in oracles_of(h): log_oracle_event(event_from(o, stage=3))
+      log_oracle_event(event_from(m, stage=4)); log_oracle_event(summary_event(v, h, m, stage=5))   # 25.10
+      for call in llm_calls_of(task_id, attempt): submit_langfuse_trace(task_id, call)
+      ok = (h is not ToolError and h.passed and not h.harness_tampered
+            and m is not ToolError and m.mutants_total > 0 and m.mutation_kill_rate >= threshold)
+      # v is never read here (26.7)
+  status = PASSED if ok and not oos else FAILED
+  gate_status.write(task_id, status, failing_oracles=…, reason=oos or failure summary)
+  if tier == 2: arbitration_step(task_id, status)
+  print summary (out-of-scope files listed first)                           # 24.24
+  exit 0
+```
+
+`safe(f, …)` returns `ToolError` instead of raising, so a crash in one call never skips the next (Req 24.22). The final status is computed only from `oos`, `h`, and `m` for Tier 2, so vanilla results cannot change it (Req 26.7).
+
+**Path-scope check.** `out_of_scope(paths, tags)` returns every path `p` (old and new paths of renames, and deletions) for which any of these holds:
+
+- `p` is under `tests/properties/` (always forbidden for the Builder);
+- `p` is not under `src/` or `tests/unit/`, and not (`p` under `transport/` and `transport-layer` ∈ tags);
+- `p` is under `src/capme_verification/` and `verification-layer` ∉ tags (V-6).
+
+Req 4.10 is the `transport/` case of this rule: an untagged task that adds, modifies, deletes, or renames a file under `transport/` has that path in `oos`, so the gate is FAILED.
+
+**Arbitration (Req 24.27, 24.28).**
+
+```
+arbitration_step(task_id, status):
+  rec = gate_status.get(task_id)
+  if status == PASSED: rec.consecutive_failures = 0; return
+  rec.consecutive_failures += 1
+  if rec.consecutive_failures == 3:
+      gate_status.write(task_id, ARBITRATING)
+      r = invoke_arbiter(task_id, failure_history(task_id))
+      log_oracle_event(type=ARBITER_DISPUTE, outcome=ARBITER_INVOKED, arbiter_resolution=r.resolution, stage=6)
+      if r.resolution in {TEST_UPDATED, BOTH}: replace stored hashes with hashes of r.changed_files under tests/properties/
+      if r.resolution == WONTFIX: gate_status.write(task_id, WAIVED)
+      else: gate_status.write(task_id, RERUN, consecutive_failures=0)
+      if r.resolution in {SPEC_UPDATED, BOTH}: mark harness_needed(task_id)   # regenerated from the stub ref on the rerun
+```
+
+If `invoke_arbiter` returns an error, the status stays ARBITRATING (blocking later tasks) and the hook output asks the user to re-run `python -m capme_verification.hook arbitrate <task_id>`. The status leaves ARBITRATING only after the resolution event is in the Verification_Log (Req 24.27).
+
+The Arbiter_Agent is an MCP-hosted loop (V-1) that may read everything in the repository and may write only under `tests/`, `.kiro/specs/capme-engine/design.md`, and `.kiro/specs/capme-engine/DISPUTE_RESOLUTION.md`. Its `write_file` tool rejects any other path, and `src/` is never writable. Every change it makes is also stored as `verification/arbiter/<task_id>/changes.patch`.
+
+### Locked harness run and Hypothesis_Telemetry (Req 24.4, 25.9)
+
+`run_locked_harness(task_id, commit)`:
+
+1. Check out `commit` in a temporary worktree.
+2. Recompute SHA-256 for every file in `harness_hashes.json[task_id]` and `["_shared"]`. Any mismatch, missing file, or extra file in the task's harness directory sets `harness_tampered = true`; the harness still runs so the log shows results, but `passed = false`.
+3. Run each language's harness with the recorded seed:
+   - Python: `pytest tests/properties/python/<task_id> -p capme_telemetry --hypothesis-seed=<seed> --hypothesis-profile=capme-gate --junitxml=…`
+   - TypeScript: `vitest run --dir tests/properties/desktop/<task_id>` with `CAPME_SEED=<seed>`
+   - Kotlin: `./gradlew :app:testDebugUnitTest --tests 'capme.properties.<task_id>.*' -Pcapme.seed=<seed>`
+4. Read `verification/runs/<task_id>/<attempt>/telemetry.jsonl` and the JUnit reports into `OracleResult`s. `passed` is true iff every oracle is PASSED and `harness_tampered` is false.
+
+**Python telemetry plugin (locked, `tests/properties/python/conftest.py`).** It registers the Hypothesis profiles `capme` (`max_examples=200`, `deadline=None`, `print_blob=True`) and `capme-gate` (the same plus `database=None` so stored examples from Builder runs cannot change gate results), and appends a callback to Hypothesis's observability hook (`hypothesis.internal.observability.TESTCASE_CALLBACKS`, an experimental API, so the Hypothesis version is pinned in `src/pyproject.toml`). For each test-case observation it counts, per test node ID, `examples_tried` (observations with status `passed` or `failed`) and `shrink_steps` (observations generated during the shrink phase, identified by their `how_generated` field). At `pytest_runtest_makereport` it captures the shrunk falsifying example from Hypothesis's report text. If the observability hook is unavailable in the pinned version, the plugin falls back to parsing the `--hypothesis-show-statistics` output for the same two counts. Each test writes one line `{oracle_name, property_id, examples_tried, shrink_steps, counterexample, seed, wall_clock_ms, outcome}` to `telemetry.jsonl`.
+
+**TypeScript helper (locked, `tests/properties/desktop/_telemetry.ts`).** `checkProperty(id, prop, params)` calls `fc.check(prop, {numRuns: 200, seed, ...params})` (not `fc.assert`), records `numRuns`, `numShrinks`, `counterexample`, and `seed` from the returned run details, and throws `fc.defaultReportMessage(details)` when `failed` is true.
+
+**Kotlin helper (locked, `tests/properties/android/CapmeProp.kt`).** `capmeCheck(id) { … }` wraps Kotest `checkAll(PropTestConfig(iterations = 200, seed = seed), …)`, records `PropertyContext.attempts()`, and on failure parses the shrink count and shrunk value from Kotest's failure message ("Shrink result (after N shrinks)"), with the Kotest version pinned.
+
+All three helpers redact counterexamples through the same marker rules before writing (Req 23.8); the Kotlin and TypeScript helpers receive the configured secret patterns in `verification/runs/<task_id>/<attempt>/redact.json`, which the runner writes and deletes after the run.
+
+### Mutation_Gate (Req 24.5, 24.23, 26.9)
+
+```
+run_mutation_gate(task_id, base, head, suite):
+  lines = changed_lines(base, head) restricted to src/ (excluding generated files and stubs.ts)
+  if not lines: return MutationOut(mutation_kill_rate=None, mutants_total=0, killed=0, surviving_mutants=[], passed=False)
+  wt = worktree(head)                                                        # V-3
+  tests = harness files of task_id (hardened) | verification/vanilla/<task_id>/tests (vanilla)
+  raw = []
+  if python files in lines:     raw += mutmut(wt, lines, tests)
+  if typescript files in lines: raw += stryker(wt, lines, tests)
+  if kotlin files in lines:     raw += pit(wt, lines, tests)
+  ms = [m for m in normalize(raw) if m.line in lines[m.file]]                # V-4
+  killed = count(m.status in {KILLED, TIMEOUT}); total = count(m.status in {KILLED, TIMEOUT, SURVIVED, NO_COVERAGE})
+  rate = killed / total if total else None
+  return MutationOut(rate, total, killed, [m for m in ms if m.status in {SURVIVED, NO_COVERAGE}],
+                     passed = total > 0 and rate >= threshold)
+```
+
+| Language | Tool | Diff restriction | Report parsed |
+|---|---|---|---|
+| Python | mutmut 2.5.x (pinned, because 3.x removed patch-file scoping) | `mutmut run --use-patch-file <base..head.patch> --paths-to-mutate <changed files> --runner "pytest -x -q <tests>"` | `mutmut junitxml` |
+| TypeScript | StrykerJS with the vitest runner and the TypeScript checker | `--mutate "<file>:<start>-<end>"` per changed hunk | `reports/mutation/mutation.json` (mutation-testing-report-schema) |
+| Kotlin | PIT through the Android Gradle plugin `pl.droidsonroids.pitest` | `targetClasses` = classes of changed files; `targetTests` = the suite | `mutations.xml` (`lineNumber`, `status`) |
+
+Status mapping: mutmut `killed` → KILLED, `timeout` → TIMEOUT, `survived` and `suspicious` → SURVIVED, `skipped` excluded; Stryker `Killed`/`Timeout`/`Survived`/`NoCoverage` map directly, `CompileError` and `RuntimeError` are excluded (invalid mutants); PIT `KILLED`, `TIMED_OUT` → TIMEOUT, `SURVIVED`, `NO_COVERAGE`, `MEMORY_ERROR` → KILLED, `RUN_ERROR` excluded. Zero counted mutants gives `passed = false`, and the hook writes FAILED (Req 24.23). If a tool crashes, `run_mutation_gate` returns `ToolError` and the gate is FAILED.
+
+The vanilla arm runs the same function with `suite = "vanilla"` on the same `base` and `head` as the hardened run, and its kill rate is stored as `vanilla_mutation_kill_rate` (Req 26.9). The hardened suite never includes `verification/vanilla/` (Req 26.6).
