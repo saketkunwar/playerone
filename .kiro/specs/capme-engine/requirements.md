@@ -2,322 +2,645 @@
 
 ## Introduction
 
-CAPME (Context-Adaptive Presentation & Modality Engine) is a presentation and reasoning layer built on top of the existing **Bhasmasur** voice bridge project. Bhasmasur provides the complete communication substrate: a full-duplex WebRTC voice pipeline (Pipecat + SmallWebRTC), an Android client (Kotlin, MVVM), a FastAPI bridge backend with task/decision/approval systems, and a wire protocol over WebSocket. CAPME does not replace any of these; it extends them.
+CAPME (Context-Adaptive Presentation & Modality Engine) is a native presentation engine. The LLM emits a schema-validated Canonical Semantic Payload (CSP) instead of prose, and a deterministic Presentation_Compiler projects each CSP onto the user's Cognitive_Mode and Device_Class. Truth-bearing content (derivations, provenance, conflicts) is computed and verified by deterministic code and calibrated classifiers. Presentation preferences can be learned, but truth-bearing content changes only through calibration.
 
-CAPME adds the following capabilities on top of Bhasmasur's foundation:
+Locked architecture decisions:
 
-- **Canonical Semantic Payload (CSP)**: a structured JSON schema that replaces Markdown prose as the LLM output format. Bhasmasur's `SentenceChunker` and `HeuristicSummarizer` are superseded by CSP fields for CAPME-originated responses.
-- **Presentation Compiler**: a deterministic 6-cell (mode × device) renderer. Mode 1 routes voice output through Bhasmasur's existing `SpeechQueue`. Modes 2 and 3 introduce new visual components.
-- **Jev System One Decision Layer**: calibrated discriminative models that replace Bhasmasur's `classify_risk()` regex for CAPME proposals and augment the existing `is_stop_phrase()` / `is_digest_request()` intent matchers.
-- **Formal Algebraic Verifiers**: Allen Interval Algebra, RCC8, Rectangle Algebra, Belnap FOUR, and Bottleneck Semiring checkers that run over CSP fields before emission.
-- **4-Tier Memory**: Bhasmasur's SQLite (`bridge.db`) becomes L3 (extended with new tables). CAPME adds L1 (Edge RAM session state), L2 (Local Persistent JSON), and L4 (Backend Semantic store).
-- **Self-Evolving Feedback Architecture**: L1–L5 learning layers that update Jev models from operator feedback over time.
+- The only reused code is the vendored audio transport in `transport/`: VoiceGateway `say(text, key)`, `interrupt()`, and `on_transcript` delivering `Transcript(text, turn_seq, during_bot)`; the Pipecat pipeline Silero VAD → Whisper ASR → Kokoro TTS over SmallWebRTC; SpeechQueue with 0.6 s gap detection, barge-in, and dedupe by key; `is_stop_phrase()` and `is_digest_request()`; and on Android, BridgeRtcClient, VoiceCallService, the telecom integration, and the VoiceBridgeWebSocket ack/dedupe client. No other Bhasmasur code is used.
+- Language models are accessed through an LLM_Provider interface. Anthropic is the default implementation.
+- The Desktop_Client is a web app served by the CAPME backend.
+- The Jev_Classifier is an interface with Choice, Score, and Bool primitives. Version 1 uses local ONNX classifiers; a hosted Jev service is optional. Learning on safety and truth outputs is calibration only.
+- Voice intent classification runs on the backend. Affect estimation runs on the phone.
+- Cognitive modes are MODE_1_KINETIC, MODE_2_GLANCEABLE, and MODE_3_DEEP_AUDIT (KINETIC, GLANCEABLE, and DEEP_AUDIT for short). Device classes are MOBILE_PORTRAIT_TOUCH and DESKTOP_LANDSCAPE. A manual mode override takes precedence over auto-detection.
+- Hardened verification with a vanilla baseline comparison is a first-class deliverable (Requirements 24–26).
 
-The Android earcon engine (new subsystem) and `csp.ready` / `earcon.cue` wire protocol events are the only entirely new components in Bhasmasur's Android client and wire contract respectively.
+Subsystems by requirement:
 
----
+1. CSP schema: the versioned data contract between the LLM and every renderer.
+2. LLM provider and CSP generation: provider interface, validation, retries, and field streaming order.
+3. CAPME_Bridge and Wire_Protocol: acknowledged, journaled, deduplicated event envelopes.
+4. Audio transport integration: speaking headlines and receiving transcripts through the vendored Audio_Transport.
+5. Cognitive mode and device class detection: manual override and phone-side auto-detection.
+6. Presentation Compiler: the 3 × 2 mode/device mapping registry.
+7. Glanceable graph pruning: criticality filtering, bottleneck bridges, and K_max caps.
+8. Viewport non-occlusion and thumb zone: Rectangle Algebra layout checks.
+9. Earcon engine: locally synthesised derivation and decision cues.
+10. Spoken output HCI constraints: speech duration, affect-driven compression, and glance budgets.
+11. Epistemic verification and Belnap aggregation: per-claim derivations and the dominant derivation.
+12. Bi-temporal conflict detection: Allen-relation classification of competing spans.
+13. Deterministic mutation risk gate: risk tiering and approval routing for HITL_Proposals.
+14. Continuity_Ledger and Pin for Desk.
+15. Kinetic voice intent resolution.
+16. On-phone affect estimation and privacy perimeter.
+17. Feedback routing and epistemic firewall.
+18. Layered self-evolution (L1–L5).
+19. Calibration question budget and preference reconciliation.
+20. Memory tiers.
+21. Jev_Classifier interface.
+22. Desktop_Client.
+23. Security and secrets.
+24. Verification_MCP and task hooks.
+25. Verification_Log schema.
+26. Vanilla baseline and Showcase_Report.
 
 ## Glossary
 
-- **CAPME**: Context-Adaptive Presentation & Modality Engine — the system specified in this document.
-- **Bhasmasur**: The existing voice bridge project that provides CAPME's communication substrate: WebRTC voice pipeline, Android client, task/decision system, and wire protocol.
-- **CSP**: Canonical Semantic Payload — the structured JSON object emitted by the LLM for every CAPME response, containing all fields needed by the Presentation_Compiler.
-- **Presentation_Compiler**: The deterministic CAPME component that maps a CSP and a (mode, device) pair to rendered output — voice utterance, visual card, or both.
-- **Jev_Core**: The backend calibrated discriminative model ensemble responsible for risk classification (`proposal_risk_tier`) and reversibility estimation (`proposal_is_reversible`).
-- **Jev_Edge_Local**: The on-device calibrated model responsible for `kinetic_voice_intent` classification during Mode 1 voice interaction.
-- **Voice_FSM**: The finite state machine governing Mode 1 voice turn-taking, barge-in, and intent routing. Operates on top of Bhasmasur's `SpeechQueue` and `VoiceCallService`.
-- **Deterministic_Gate**: The CAPME component that enforces HITL approval decisions by consulting Jev_Core risk tiers and routing to Bhasmasur's approval system.
-- **SpeechQueue**: Bhasmasur's transport-agnostic utterance queue (in `bridge/speech.py`) that manages gap detection (0.6 s default), barge-in interruption, and TTS delivery. CAPME's Mode 1 voice output routes through this component.
-- **DoubleYesDialogue**: Bhasmasur's approval system (in `bridge/approvals.py`) that requires two verbal confirmations for medium/high-risk tool calls. CAPME's HITL proposals integrate with this system.
-- **SmallWebRTC**: The lightweight WebRTC transport used by Bhasmasur's Pipecat pipeline for full-duplex voice between the Android client and the bridge backend.
-- **Earcon**: A short non-speech audio signal that encodes epistemic state (verified, inferred, conflict, HITL prompt) using synthesised tones, without consuming verbal or visual bandwidth.
-- **Earcon_Engine**: The Android-side subsystem that synthesises earcon waveforms locally using `android.media.AudioTrack`.
-- **Wire_Protocol**: The WebSocket envelope contract defined in `contract/models.py` that governs all backend→app and app→backend message types.
-- **Memory_Tier**: One of four addressable storage layers: L1 (Edge RAM), L2 (Local Persistent), L3 (Bhasmasur SQLite, extended), L4 (Backend Semantic).
-- **PersonalKnowledgeModel**: The L2 JSON structure that stores operator preferences, salience priors, and adaptation parameters, updated via the self-evolving feedback architecture.
-- **ProvenanceSpan**: A bi-temporal record (valid time × transaction time) stored in L4 that tracks the origin and lifecycle of each CSP field value.
-- **HITL**: Human-In-The-Loop — an approval gate requiring explicit operator confirmation before execution of a high-risk proposal.
-- **MODE_1_KINETIC**: Voice-primary interaction mode. Output delivered through Bhasmasur's `SpeechQueue` and earcons.
-- **MODE_2_VISUAL**: Screen-primary interaction mode. Output delivered through visual topology cards; earcons supplemental.
-- **MODE_3_AMBIENT**: Peripheral display mode. Output delivered as minimal summary overlays; earcons for state changes.
-- **Allen_Verifier**: The formal verifier implementing Allen Interval Algebra to detect temporal contradictions within CSP fields.
-- **RCC8_Verifier**: The formal verifier implementing Region Connection Calculus 8 to detect spatial contradictions within CSP fields.
-- **Belnap_Verifier**: The formal verifier implementing the Belnap FOUR-valued logic to detect epistemic contradictions (True, False, Both, Neither) within CSP fields.
-- **Bottleneck_Semiring**: The algebraic structure used by CAPME's path-finding verifier to compute the highest-reliability path through a reasoning graph.
-- **PINNED_UNRESOLVED**: The Bhasmasur task state assigned to items that require desk follow-up. CAPME's `PIN_FOR_DESK` command creates tasks in this state.
-- **Continuity_Ledger**: The `capme_continuity_ledger` table in `bridge.db` (L3) that records CAPME-originated pinned items alongside the existing Bhasmasur task list.
-- **Langfuse**: Open-source LLM observability platform used to trace Pass 1, Pass 2, and Arbiter LLM calls — capturing prompt, completion, token cost, and latency per stage.
-- **Verification_Log**: The append-only `verification/log/verification_log.jsonl` file that records every oracle event, stage timing, Hypothesis telemetry, and mutation kill rate for the hardened pipeline. Local, offline-capable, single source of truth for the showcase report.
-- **PostTaskExec_Hook**: A Kiro IDE hook (`.kiro/hooks/*.json`) that fires automatically when a spec task is marked completed, triggering the verification pipeline, log flush, and Langfuse trace submission.
-- **Hypothesis_Telemetry**: Per-oracle execution metadata captured via Hypothesis `settings` and event hooks: number of examples tried, number of shrink steps to minimal counterexample, wall-clock time to first failure, and the fully-shrunk falsifying input.
-- **Vanilla_Shadow**: A shadow execution of the same task wave without the locked harness or formal oracles, used to demonstrate what vanilla SDD would have missed. The delta between shadow results and hardened results is the core evidence in the showcase report.
-- **Showcase_Report**: The `verification/log/summary_report.md` generated by `generate_report.py` after all tasks complete — a structured document proving the hardened pipeline's value with per-oracle stats, stage timing, Langfuse cost data, and vanilla shadow delta.
-- **Verification_MCP**: The `capme-verification` MCP server that exposes the hardened pipeline as callable tools. The `PostTaskExec_Hook` invokes it; any future project can register it to get the same pipeline without rebuilding the infrastructure.
-- **MCP_Tool**: A named, schema-validated function exposed by the Verification_MCP server and callable by the Kiro agent and PostTaskExec hooks via the MCP stdio protocol.
-- **Arbiter_Agent**: The independent Kiro sub-agent that wakes after 3 consecutive builder failures, has write access to `tests/` and `DISPUTE_RESOLUTION.md` but never to `src/`, and adjudicates whether the failure is caused by a flawed test oracle or a genuine implementation bug.
-- **Information_Barrier**: The enforced permission boundary between the Verifier compiler (writes `tests/properties/`, then read-only) and the Builder agent (writes `src/` only). Neither agent sees the other's output during its own write phase.
-
----
+- **CAPME**: The complete Context-Adaptive Presentation & Modality Engine: backend, Desktop_Client, and Android_App.
+- **Audio_Transport**: The vendored audio layer in `transport/audio/`, comprising VoiceGateway, the Pipecat pipeline (Silero VAD → Whisper ASR → Kokoro TTS over SmallWebRTC), SpeechQueue, HeuristicSummarizer, `is_stop_phrase()`, `is_digest_request()`, and the Android BridgeRtcClient, VoiceCallService, telecom integration, and VoiceBridgeWebSocket client.
+- **CAPME_Bridge**: The backend service that terminates client connections, sends and receives Wire_Protocol events, journals unacknowledged events, and calls the Audio_Transport.
+- **Desktop_Client**: The CAPME web application, served by the CAPME backend and running in a desktop browser, with Device_Class DESKTOP_LANDSCAPE.
+- **Android_App**: The CAPME Android application with Device_Class MOBILE_PORTRAIT_TOUCH. It hosts the Audio_Transport Android components, Jev_Edge_Local, the Affect_Estimator, and the Android Earcon_Engine.
+- **LLM_Provider**: The backend interface through which CAPME requests streamed completions from a language model. Anthropic is the default implementation.
+- **CSP (Canonical Semantic Payload)**: The versioned JSON object the LLM emits for each response, containing epistemic, spoken, visual, provenance, claim, and proposal fields defined in Requirement 1.
+- **CSP_Pipeline**: The backend component that parses, validates, enriches (provenance splicing, Jev_Core classification, Belnap aggregation), and releases each CSP.
+- **SYSTEM_ERROR**: A CSP outcome indicating a parse failure, schema failure, or version mismatch. SYSTEM_ERROR is separate from EpistemicDerivation and makes no claim about truth.
+- **EpistemicDerivation**: The derivation class of a claim or node: DIRECT_EXTRACTION, MULTI_HOP_INFERENCE, CONFLICT_DETECTED, or SPECULATIVE_EXTRAPOLATION.
+- **Earcon**: A short non-speech audio cue: CHIME_VERIFIED, TONE_INFERRED, TONE_SPECULATIVE, ALERT_CONFLICT, or PROMPT_HITL.
+- **Earcon_Engine**: The client component that synthesises and plays Earcons (AudioTrack on the Android_App, Web Audio API on the Desktop_Client).
+- **Presentation_Compiler**: The deterministic client-side component that maps a CSP and a Render_Cell to rendered components.
+- **Render_Cell**: One of six (Cognitive_Mode, Device_Class) combinations, identified as KINETIC_MOBILE, KINETIC_DESKTOP, GLANCEABLE_MOBILE, GLANCEABLE_DESKTOP, DEEP_AUDIT_MOBILE, or DEEP_AUDIT_DESKTOP.
+- **Cognitive_Mode**: The user's attentional mode: MODE_1_KINETIC (eyes-free), MODE_2_GLANCEABLE (speech plus brief glances), or MODE_3_DEEP_AUDIT (full visual audit).
+- **Device_Class**: The capability envelope of the rendering client: MOBILE_PORTRAIT_TOUCH or DESKTOP_LANDSCAPE.
+- **Mode_Detector**: The client-side component (Android_App and Desktop_Client) that determines Cognitive_Mode and Device_Class and reports them in `mode.state` events.
+- **Wire_Protocol**: The JSON envelope format and event catalogue exchanged between the CAPME_Bridge and clients, defined in Requirement 3.
+- **Jev_Classifier**: The classifier interface exposing Choice (one label from a closed set), Score (a calibrated probability in [0, 1]), and Bool (a thresholded Score) primitives. Version 1 implementations are local ONNX models.
+- **Jev_Core**: The backend Jev_Classifier instance that assigns claim derivations, span entailment probabilities, and proposal risk.
+- **Jev_Edge_Local**: The on-phone Jev_Classifier instance used by the Android_App, including by the Affect_Estimator.
+- **ProvenanceSpan**: A provenance_ledger entry: span_id, source_title, byte_start, byte_end, verbatim text spliced from the source, and optional bi-temporal fields entity_key, claim_predicate, value, valid_from, valid_to (valid time), and recorded_at (transaction time).
+- **Allen_Verifier**: The deterministic component that computes Allen interval relations (the 13 relations <, >, m, mi, o, oi, s, si, d, di, f, fi, =) and their compositions.
+- **Belnap_Verifier**: The deterministic component that maps derivations to Belnap's four values (T true, F false, ⊥ neither, ⊤ both) and aggregates them with the knowledge-order join ⊕_k.
+- **Graph_Pruner**: The deterministic component that reduces a visual_topology to at most K_max nodes for GLANCEABLE rendering.
+- **Bottleneck_Semiring**: The semiring over edge weights in [0, 1] with ⊕ = max and ⊗ = min, used to select the path whose weakest edge is strongest.
+- **Viewport_Verifier**: The deterministic component that checks rendered layouts for occlusion using Rectangle Algebra (one Allen relation per axis) and enforces the Thumb_Zone.
+- **Thumb_Zone**: The screen region Z_thumb = [0.05W, 0.95W] × [0.45H, 0.95H] on MOBILE_PORTRAIT_TOUCH, where W and H are the viewport width and height and y increases downward.
+- **Mutation_Risk_Gate**: The deterministic backend code that routes each HITL_Proposal to an approval path from its risk_tier, with no model call.
+- **HITL_Proposal**: A proposed state mutation from a CSP's `hitl_proposal` field, enriched by Jev_Core with risk_tier and reversible.
+- **Double_Confirmation_Dialogue**: The voice approval sequence for MEDIUM-risk HITL_Proposals: read request, first yes, read back, second yes in a fresh user turn.
+- **Critical_Scope**: A configured resource-scope pattern; any HITL_Proposal whose target_scope intersects a Critical_Scope is HIGH_CRITICAL.
+- **Continuity_Ledger**: The persistent record of deferred, pinned, approved, declined, and timed-out items that carries state from voice sessions to the desk.
+- **Voice_Intent_Resolver**: The backend component that classifies ASR Transcripts into CAPME actions.
+- **Affect_Estimator**: The Android_App component that estimates the user's affective-cognitive state from on-phone signals.
+- **AffectEstimate**: The vector ⟨Arousal_phys, Frustration_ui, Urgency_task, Fatigue_cog⟩ ∈ [0, 1]⁴ produced by the Affect_Estimator, or null when no estimate is available.
+- **Feedback_Router**: The backend component that routes feedback events to the presentation-learning channel or the truth-calibration channel and applies the feedback scope.
+- **Policy_Evolution_Diff**: A reversible, logged record of one change to a learned presentation or salience policy, with a revert action.
+- **PersonalKnowledgeModel**: The per-user, human-editable model of concept familiarity, with exponential forgetting per volatility class.
+- **Memory_Tier**: One of L1 (session RAM, held separately on the Android_App and the backend), L2 (Android_App local persistent storage), L3 (backend SQLite database owned by CAPME), or L4 (backend semantic store).
+- **Verification_MCP**: The MCP server that exposes verification operations (oracles, mutation gate, logging) to agents during spec task execution.
+- **MCP_Tool**: One callable operation exposed by the Verification_MCP.
+- **PreTaskExec_Hook**: The Kiro hook that runs before a spec task executes, checking tier and gate preconditions.
+- **PostTaskExec_Hook**: The Kiro hook that runs after a spec task executes, running the verification gate on the task diff.
+- **Tier_Registry**: The file `verification/tier_registry.json`, mapping each tasks.md task ID to tier 0, 1, or 2. The Tier_Registry is generated from the tier tags in tasks.md, and tasks.md is the source of truth.
+- **Gate_Status_File**: `verification/gate_status.json`, mapping each task ID to PASSED, FAILED, ARBITRATING, RERUN, or WAIVED with a timestamp and failing oracle names.
+- **Information_Barrier**: The rule that the Verifier_Compiler writes the property harness from requirements.md, design.md, and zero-logic stubs only, without seeing any implementation in `src/`. After the harness is locked, the Builder may read and run the harness but cannot modify it, enforced by file-hash checks.
+- **Arbiter_Agent**: The agent invoked after a Builder fails the same Tier 2 gate 3 consecutive times. The Arbiter_Agent may write only `tests/`, `design.md`, and `DISPUTE_RESOLUTION.md`, never `src/`, and resolves each dispute as SPEC_UPDATED, TEST_UPDATED, BOTH, or WONTFIX.
+- **Verification_Log**: The append-only file `verification/log/verification_log.jsonl` with one JSON event per task × oracle event.
+- **Hypothesis_Telemetry**: Statistics emitted by Hypothesis property-based test runs (examples generated, shrink steps, failures) recorded in the Verification_Log.
+- **Vanilla_Baseline_Agent**: A separate agent using the same model and the same token budget as the Builder that, for each Tier 2 task, writes its own conventional test suite in the usual coupled way (it sees the spec and the implementation at the Pre_Fix_Snapshot), with no locked harness, formal oracles, or Mutation_Gate.
+- **Pre_Fix_Snapshot**: The git commit of the Builder's first attempt on a task that compiles and type-checks, recorded before any verification-driven fix.
+- **Showcase_Report**: The generated report comparing hardened and vanilla outcomes per oracle, tier, and task.
+- **Langfuse**: The LLM tracing service (cloud, or self-hosted via `LANGFUSE_HOST`) that records verification-pipeline LLM calls: Verifier_Compiler passes, Builder, Vanilla_Baseline_Agent, and Arbiter_Agent.
+- **Verifier_Compiler**: The agent that compiles EARS requirements and stubs into the locked property harness in two passes: Pass 1 to a property IR, and Pass 2 to executable tests.
+- **Builder**: The agent that implements a task and may write only `src/` and `tests/unit/`, plus `transport/` for tasks tagged `transport-layer` in tasks.md; it never writes `tests/properties/`.
+- **Mutation_Gate**: Diff-scoped AST mutation testing. Tier 2 requires the locked harness to kill at least 85% of the mutants of changed lines.
+- **Defer_Reason**: The cause recorded on a deferred Continuity_Ledger entry: USER_PIN, HIGH_CRITICAL_DEFERRED, APPROVAL_TIMEOUT, GATE_UNAVAILABLE, or CALIBRATION_QUESTION.
 
 ## Requirements
 
 ### Requirement 1: Canonical Semantic Payload Schema
 
-**User Story:** As a developer, I want the LLM to emit a structured CSP JSON object instead of Markdown prose, so that the Presentation_Compiler can render output deterministically across all modes and devices.
+**User Story:** As a CAPME developer, I want one versioned schema that separates conclusions, structure, provenance, and proposed mutations, so that every renderer works from the same verifiable data instead of prose.
 
 #### Acceptance Criteria
 
-1. THE CSP SHALL contain a `spoken_projection` object with `bluf_headline` (string, ≤ 220 characters) and `detail_utterance` (string, ≤ 4000 characters).
-2. THE CSP SHALL contain an `epistemic_summary` object with `confidence_tier` (`VERIFIED` | `INFERRED` | `CONFLICTED` | `UNKNOWN`) and `earcon_cue` (`CHIME_VERIFIED` | `TONE_INFERRED` | `ALERT_CONFLICT` | `PROMPT_HITL`).
-3. IF no structured visual component is active in the current response, THEN THE CSP SHALL omit the `visual_topology` field; IF a structured visual component is active, THEN THE CSP SHALL include a `visual_topology` object with a `component_type` field set to one of the supported component type values defined in the CSP schema.
-4. WHEN a tool call is classified at `proposal_risk_tier` `HIGH_CRITICAL` or `MEDIUM`, THE CSP SHALL contain a `hitl_proposal` object including `proposal_risk_tier` (`HIGH_CRITICAL` | `MEDIUM` | `LOW`) and `proposal_is_reversible` (float in range 0.0–1.0 inclusive).
-5. THE CSP SHALL contain a `message_id` field (UUID v4) that is unique per response and used as the deduplication key across all delivery channels.
-6. WHEN the LLM output does not conform to the CSP schema, THE Presentation_Compiler SHALL reject the payload and emit a `CONFLICTED` epistemic state with a system-generated fallback `bluf_headline` of "Response schema error — please retry."
-7. WHEN the LLM output is not parseable as JSON, THE Presentation_Compiler SHALL reject the payload and emit a `CONFLICTED` epistemic state with a system-generated fallback `bluf_headline` of "Response parse error — please retry."
-8. THE CSP SHALL contain a `csp_version` field set to a valid semantic version string.
-9. IF the `csp_version` field of a received CSP payload does not satisfy the Presentation_Compiler's supported major version (exact major version match required, minor version must be ≥ the compiler's minimum supported minor version), THEN THE Presentation_Compiler SHALL reject the payload and emit an error message indicating a version mismatch.
+1. THE CSP_Pipeline SHALL accept a CSP only when the CSP contains the required fields `csp_version`, `message_id`, `epistemic_summary`, `spoken_projection`, `provenance_ledger`, and `audit_claims`, and treat `visual_topology`, `comparative_matrix`, and `hitl_proposal` as optional.
+2. WHEN a CSP is received, THE CSP_Pipeline SHALL accept `csp_version` only if the value has the form MAJOR.MINOR.PATCH of non-negative integers, its MAJOR equals the supported major number, and its MINOR is greater than or equal to the supported minimum minor number.
+3. IF `csp_version` fails the check in criterion 2, THEN THE CSP_Pipeline SHALL reject the CSP and emit a SYSTEM_ERROR CSP of kind VERSION_MISMATCH with the headline "That response was malformed. Please retry."
+4. THE CSP_Pipeline SHALL require `message_id` to be an RFC 4122 version-4 UUID.
+5. THE CAPME SHALL use `message_id` as the deduplication key for a CSP in the CAPME_Bridge, Audio_Transport, and Continuity_Ledger, and SHALL use the pair (`message_id`, `cue`) as the deduplication key in the Earcon_Engine, so that a verified `earcon.cue` sent under Requirement 2 criterion 8 is not discarded as a duplicate of the draft cue.
+6. THE CSP_Pipeline SHALL require `epistemic_summary` to contain `dominant_derivation` (an EpistemicDerivation), `has_unresolved_conflict` (boolean), and `earcon_cue` (an Earcon).
+7. THE CSP_Pipeline SHALL require `spoken_projection` to contain `bluf_headline` of 12 to 32 words inclusive (words counted as whitespace-delimited tokens), a `voice_options_prompt` string, and `grammar_triggers` as a list of {`phrase`, `mapped_action_id`} entries with at most 3 distinct `mapped_action_id` values.
+8. WHERE `visual_topology` is present, THE CSP_Pipeline SHALL require each node to contain an `id` unique within `visual_topology`, `status` ∈ {NOMINAL, WARNING, CRITICAL, CONFLICT}, `criticality_weight` ∈ [0, 1], `epistemic_type` (an EpistemicDerivation), and `provenance_span_ids`; each edge to contain `source` and `target` that each equal the `id` of a node in the same `visual_topology`, and `weight` ∈ [0, 1] defaulting to 1.0; and `topology_kind` to be a value from an enumerated set that includes TEMPORAL_TIMELINE.
+9. WHERE `comparative_matrix` is present, THE CSP_Pipeline SHALL require each attribute to carry a positive integer `priority_rank` that is unique within the matrix.
+10. THE CSP_Pipeline SHALL require each `provenance_ledger` entry to contain a `span_id` unique within `provenance_ledger`, a `source_title`, and integer `byte_start` and `byte_end` with 0 ≤ `byte_start` < `byte_end` ≤ the source length in bytes.
+11. WHEN a CSP passes validation, THE CSP_Pipeline SHALL set the verbatim text of each ProvenanceSpan to the source bytes [`byte_start`, `byte_end`) and discard any span text supplied by the LLM.
+12. IF the source identified by a ProvenanceSpan's `source_title` cannot be retrieved by the CSP_Pipeline, or the source bytes [`byte_start`, `byte_end`) are not valid UTF-8, THEN THE CSP_Pipeline SHALL reject the CSP as a SYSTEM_ERROR of kind SCHEMA_FAILURE.
+13. THE CSP_Pipeline SHALL require each `audit_claims` entry to contain `statement`, `derivation` (an EpistemicDerivation), and `cited_span_ids`.
+14. IF any node `provenance_span_ids` value or claim `cited_span_ids` value references a `span_id` absent from `provenance_ledger`, THEN THE CSP_Pipeline SHALL reject the CSP as a SYSTEM_ERROR of kind SCHEMA_FAILURE.
+15. WHERE `hitl_proposal` is present, THE CSP_Pipeline SHALL require the fields `target_resource`, `target_scope`, `state_before`, `state_after`, and `human_rationale`, and discard any `risk_tier` or `reversible` value supplied by the LLM before Jev_Core classification.
+16. WHEN Belnap aggregation under Requirement 11 completes for a CSP that is not a SYSTEM_ERROR, THE CSP_Pipeline SHALL set `earcon_cue` from `dominant_derivation` as DIRECT_EXTRACTION → CHIME_VERIFIED, MULTI_HOP_INFERENCE → TONE_INFERRED, SPECULATIVE_EXTRAPOLATION → TONE_SPECULATIVE, and CONFLICT_DETECTED → ALERT_CONFLICT, unless criterion 17 or Requirement 12 criterion 9 applies.
+17. IF a CSP contains a `hitl_proposal` whose Jev_Core-assigned `risk_tier` is LOW, MEDIUM, or HIGH_CRITICAL, `has_unresolved_conflict` is false, and `dominant_derivation` is not CONFLICT_DETECTED, THEN THE CSP_Pipeline SHALL set `earcon_cue` to PROMPT_HITL.
+18. IF the LLM output cannot be parsed as JSON, THEN THE CSP_Pipeline SHALL emit a SYSTEM_ERROR CSP of kind PARSE_FAILURE with the headline "I couldn't read that response. Please retry."
+19. IF the LLM output parses as JSON but fails schema validation, THEN THE CSP_Pipeline SHALL emit a SYSTEM_ERROR CSP of kind SCHEMA_FAILURE with the headline "That response was malformed. Please retry."
+20. THE CSP_Pipeline SHALL represent a SYSTEM_ERROR CSP with `csp_version` set to the supported version, a newly generated version-4 UUID `message_id`, a `system_error` object {`kind` ∈ {PARSE_FAILURE, SCHEMA_FAILURE, VERSION_MISMATCH}, `reason`}, `spoken_projection.bluf_headline` set to the headline given for that kind in criterion 3, 18, or 19, an empty `voice_options_prompt`, empty `grammar_triggers`, `dominant_derivation` and `earcon_cue` set to null, empty `provenance_ledger` and `audit_claims`, and no optional fields, and SHALL exempt a SYSTEM_ERROR CSP from criteria 6, 7, 16, and 17.
+21. THE CSP_Pipeline SHALL serialize CSP objects to JSON conforming to the CSP schema.
+22. FOR ALL valid CSP objects, serializing then parsing then serializing SHALL produce a byte-identical JSON document, and parsing the result SHALL produce a CSP equal to the original (round-trip property).
 
----
+### Requirement 2: LLM Provider and CSP Generation
 
-### Requirement 2: Presentation Compiler — 6-Cell Rendering Matrix
-
-**User Story:** As a developer, I want the Presentation_Compiler to deterministically select a rendering strategy based on the active mode and device class, so that output is always appropriate for the operator's current context.
-
-#### Acceptance Criteria
-
-1. THE Presentation_Compiler SHALL implement a 6-cell matrix: three modes (MODE_1_KINETIC, MODE_2_VISUAL, MODE_3_AMBIENT) × two device classes (MOBILE, DESKTOP).
-2. WHEN processing a CSP in MODE_1_KINETIC, THE Presentation_Compiler SHALL route `spoken_projection.bluf_headline` to Bhasmasur's `SpeechQueue.say()` and set `earcon_cue` as the audio signal.
-3. WHEN processing a CSP in MODE_2_VISUAL, THE Presentation_Compiler SHALL render the `visual_topology` component to the display and play the earcon as a supplemental signal.
-4. WHEN processing a CSP in MODE_3_AMBIENT, THE Presentation_Compiler SHALL render a minimal summary overlay derived from `spoken_projection.bluf_headline` and trigger the earcon.
-5. THE Presentation_Compiler SHALL emit its selected rendering cell identifier in every outbound `csp.ready` WebSocket event for observability.
-6. WHEN the active mode changes while a CSP is in-flight, THE Presentation_Compiler SHALL complete rendering using the mode that was active at CSP receipt time.
-
----
-
-### Requirement 3: Bhasmasur Voice Pipeline Integration
-
-**User Story:** As an operator in Mode 1 (Kinetic), I want the CAPME voice layer to route `spoken_projection.bluf_headline` through the existing Bhasmasur SpeechQueue, so that the proven gap-detection, barge-in interruption, and TTS infrastructure is reused without duplication.
+**User Story:** As a CAPME operator, I want every model response to arrive as a validated CSP, with a fast earcon and a clear fallback on failure, so that I never act on malformed output.
 
 #### Acceptance Criteria
 
-1. WHEN the Presentation_Compiler processes a CSP in MODE_1_KINETIC and `spoken_projection.bluf_headline` is a non-empty string, THE Presentation_Compiler SHALL pass `bluf_headline` to Bhasmasur's `SpeechQueue.say()` with the CSP `message_id` as the deduplication key.
-2. WHEN the Presentation_Compiler processes a CSP in MODE_1_KINETIC and `spoken_projection.bluf_headline` is absent or empty, THE Presentation_Compiler SHALL not invoke `SpeechQueue.say()` for that CSP and SHALL instead emit a `UNKNOWN` epistemic state via the earcon channel only.
-3. THE Presentation_Compiler SHALL not invoke Bhasmasur's `HeuristicSummarizer.summarize()` for any CAPME-originated response; for CAPME responses, `SpeechQueue.say()` SHALL receive `bluf_headline` directly from the CSP without passing through the summarizer stage.
-4. WHEN `SentenceChunker` detects a code fence during streaming and a `visual_topology` field is present in the in-progress CSP, THE Presentation_Compiler SHALL substitute the code content with the phrase "the details are on your {component_type}" where `{component_type}` is the `visual_topology.component_type` value.
-5. WHEN `SentenceChunker` detects a code fence during streaming and no `visual_topology` field is present in the in-progress CSP, THE Presentation_Compiler SHALL retain the existing Bhasmasur behaviour of substituting "The details are on your screen."
-6. THE Presentation_Compiler SHALL not modify the configured values or callable interfaces of `is_stop_phrase()`, `is_digest_request()`, `THINKING_DELAY_S`, `ECHO_WINDOW_S`, or the 30-second engaged window constant in the Bhasmasur bridge.
-7. WHEN Jev_Edge_Local returns `kinetic_voice_intent` with probability below 0.80, THE Voice_FSM SHALL sequentially evaluate the transcript using `is_stop_phrase()`, then `is_digest_request()`, and SHALL only prompt for clarification if neither matcher returns a positive result.
+1. THE CSP_Pipeline SHALL request all language-model completions through the LLM_Provider interface.
+2. WHERE no LLM_Provider implementation is configured, THE CSP_Pipeline SHALL use the Anthropic implementation.
+3. THE LLM_Provider SHALL send a system prompt instructing the model to output exactly one CSP JSON object conforming to the supported `csp_version`.
+4. THE LLM_Provider SHALL instruct the model to emit top-level fields in the order `epistemic_summary`, `spoken_projection`, then the remaining fields, with `earcon_cue` as the first key of `epistemic_summary`.
+5. THE CSP_Pipeline SHALL validate each streamed top-level field against the CSP schema before the CAPME_Bridge releases any part of that field to a client.
+6. WHEN the streamed `epistemic_summary` yields a complete `earcon_cue` value that is a valid Earcon, THE CAPME_Bridge SHALL send that value as a draft `earcon.cue` before the rest of `epistemic_summary` is validated (the only exception to criterion 5), such that the Earcon_Engine writes the first Earcon sample within 200 ms of the first token of the CSP stream arriving at the backend.
+7. IF the first key of the streamed `epistemic_summary` is not `earcon_cue`, or its value is not a valid Earcon, THEN THE CAPME_Bridge SHALL send no draft `earcon.cue` for that stream and, unless the CSP is a SYSTEM_ERROR, SHALL send the verified `earcon.cue` before sending `csp.ready`.
+8. IF the verified `earcon_cue` computed under Requirements 11 and 12 differs from the draft cue already sent, THEN THE CAPME_Bridge SHALL send a second `earcon.cue` with the verified cue before sending `csp.ready`.
+9. IF a CSP fails validation, THEN THE CSP_Pipeline SHALL request a regeneration from the LLM_Provider, up to 2 retries per user turn.
+10. IF the second retry also fails validation, THEN THE CSP_Pipeline SHALL emit the SYSTEM_ERROR CSP defined in Requirement 1 for the kind of the last failure, using kind SCHEMA_FAILURE for failures under Requirement 10 criteria 1 and 2, and make no further LLM_Provider request for that user turn.
+11. IF an LLM_Provider request returns an error, or no token arrives within 30 s of the request or within 30 s of the previous token, THEN THE CAPME SHALL count that attempt against the 2-retry limit of criterion 9 and, after the last allowed attempt fails, send a `notice` with code LLM_UNAVAILABLE and send no `csp.ready` for that user turn.
+12. WHEN a CSP validation failure occurs, THE CSP_Pipeline SHALL log `message_id`, the failure reason, and the retry count (0, 1, or 2).
+13. WHEN a `control` event with action `capme_enable` is received, THE CAPME_Bridge SHALL enable CSP generation for that session.
+14. WHEN a `control` event with action `capme_disable` is received, THE CAPME_Bridge SHALL disable CSP generation for that session and deliver each subsequent LLM response as one `notice` event with code PLAIN_RESPONSE and the response text in `text`, sending no `csp.ready` or `earcon.cue` for those responses.
+15. WHEN a session starts, THE CAPME_Bridge SHALL set CSP generation to enabled for that session.
 
----
+### Requirement 3: CAPME_Bridge and Wire_Protocol
 
-### Requirement 4: HITL Proposal Integration with Bhasmasur Approval System
-
-**User Story:** As an operator, I want CAPME's risk-tiered HITL proposals to integrate with Bhasmasur's existing `DoubleYesDialogue` approval flow, so that voice safety gates work consistently across both CAPME and non-CAPME tool calls.
-
-#### Acceptance Criteria
-
-1. WHEN Jev_Core assigns `proposal_risk_tier = HIGH_CRITICAL`, THE Deterministic_Gate SHALL create a Bhasmasur `ApprovalRequest` with `risk = "high"` and SHALL set the task state to `PINNED_UNRESOLVED` via the existing task system.
-2. WHEN Jev_Core assigns `proposal_risk_tier = MEDIUM` or `proposal_risk_tier = LOW`, THE Deterministic_Gate SHALL route to Bhasmasur's `DoubleYesDialogue` with `double = (risk == "medium")`.
-3. IF the inbound payload is a CAPME `hitl_proposal`, THEN THE Deterministic_Gate SHALL determine the `risk` value without invoking `classify_risk()`, such that `classify_risk()` produces no output that affects the routing decision for that payload.
-4. IF the inbound payload is a non-CAPME OpenCode tool permission request, THEN THE Deterministic_Gate SHALL invoke `classify_risk()` to determine the `risk` value and SHALL NOT apply CAPME risk-tier routing to that payload.
-5. WHEN `proposal_is_reversible` probability from Jev_Core is below 0.95 and `proposal_risk_tier` is `MEDIUM` or `LOW`, THE Deterministic_Gate SHALL escalate the `risk` value to `"medium"` if the current tier is `LOW`, or retain `"medium"` if the current tier is already `MEDIUM`, before passing to `DoubleYesDialogue`.
-6. IF Bhasmasur's `DoubleYesDialogue` returns a rejection for a CAPME `hitl_proposal`, THEN THE Deterministic_Gate SHALL cancel the proposed tool call and SHALL NOT set the task state to `PINNED_UNRESOLVED`.
-
----
-
-### Requirement 5: Wire Protocol Extension for CSP Events
-
-**User Story:** As an operator, I want the Bhasmasur WebSocket protocol to carry CAPME-specific events, so that the Android app can receive earcon cues and CSP readiness signals without requiring a separate connection.
+**User Story:** As a CAPME client developer, I want an acknowledged, replayable, deduplicated event protocol, so that no CSP, approval, or ledger update is lost or applied twice across reconnects.
 
 #### Acceptance Criteria
 
-1. THE Wire_Protocol SHALL add a `csp.ready` backend→app event type carrying `{message_id, epistemic_summary, earcon_cue}` to the existing contract in `contract/models.py`.
-2. THE Wire_Protocol SHALL add an `earcon.cue` backend→app event type carrying `{cue: "CHIME_VERIFIED" | "TONE_INFERRED" | "ALERT_CONFLICT" | "PROMPT_HITL"}` for cases where the earcon must fire independently of a full CSP delivery.
-3. THE Wire_Protocol SHALL preserve full backward compatibility with all existing Bhasmasur contract types; the new event types SHALL be silently ignored by clients that do not recognise them.
-4. THE Android_App SHALL deduplicate `csp.ready` events by `message_id` using the existing envelope `id`-based deduplication mechanism in `VoiceBridgeWebSocket.kt`.
+1. THE Wire_Protocol SHALL wrap every event in an envelope `{v, id, type, ts, payload}` where `v` is the integer protocol version, `id` is a version-4 UUID, `type` is the event type string, `ts` is epoch milliseconds as an integer, and `payload` is a JSON object.
+2. THE Wire_Protocol SHALL define the backend-to-client events `csp.ready` {`message_id`, `csp`, `render_cell`}, `earcon.cue` {`message_id`, `cue`}, `hitl.request` {`proposal_id`, `message_id`, `risk_tier`, `reversible`, `summary`, `allowed_surfaces`}, `ledger.update` {`entry`}, `pkm.change` {`change`} (a backend-originated PersonalKnowledgeModel or ALWAYS-rule change, see Requirement 20), and `notice` {`code`, `text`}.
+3. THE Wire_Protocol SHALL define the client-to-backend events `text.input` {`text`}, `hitl.answer` {`proposal_id`, `decision` ∈ {APPROVE, DECLINE}, `surface` ∈ {VOICE, TAP, DESKTOP_DIFF}, `confirmation_step` ∈ {1, 2}}, `mode.state` {`cognitive_mode`, `device_class`, `manual_override`, `affect`: an AffectEstimate with `confidence` and `updated_at` as defined in Requirement 16 criterion 1, or null}, `feedback.event` (payload defined in Requirement 17 criterion 1), `pkm.snapshot` {`pkm`, `always_rules`} (see Requirement 20), `control` {`action` ∈ {stop, pause, resume, capme_enable, capme_disable}}, and `ack` {`id`}.
+4. WHEN the CAPME_Bridge, the Desktop_Client, or the Android_App receives an envelope of any type other than `ack` whose `id` is a version-4 UUID, THE receiver SHALL send an `ack` carrying that envelope's `id`, including for envelopes rejected under criteria 10 and 11.
+5. THE CAPME_Bridge, the Desktop_Client, and the Android_App SHALL each journal every non-`ack` envelope they send until they receive an `ack` for that envelope's `id`.
+6. WHEN a client reconnects, THE CAPME_Bridge SHALL replay every journaled envelope for that client in original send order before sending new envelopes.
+7. WHEN the Desktop_Client or the Android_App reconnects to the CAPME_Bridge, THE reconnecting client SHALL resend every journaled client-to-backend envelope in original send order before sending new envelopes.
+8. WHEN the CAPME_Bridge, the Desktop_Client, or the Android_App receives an envelope whose `id` was already processed, THE receiver SHALL discard the envelope without reprocessing and send an `ack` for that `id`.
+9. WHEN a receiver gets an envelope with an unknown `type`, THE receiver SHALL acknowledge and ignore the envelope.
+10. IF an envelope's `v` differs from the receiver's supported protocol version, THEN THE receiver SHALL discard the envelope without processing its payload and, where the receiver is the CAPME_Bridge, send the sender a `notice` with code PROTOCOL_VERSION_MISMATCH.
+11. IF an envelope of a known type carries a payload that fails that type's schema, THEN THE receiver SHALL discard the envelope without processing its payload and, where the receiver is the CAPME_Bridge, send the sender a `notice` with code INVALID_PAYLOAD.
+12. IF a received message is not a JSON object containing `v`, `id`, `type`, `ts`, and `payload` with the types defined in criterion 1, THEN THE receiver SHALL discard the message without sending an `ack` and, where the receiver is the CAPME_Bridge, send the sender a `notice` with code INVALID_ENVELOPE.
+13. FOR ALL valid envelopes, serializing then parsing SHALL produce an envelope equal to the original (round-trip property).
 
----
+### Requirement 4: Audio Transport Integration
 
-### Requirement 6: Android Earcon Engine
-
-**User Story:** As an operator in Mode 1 or Mode 2, I want the Android app to synthesise non-speech audio earcons using the Android AudioTrack API, so that epistemic state signals reach me without consuming visual or verbal bandwidth.
-
-#### Acceptance Criteria
-
-1. THE Android_App SHALL synthesise earcons using `android.media.AudioTrack` with 32-bit PCM float samples at 44100 Hz, generated locally without any network round-trip.
-2. WHEN the Android_App receives a `csp.ready` event with `earcon_cue = "CHIME_VERIFIED"`, THE Android_App SHALL synthesise and play two sine-wave tones at 523 Hz and 659 Hz sounding simultaneously for 160 ms.
-3. WHEN the Android_App receives a `csp.ready` event with `earcon_cue = "TONE_INFERRED"`, THE Android_App SHALL synthesise and play a triangle wave at 330 Hz for 220 ms.
-4. WHEN the Android_App receives a `csp.ready` event with `earcon_cue = "ALERT_CONFLICT"`, THE Android_App SHALL synthesise and play two 120 ms pulses of a dissonant tritone at 440 Hz and 622 Hz sounding simultaneously, separated by a 60 ms silence, for a total duration of 300 ms.
-5. WHEN the Android_App receives a `csp.ready` event with `earcon_cue = "PROMPT_HITL"`, THE Android_App SHALL synthesise and play three sequential sine-wave tones at 523 Hz, 659 Hz, and 784 Hz, each of approximately 93 ms duration, for a total duration of 280 ms.
-6. IF `VoiceCallService.voiceState.isSpeakerOn` is false, THEN THE Android_App SHALL route earcon audio output to the earpiece.
-7. IF `VoiceCallService.voiceState.isSpeakerOn` is true, THEN THE Android_App SHALL route earcon audio output to the speaker.
-8. IF `LiveVoiceState.isMuted` is true or `device.do_not_disturb` is active, THEN THE Android_App SHALL discard any pending earcon synthesis without playing or queuing it.
-
----
-
-### Requirement 7: L3 Memory Extension (Bhasmasur SQLite)
-
-**User Story:** As a system, I want the Bhasmasur SQLite database to be extended with CAPME-specific tables, so that continuity ledger entries, provenance spans, and salience priors share the existing transactional store without introducing a separate database at L3.
+**User Story:** As a user in Kinetic or Glanceable mode, I want CAPME headlines spoken through the existing voice pipeline, so that barge-in, stop phrases, and deduplication behave exactly as they do today.
 
 #### Acceptance Criteria
 
-1. THE Memory_Tier L3 SHALL add a `capme_continuity_ledger` table to `bridge.db` with columns: `entry_id`, `task_id`, `bluf_headline`, `csp_ref`, `voice_note_transcript`, `status` (`PINNED_UNRESOLVED` | `RESOLVED` | `SUPERSEDED`), `created_at`, `resolved_at`.
-2. THE Memory_Tier L3 SHALL map existing Bhasmasur `PINNED_UNRESOLVED` tasks to `capme_continuity_ledger` entries so that `PIN_FOR_DESK` commands from Mode 1 sessions appear in both the task list and the continuity ledger.
-3. THE Memory_Tier L4 SHALL store `capme_salience_priors` and bi-temporal `ProvenanceSpan` records in a separate backend semantic store, not in `bridge.db`, to maintain the L3/L4 tier boundary.
-4. THE Memory_Tier L2 SHALL store the `PersonalKnowledgeModel` as a JSON file in the local persistent store alongside `bridge.db`'s device state, with a schema compatible with the exponential forgetting curves defined in the CAPME specification.
+1. WHILE the Render_Cell of a CSP is KINETIC_MOBILE, KINETIC_DESKTOP, GLANCEABLE_MOBILE, or GLANCEABLE_DESKTOP, WHEN the CAPME_Bridge sends `csp.ready` for that CSP, THE CAPME_Bridge SHALL call `VoiceGateway.say(bluf_headline, key=message_id)`.
+2. THE CAPME_Bridge SHALL pass `bluf_headline` to the Audio_Transport verbatim, without invoking HeuristicSummarizer.
+3. IF `bluf_headline` is absent, empty, or contains only whitespace, THEN THE CAPME_Bridge SHALL skip the `VoiceGateway.say` call for that CSP and still send `csp.ready`.
+4. THE CAPME_Bridge SHALL use the SpeechQueue 0.6 s gap detection, barge-in, and key deduplication without modification.
+5. THE CAPME_Bridge SHALL receive ASR transcripts only through the `VoiceGateway.on_transcript` callback as `Transcript(text, turn_seq, during_bot)`.
+6. WHEN a Transcript arrives for which `is_stop_phrase()` returns true, or a `control` event with action stop is received, THE CAPME_Bridge SHALL call `VoiceGateway.interrupt()`, cancel any in-flight LLM_Provider request for the current user turn, send no further `csp.ready` or `earcon.cue` for that turn, and not forward the Transcript to the Voice_Intent_Resolver.
+7. WHILE a `control` pause has been received for a session and no later `control` resume has been received, THE CAPME_Bridge SHALL make no `VoiceGateway.say` calls for that session, continue sending `csp.ready` events, and call `VoiceGateway.interrupt()` once when the pause is received.
+8. WHEN a Transcript arrives for which `is_digest_request()` returns true, THE CAPME_Bridge SHALL pass the Transcript to the Voice_Intent_Resolver tagged as a digest request.
+9. IF `VoiceGateway.say` raises an error or the Audio_Transport has no connected audio session when a CSP is released, THEN THE CAPME_Bridge SHALL still send `csp.ready` for that CSP and send a `notice` with code AUDIO_UNAVAILABLE.
+10. IF a task diff adds, modifies, deletes, or renames a file under `transport/` and the task is not tagged `transport-layer` in tasks.md, THEN THE PostTaskExec_Hook SHALL fail that task's verification gate.
 
----
+### Requirement 5: Cognitive Mode and Device Class Detection
 
-### Requirement 8: Jev System One — Core Backend Classifier
-
-**User Story:** As a developer, I want a calibrated discriminative model ensemble running in the bridge backend, so that CAPME proposals receive accurate risk and reversibility estimates that replace Bhasmasur's regex-based `classify_risk()` for all CAPME traffic.
-
-#### Acceptance Criteria
-
-1. WHEN a `hitl_proposal` field is present in the CSP, THE Jev_Core SHALL assign `proposal_risk_tier` as one of `HIGH_CRITICAL`, `MEDIUM`, or `LOW` with a calibrated probability score.
-2. WHEN a `hitl_proposal` field is present in the CSP, THE Jev_Core SHALL assign `proposal_is_reversible` as a probability float in the range [0.0, 1.0].
-3. THE Jev_Core SHALL return both estimates within 150 ms of receiving the CSP payload, measured from payload receipt to Deterministic_Gate notification.
-4. IF Jev_Core is unavailable, THEN THE Deterministic_Gate SHALL default to `HIGH_CRITICAL` risk and `proposal_is_reversible = 0.0` as a safe-fail posture.
-5. THE Jev_Core SHALL log every classification decision with `message_id`, input features, predicted tier, and calibration confidence to the L4 semantic store for offline audit and retraining.
-
----
-
-### Requirement 9: Jev System One — Edge-Local Voice Intent Classifier
-
-**User Story:** As an operator in Mode 1, I want a lightweight on-device voice intent classifier to run before Bhasmasur's regex matchers, so that common voice commands are resolved faster and with higher accuracy while preserving full fallback behaviour.
+**User Story:** As a user moving between running, glancing, and sitting at a desk, I want CAPME to pick the right mode automatically and obey me when I override it, so that output always fits my attention.
 
 #### Acceptance Criteria
 
-1. THE Jev_Edge_Local model SHALL run entirely on the Android device without any network call, with inference latency below 40 ms per utterance on a mid-range Android device (Snapdragon 778G class or equivalent).
-2. WHEN Jev_Edge_Local returns `kinetic_voice_intent` with probability at or above 0.80, THE Voice_FSM SHALL act on the classified intent without invoking Bhasmasur's `is_stop_phrase()` or `is_digest_request()` matchers.
-3. WHEN Jev_Edge_Local returns `kinetic_voice_intent` with probability below 0.80, THE Voice_FSM SHALL fall through to Bhasmasur's existing `is_stop_phrase()` and `is_digest_request()` matchers before prompting for clarification.
-4. THE Voice_FSM SHALL use Bhasmasur's existing Whisper/VAD ASR pipeline as its speech-to-text source; Jev_Edge_Local operates on the transcribed text output of the ASR pipeline, not on raw audio.
-5. IF Jev_Edge_Local model fails to load or throws an exception, THEN THE Voice_FSM SHALL disable the Jev_Edge_Local path and route all utterances directly to Bhasmasur's existing matchers.
-6. THE Jev_Edge_Local model SHALL be updatable via an over-the-air model bundle without requiring an Android app update.
+1. WHEN the user selects a Cognitive_Mode through the UI toggle or a voice mode command resolved by the Voice_Intent_Resolver, THE Mode_Detector SHALL set that Cognitive_Mode and set `manual_override` to true.
+2. WHILE `manual_override` is true, THE Mode_Detector SHALL hold the user-selected Cognitive_Mode and suspend automatic mode changes.
+3. WHEN the user clears the manual override, THE Mode_Detector SHALL set `manual_override` to false and evaluate the automatic rules in criteria 4 to 7 within 500 ms, exempt from the limit in criterion 12.
+4. WHILE a Desktop_Client is connected and its browser window has focus, THE Mode_Detector SHALL set the Cognitive_Mode to MODE_3_DEEP_AUDIT.
+5. WHILE the phone screen is interactive and either the Android activity-recognition state is WALKING, RUNNING, ON_BICYCLE, or IN_VEHICLE or less than 20 s have elapsed since the screen most recently became interactive, THE Mode_Detector SHALL set the Cognitive_Mode to MODE_2_GLANCEABLE.
+6. WHILE the phone screen is not interactive, headphones are connected, and the Android activity-recognition state is WALKING, RUNNING, ON_BICYCLE, or IN_VEHICLE, THE Mode_Detector SHALL set the Cognitive_Mode to MODE_1_KINETIC.
+7. WHILE the Android activity-recognition state is STILL and the phone screen has stayed interactive for 20 s or longer since it most recently became interactive, THE Mode_Detector SHALL set the Cognitive_Mode to MODE_3_DEEP_AUDIT.
+8. IF the Android activity-recognition state is unavailable because permission is denied or the service reports no state, THEN THE Mode_Detector SHALL treat the state as matching none of the states named in criteria 5 to 7.
+9. WHEN none of the automatic rules in criteria 4 to 7 applies, THE Mode_Detector SHALL retain the current Cognitive_Mode.
+10. THE Mode_Detector of each connected client SHALL set that client's Device_Class from the client type (Android_App → MOBILE_PORTRAIT_TOUCH, Desktop_Client → DESKTOP_LANDSCAPE) and maintain a separate Cognitive_Mode and `manual_override` for that client, applying criterion 4 only on the Desktop_Client and criteria 5 to 7 only on the Android_App.
+11. WHEN a client connects and has no Cognitive_Mode from earlier in the same session, THE Mode_Detector SHALL set `manual_override` to false, evaluate the applicable rules of criteria 4 to 7, set the Cognitive_Mode to MODE_3_DEEP_AUDIT on the Desktop_Client or MODE_2_GLANCEABLE on the Android_App if no rule applies, and send a `mode.state` event within 500 ms of connecting.
+12. THE Mode_Detector SHALL space automatic Cognitive_Mode changes on a client at least 10 s apart, re-evaluate criteria 4 to 7 when that 10 s interval ends, and exempt manual selections and the evaluation in criterion 3 from this limit.
+13. WHEN the Cognitive_Mode or Device_Class changes, THE Mode_Detector SHALL send a `mode.state` event within 500 ms of the change.
 
----
+### Requirement 6: Presentation Compiler 2D Mapping Registry
 
-### Requirement 10: HIGH_CRITICAL Safety Gate with DoubleYesDialogue
-
-**User Story:** As an operator, I want all HIGH_CRITICAL proposals to require explicit double verbal confirmation through Bhasmasur's DoubleYesDialogue, so that destructive or irreversible actions cannot be executed by a single accidental voice command.
-
-#### Acceptance Criteria
-
-1. WHEN `proposal_risk_tier = HIGH_CRITICAL`, THE Deterministic_Gate SHALL invoke Bhasmasur's `DoubleYesDialogue` with `double = true` before permitting any tool execution, and the 60-second confirmation window SHALL begin at the moment of invocation.
-2. IF the operator does not provide affirmative confirmation within 60 seconds of `DoubleYesDialogue` invocation for a `HIGH_CRITICAL` proposal, THEN THE Deterministic_Gate SHALL cancel the proposal, set its task state to `PINNED_UNRESOLVED`, and record the timeout in the `capme_continuity_ledger` with `status = TIMEOUT_UNRESOLVED`.
-3. WHILE `DoubleYesDialogue` is active for a `HIGH_CRITICAL` proposal, THE Deterministic_Gate SHALL block all tool execution for that proposal, and SHALL terminate the block only when `DoubleYesDialogue` returns an affirmative result, a declination is recorded, or the 60-second timeout elapses.
-4. WHEN an operator declines a HIGH_CRITICAL proposal via `DoubleYesDialogue`, THE Deterministic_Gate SHALL record the declination in the `capme_continuity_ledger` with `status = SUPERSEDED`.
-5. IF a HIGH_CRITICAL proposal involves a `proposal_is_reversible` probability above 0.95 (Jev_Core override), THEN THE Deterministic_Gate SHALL still require double confirmation and SHALL record the override decision in the `capme_continuity_ledger` with `status = OVERRIDE_LOGGED` and the evaluated `proposal_is_reversible` probability value.
-6. IF `DoubleYesDialogue` is unavailable when invoked for a `HIGH_CRITICAL` proposal, THEN THE Deterministic_Gate SHALL treat the proposal as unconfirmed, set its task state to `PINNED_UNRESOLVED`, and record the failure in the `capme_continuity_ledger` with `status = GATE_UNAVAILABLE`.
-
----
-
-### Requirement 11: Formal Algebraic Verifiers
-
-**User Story:** As a developer, I want CAPME to apply formal algebraic verifiers over CSP fields before emission, so that temporal, spatial, and epistemic contradictions are detected and surfaced rather than silently propagated.
+**User Story:** As a user, I want each CSP rendered with components chosen for my current mode and device, so that I get eyes-free audio while moving and a full audit workspace at my desk.
 
 #### Acceptance Criteria
 
-1. THE Allen_Verifier SHALL check all temporal interval pairs in a CSP for consistency using Allen's 13 base relations and SHALL set `confidence_tier = CONFLICTED` on contradiction detection.
-2. THE RCC8_Verifier SHALL check all spatial region pairs in a CSP for consistency using the 8 RCC base relations and SHALL set `confidence_tier = CONFLICTED` on contradiction detection.
-3. THE Belnap_Verifier SHALL evaluate all boolean-valued CSP fields under the Belnap FOUR-valued logic (True, False, Both, Neither) and SHALL set `confidence_tier = CONFLICTED` when any field evaluates to `Both` or `Neither`.
-4. THE Bottleneck_Semiring verifier SHALL compute the maximum-reliability path through the CSP reasoning graph and SHALL include the path reliability score in `epistemic_summary`.
-5. WHEN any verifier reports a contradiction, THE Presentation_Compiler SHALL include the verifier identity and contradiction description in the `epistemic_summary` before emitting the CSP.
-6. THE formal verifiers SHALL complete all checks within 50 ms of receiving a CSP payload, measured from payload receipt to verification result emission.
+1. THE Presentation_Compiler SHALL map each (Cognitive_Mode, Device_Class) pair to exactly one of the six Render_Cells through a constant-time table lookup that returns the same Render_Cell for the same pair.
+2. WHEN a CSP is received, THE Presentation_Compiler SHALL capture the current Cognitive_Mode and Device_Class and use the captured Render_Cell for the entire render of that CSP, regardless of `mode.state` changes during the render.
+3. THE CAPME_Bridge SHALL include the Render_Cell identifier as `render_cell` in each `csp.ready` event.
+4. WHILE the Render_Cell is KINETIC_MOBILE or KINETIC_DESKTOP, THE Presentation_Compiler SHALL render a pre-speech Earcon sent before the `VoiceGateway.say` call for the same `message_id`; an active voice loop that speaks `bluf_headline` and `voice_options_prompt` and keeps the microphone open for barge-in; `visual_topology` as a verbal causal summary; `comparative_matrix` as a verbal summary of the anomalous row and its top-1 metric; `provenance_ledger` as a spoken `source_title` and timestamp on the voice command "Source?"; and `hitl_proposal` as the voice confirmation gate of Requirement 13.
+5. WHILE the Render_Cell is KINETIC_MOBILE or KINETIC_DESKTOP, THE Presentation_Compiler SHALL render zero visual components.
+6. WHILE the Render_Cell is GLANCEABLE_MOBILE, THE Presentation_Compiler SHALL render a full-width top banner pill with an 18 pt bold status label; synchronized TTS with a subtitle bar; a top-down (TD) pruned micro-stack at 100% portrait width with no pan or zoom; a single hero KPI card for the `priority_rank` 1 metric of the critical entity; a source badge showing only the count as "[N Sources Verified]"; and a thumb-zone binary dock spanning the band from 0.75H to 0.95H (H = viewport height, y increasing downward) holding 64 dp "Swipe to Approve" and "Pin for Desk" controls.
+7. WHILE the Render_Cell is GLANCEABLE_DESKTOP, THE Presentation_Compiler SHALL render a HUD corner status badge with a synchronized audio cue; synchronized TTS with a HUD caption; a left-to-right (LR) pruned flow with large KPI badges; dual KPI delta cards for the top 2 entities and top 2 metrics; a source badge with the primary `source_title`; and a HUD action bar bound to Spacebar for approve and P for "Pin for Desk".
+8. WHILE the Render_Cell is DEEP_AUDIT_MOBILE, THE Presentation_Compiler SHALL render a tappable header summary bar that opens a conflict summary sheet; speech muted by default, with `bluf_headline` as a top callout box; a top-down folded DAG with NOMINAL branches collapsed into "[+N Nominal]" pills; a swipeable entity deck of one full-width card per entity; tappable epistemic chips that open a bottom sheet covering 50% of the viewport height; and a unified inline diff card with a Before/After toggle pill and swipe-to-confirm.
+9. WHILE the Render_Cell is DEEP_AUDIT_DESKTOP, THE Presentation_Compiler SHALL render a persistent epistemic telemetry header with filter toggles per EpistemicDerivation; speech muted by default, with `bluf_headline` as an executive summary banner; a full multi-branch LR interactive canvas with pan, zoom, inline edge metrics, and live filtering; a full multi-column sortable matrix with all rows and columns visible; a hover-linked split inspector that highlights the verbatim ProvenanceSpan within 100 ms of hover; and a side-by-side split diff modal with `state_before` on the left and `state_after` on the right.
+10. THE Presentation_Compiler SHALL colour headers and status pills from `dominant_derivation`, and node badges from the node `epistemic_type`, as green for DIRECT_EXTRACTION, amber for MULTI_HOP_INFERENCE and SPECULATIVE_EXTRAPOLATION, red for CONFLICT_DETECTED, and grey for a SYSTEM_ERROR CSP whose `dominant_derivation` is null.
+11. WHEN a `hitl.request` is received, THE Presentation_Compiler SHALL take the active surfaces as {VOICE} for KINETIC_MOBILE and KINETIC_DESKTOP, {VOICE, TAP} for GLANCEABLE_MOBILE and GLANCEABLE_DESKTOP, {TAP} for DEEP_AUDIT_MOBILE, and {DESKTOP_DIFF} for DEEP_AUDIT_DESKTOP, and render an approve control or voice approval prompt only for an active surface listed in `allowed_surfaces`.
+12. IF no active surface is listed in `allowed_surfaces`, THEN THE Presentation_Compiler SHALL render no approve control, no voice approval prompt, and, on Render_Cells that render visual components, only the "Pin for Desk" control.
+13. IF an optional CSP field is absent, THEN THE Presentation_Compiler SHALL omit the components for that field and render the remaining components.
 
----
+### Requirement 7: Glanceable Graph Pruning
 
-### Requirement 12: 4-Tier Memory Architecture
-
-**User Story:** As a developer, I want CAPME to maintain four addressable memory tiers with distinct persistence and latency characteristics, so that the right data is available at the right tier without forcing a round-trip to a remote store for low-latency voice interactions.
-
-#### Acceptance Criteria
-
-1. THE Memory_Tier L1 (Edge RAM) SHALL store the active session's `AffectEstimate`, current mode, and `kinetic_voice_intent` history in the Android app's in-memory `_voiceState` MutableStateFlow; data SHALL not survive process restart.
-2. THE Memory_Tier L2 (Local Persistent) SHALL store the `PersonalKnowledgeModel` as a versioned JSON file on the Android device's local storage, surviving app restart and device reboot.
-3. THE Memory_Tier L3 (Bhasmasur SQLite, Extended) SHALL use Bhasmasur's existing `bridge.db` SQLite store, extended with the `capme_continuity_ledger` table as specified in Requirement 7; THE Memory_Tier L3 is not a new database — it is the existing Bhasmasur database with additional schema.
-4. THE Memory_Tier L4 (Backend Semantic) SHALL be a separate semantic store on the bridge backend, distinct from `bridge.db`, holding `ProvenanceSpan` records, `capme_salience_priors`, and Jev_Core training telemetry.
-5. WHEN data is promoted from L1 to L2, THE Memory_Tier SHALL apply the exponential forgetting curve defined in the CAPME specification to update salience scores before persisting.
-6. WHEN data is promoted from L2 to L3, THE Memory_Tier SHALL create a `capme_continuity_ledger` entry if the data corresponds to a `PINNED_UNRESOLVED` item.
-
----
-
-### Requirement 13: Self-Evolving Feedback Architecture
-
-**User Story:** As a developer, I want CAPME to collect structured feedback from operator interactions and use it to update Jev_Core and Jev_Edge_Local models over time, so that classification accuracy improves with use without requiring full retraining from scratch.
+**User Story:** As a user glancing at my phone or a HUD, I want graphs reduced to the few nodes that matter with causal links preserved, so that I can read them in one glance without losing a conflict.
 
 #### Acceptance Criteria
 
-1. THE Self_Evolution_Layer SHALL record operator confirmations, declinations, and corrections from `DoubleYesDialogue` outcomes as labelled training examples in L4.
-2. WHEN 500 new labelled examples have accumulated in L4 since the last Jev_Core update, THE Self_Evolution_Layer SHALL trigger an incremental fine-tuning run for Jev_Core.
-3. THE Self_Evolution_Layer SHALL package updated Jev_Edge_Local model weights as an over-the-air bundle and SHALL deliver the bundle to the Android app via the existing Bhasmasur Hub WebSocket connection.
-4. THE Android_App SHALL apply an updated Jev_Edge_Local model bundle atomically; the previous model SHALL remain active until the new bundle passes a local sanity check (inference on 10 stored test utterances within expected latency bounds).
-5. IF an updated Jev_Edge_Local bundle fails the sanity check, THEN THE Android_App SHALL reject the bundle, retain the previous model, and SHALL notify the bridge backend via a `control` message with `event = "model_update_rejected"`.
-6. THE Self_Evolution_Layer SHALL maintain at least 3 previous model versions in L4 to support rollback on operator request.
+1. WHILE the Cognitive_Mode is MODE_2_GLANCEABLE, WHEN a CSP contains `visual_topology`, THE Graph_Pruner SHALL retain every node whose `status` ∈ {CRITICAL, CONFLICT, WARNING}, whose `epistemic_type` is CONFLICT_DETECTED, or whose `criticality_weight` ≥ 0.75, where a CONFLICT node is any node with `status` CONFLICT or `epistemic_type` CONFLICT_DETECTED.
+2. THE Graph_Pruner SHALL apply the cap K_max = 3 with top-down (TD) layout on MOBILE_PORTRAIT_TOUCH and K_max = 4 with left-to-right (LR) layout on DESKTOP_LANDSCAPE, except where criterion 4 requires more kept nodes.
+3. WHEN the retained set exceeds K_max, THE Graph_Pruner SHALL keep all CONFLICT nodes first, then the remaining retained nodes in descending `criticality_weight`, breaking ties by ascending node `id`, until K_max nodes are kept.
+4. IF the number of CONFLICT nodes exceeds K_max, THEN THE Graph_Pruner SHALL keep every CONFLICT node and no other node.
+5. IF `visual_topology` contains at least one node and no node meets criterion 1, THEN THE Graph_Pruner SHALL keep only the node with the highest `criticality_weight`, breaking ties by ascending node `id`.
+6. WHEN the kept set is final, THE Graph_Pruner SHALL replace every simple directed path between two kept nodes whose intermediate nodes are all unkept with a single bridge edge labelled "via +k steps", where k ≥ 1 is the number of intermediate nodes, with weight equal to the Bottleneck_Semiring value (minimum edge weight) of the path selected under criterion 7.
+7. WHEN more than one such path connects the same ordered pair of kept nodes, THE Graph_Pruner SHALL select the path that maximises the Bottleneck_Semiring path value (⊗ = min over the path's edge weights, ⊕ = max across paths), breaking ties by fewest intermediate nodes and then by lexicographic order of node `id` sequences.
+8. WHERE `topology_kind` is TEMPORAL_TIMELINE, THE Graph_Pruner SHALL label each bridge edge with the Allen relation set computed by the Allen_Verifier as the composition of the relations along the collapsed chain, or with the full set of 13 Allen relations if any edge on the chain has no computable relation.
+9. FOR ALL input graphs, a kept node u SHALL reach a kept node v in the pruned graph if and only if u reaches v in the input graph (reachability invariant).
+10. FOR ALL input graphs, pruning the same graph for the same Device_Class twice SHALL produce identical output (determinism).
+11. FOR ALL input graphs and both Device_Classes, every CONFLICT node in the input SHALL appear in the pruned output (conflict preservation).
+12. THE Graph_Pruner SHALL complete pruning within 1 ms at the 99th percentile for graphs of at most 200 nodes and at most 1,000 edges.
 
----
+### Requirement 8: Viewport Non-Occlusion and Thumb Zone
 
-### Requirement 14: Mode Switching and Context Detection
-
-**User Story:** As an operator, I want CAPME to automatically detect the appropriate interaction mode based on device state and activity, so that I do not need to manually switch between Kinetic, Visual, and Ambient modes during a working session.
-
-#### Acceptance Criteria
-
-1. THE Mode_Detector SHALL evaluate device state signals from Bhasmasur's `device.state` message including `is_driving`, `screen_on`, and `headset_connected` to determine the appropriate mode.
-2. WHEN `device.state.is_driving = true` or `device.state.screen_on = false`, THE Mode_Detector SHALL select MODE_1_KINETIC.
-3. WHEN `device.state.screen_on = true` and `device.state.is_driving = false`, THE Mode_Detector SHALL select MODE_2_VISUAL as the default.
-4. WHERE ambient display hardware is detected, THE Mode_Detector SHALL offer MODE_3_AMBIENT as an alternative to MODE_2_VISUAL.
-5. WHEN the mode changes, THE Mode_Detector SHALL emit a `device.state` update via the existing Bhasmasur wire protocol to notify the bridge backend within 500 ms of the triggering state change.
-6. THE Mode_Detector SHALL not switch modes more than once per 10-second window to prevent oscillation during transient state changes.
-
----
-
-### Requirement 15: CSP Injection into OpenCode LLM Pipeline
-
-**User Story:** As a developer, I want the bridge backend to inject a CSP system prompt into the OpenCode agent context, so that the LLM produces CSP-compliant JSON output for all CAPME sessions without requiring a separate inference endpoint.
+**User Story:** As a user, I want critical nodes kept clear of overlays and approval controls within thumb reach, so that I never miss a warning or stretch to approve a change.
 
 #### Acceptance Criteria
 
-1. THE Bridge_Backend SHALL inject the CSP system prompt into the OpenCode agent context at session initialisation for all sessions where CAPME mode is active.
-2. THE Bridge_Backend SHALL validate every OpenCode output against the CSP JSON schema before passing it to the Presentation_Compiler; invalid outputs SHALL be rejected and retried up to 2 times.
-3. WHEN a CSP-valid response is not produced within 2 retries, THE Bridge_Backend SHALL emit a fallback CSP with `confidence_tier = UNKNOWN`, a system-generated `bluf_headline`, and no `hitl_proposal`.
-4. THE Bridge_Backend SHALL toggle CSP mode per session via a `control` message with `event = "capme_enable"` or `event = "capme_disable"`, preserving Bhasmasur's non-CAPME behaviour for sessions that do not activate CAPME.
-5. THE Bridge_Backend SHALL log every schema validation failure with `message_id`, failure reason, and retry count to L4 for model improvement feedback.
+1. WHEN the Presentation_Compiler produces a layout for DEEP_AUDIT_MOBILE or GLANCEABLE_DESKTOP, THE Viewport_Verifier SHALL compute, for each pair of a checked node bounding box (a node with `status` CRITICAL or CONFLICT, `epistemic_type` CONFLICT_DETECTED, or currently pulsed under Requirement 10 criterion 5) and an overlay rectangle, the Allen relation on the x axis and the Allen relation on the y axis.
+2. THE Viewport_Verifier SHALL classify a node as occluded when neither its x-axis relation nor its y-axis relation to an overlay is in {<, >, m, mi}.
+3. THE Viewport_Verifier SHALL treat the 50% bottom sheet as the overlay on DEEP_AUDIT_MOBILE and the HUD corner status badge as the overlay on GLANCEABLE_DESKTOP.
+4. IF a node is occluded by a bottom-anchored overlay, THEN THE Viewport_Verifier SHALL translate the camera so the content moves up by Δy = v_y⁺ − D_y⁻ + margin, where v_y⁺ is the node's bottom edge, D_y⁻ is the overlay's top edge, and margin is 8 dp on MOBILE_PORTRAIT_TOUCH and 8 px on DESKTOP_LANDSCAPE.
+5. IF a node is occluded by a top-anchored overlay, THEN THE Viewport_Verifier SHALL translate the camera so the content moves down by Δy = D_y⁺ − v_y⁻ + margin, where D_y⁺ is the overlay's bottom edge and v_y⁻ is the node's top edge.
+6. IF no single translation clears every checked node, THEN THE Viewport_Verifier SHALL apply the translation that clears the longest prefix of the checked nodes ordered CONFLICT nodes first, then descending `criticality_weight`, then ascending node `id`, counting a node as cleared only if it is unoccluded and lies entirely inside the viewport, and log a VIEWPORT_UNRESOLVED event listing the nodes still occluded.
+7. WHILE the Device_Class is MOBILE_PORTRAIT_TOUCH, THE Viewport_Verifier SHALL require the approve and "Pin for Desk" tap targets to lie entirely inside the Thumb_Zone.
+8. IF an approve or "Pin for Desk" tap target lies partly or wholly outside the Thumb_Zone, THEN THE Viewport_Verifier SHALL reposition the target inside the Thumb_Zone before the layout is rendered.
+9. THE Viewport_Verifier SHALL require approve and "Pin for Desk" tap targets on MOBILE_PORTRAIT_TOUCH to measure at least 64 dp in width and height.
+10. THE Viewport_Verifier SHALL complete all checks for one layout within 1 ms at the 99th percentile for layouts of at most 200 nodes and at most 10 overlay rectangles.
 
-### Requirement 16: Hardened Verification MCP Server
+### Requirement 9: Earcon Engine
 
-**User Story:** As a developer, I want a dedicated MCP server that exposes the full hardened verification pipeline as callable tools, so that the Kiro PostTaskExec hook can run Stage 0 consistency checks, locked harness execution, mutation gating, Langfuse tracing, and showcase report generation automatically after every task — and any future project can register the same server without rebuilding the infrastructure.
+**User Story:** As a user who cannot look at a screen, I want a distinct short sound for each epistemic status and for pending decisions, so that I know how far to trust an answer before it is spoken.
 
 #### Acceptance Criteria
 
-1. THE Verification_MCP SHALL be implemented as a standalone MCP server registered in `.kiro/settings/mcp.json` under the key `capme-verification`, with `type: local`, communicating over stdio, and requiring no external service dependencies beyond a Langfuse API key and a Python interpreter.
+1. THE Earcon_Engine on the Android_App SHALL synthesise Earcons locally at runtime and play them through AudioTrack as 32-bit float PCM at 44,100 Hz.
+2. THE Earcon_Engine on the Desktop_Client SHALL synthesise and play Earcons through the Web Audio API.
+3. THE Earcon_Engine SHALL play CHIME_VERIFIED as 523 Hz and 659 Hz sine waves sounding simultaneously for 160 ms.
+4. THE Earcon_Engine SHALL play TONE_INFERRED as a 330 Hz triangle wave for 220 ms.
+5. THE Earcon_Engine SHALL play TONE_SPECULATIVE as a 330 Hz triangle wave at half the peak amplitude of TONE_INFERRED for 120 ms.
+6. THE Earcon_Engine SHALL play ALERT_CONFLICT as two 120 ms pulses, each of 440 Hz and 622 Hz sounding simultaneously, separated by a 60 ms gap, for 300 ms in total.
+7. THE Earcon_Engine SHALL play PROMPT_HITL as 523 Hz, 659 Hz, and 784 Hz tones in sequence, each 93.3 ms long, for 280 ms in total.
+8. THE Earcon_Engine SHALL produce each Earcon duration within ±1 ms of the value specified in criteria 3 to 7.
+9. WHEN an `earcon.cue` is received, THE Earcon_Engine SHALL write the first sample of the Earcon to the audio output buffer within 5 ms.
+10. WHEN a later `earcon.cue` arrives for a `message_id` whose earlier cue was already received, THE Earcon_Engine SHALL, as an exception to the `message_id` deduplication of Requirement 1 criterion 5, stop the earlier cue if it is still playing and play the later cue if its `cue` differs from the earlier one, and discard the later cue if its `cue` is identical.
+11. THE Earcon_Engine on the Android_App SHALL route Earcons to the earpiece or the speaker according to the current speaker state in `VoiceCallService.voiceState`.
+12. IF the CAPME mute toggle is on, the client's audio output volume is 0, or Do Not Disturb is active when an `earcon.cue` arrives, THEN THE Earcon_Engine SHALL discard the cue without later playback.
+13. WHILE the Cognitive_Mode is MODE_3_DEEP_AUDIT, IF the Deep Audit Earcons setting is off (the default), THEN THE Earcon_Engine SHALL discard each received `earcon.cue` without playback.
+14. IF the CSP for an `earcon.cue` carries a `system_error` object, THEN THE Earcon_Engine SHALL discard the cue.
 
-2. THE Verification_MCP SHALL expose the following MCP_Tools with the specified input schemas and behaviours:
-   - `run_stage0_consistency(task_id: str, requirement_ids: list[str], ears_timing_clauses: list[object])` — runs Allen path-consistency over the EARS timing clauses extracted from the named requirements; returns `{consistent: bool, contradictions: list[str]}` before any stub is generated
-   - `run_locked_harness(task_id: str, tier: int, src_diff_path: str)` — executes the locked `tests/properties/` suite against the current `src/` diff; returns `{passed: bool, failures: list[object], hypothesis_telemetry: object}`
-   - `run_mutation_gate(task_id: str, diff_path: str, threshold: float)` — mutates changed AST lines in the diff and runs the locked suite; returns `{kill_rate: float, passed: bool, surviving_mutants: list[str]}`
-   - `log_oracle_event(event: object)` — validates the event against the Verification_Log schema and appends it to `verification/log/verification_log.jsonl`; returns `{event_id: str}`
-   - `submit_langfuse_trace(stage: str, prompt: str, completion: str, input_tokens: int, output_tokens: int, cost_usd: float, latency_ms: int, tags: list[str])` — submits one Langfuse trace; returns `{trace_id: str}` or `{trace_id: null}` if Langfuse is unreachable
-   - `run_vanilla_shadow(task_id: str, src_diff_path: str)` — re-runs the same task diff without the locked harness or formal oracles (vanilla SDD mode); returns `{bugs_missed: list[str]}` for delta comparison
-   - `generate_showcase_report(output_path: str)` — reads `verification_log.jsonl`, optionally pulls Langfuse traces via REST, and writes the structured Markdown Showcase_Report; returns `{report_path: str, bugs_caught: int, vanilla_missed: int}`
-   - `invoke_arbiter(task_id: str, failure_count: int, failing_test: str, counterexample: str)` — wakes the Arbiter_Agent after 3 consecutive builder failures; returns `{resolution: str, arbiter_trace_id: str}`
+### Requirement 10: Spoken Output HCI Constraints
 
-3. WHEN a Tier 2 task is marked done in Kiro, THE PostTaskExec_Hook SHALL call the Verification_MCP tools in this exact sequence: `run_stage0_consistency` → `run_locked_harness` → `run_mutation_gate` → `run_vanilla_shadow` → `log_oracle_event` (one call per oracle result) → `submit_langfuse_trace` (one call per LLM stage executed during the task).
+**User Story:** As a user listening while moving, I want each spoken turn short enough to hold in working memory and shorter still when I am physically strained, so that I can act on it without replaying it.
 
-4. WHEN `run_locked_harness` returns `passed: false` or `run_mutation_gate` returns `passed: false` for a Tier 2 task, THE PostTaskExec_Hook SHALL mark the task as blocked in Kiro and SHALL NOT allow the next task to begin until the failure is resolved or the Arbiter_Agent adjudicates.
+#### Acceptance Criteria
 
-5. WHEN `invoke_arbiter` is called, THE Arbiter_Agent SHALL have write access to `tests/` and `DISPUTE_RESOLUTION.md` and SHALL have no access to `src/`; its resolution SHALL be one of `SPEC_UPDATED`, `TEST_UPDATED`, `BOTH`, or `WONTFIX`; and the resolution SHALL be logged via `log_oracle_event` with `oracle_type = ARBITER_DISPUTE`.
+1. IF the estimated speech duration of `bluf_headline`, computed as its word count × 60 ÷ the configured Kokoro speaking rate in words per minute, is 15 s or longer, THEN THE CSP_Pipeline SHALL treat the CSP as failing validation under Requirement 2.
+2. WHILE the latest AffectEstimate has Arousal_phys > 0.55, THE CSP_Pipeline SHALL set the `bluf_headline` word ceiling to 32 − 20 × (Arousal_phys − 0.55) / 0.45 rounded half up to an integer, and treat a longer `bluf_headline` as failing validation under Requirement 2.
+3. WHILE the latest AffectEstimate is null or has Arousal_phys ≤ 0.55, THE CSP_Pipeline SHALL apply the 32-word ceiling.
+4. WHILE the Cognitive_Mode is MODE_2_GLANCEABLE, THE Presentation_Compiler SHALL render only the components listed for the active Render_Cell in Requirement 6 and only the graph nodes in the kept set produced by the Graph_Pruner under Requirement 7.
+5. WHILE the Cognitive_Mode is MODE_2_GLANCEABLE, WHEN client playback of `bluf_headline` audio begins for a CSP containing `visual_topology`, THE Presentation_Compiler SHALL start pulsing the primary node (the first kept node when ordered CONFLICT nodes first, then descending `criticality_weight`, then ascending node `id`) within 100 ms, and stop the pulse within 100 ms of playback ending or being interrupted by barge-in or a stop phrase.
 
-6. THE Information_Barrier SHALL be enforced by the Verification_MCP: `run_locked_harness` SHALL verify that `tests/properties/` has not been modified since it was locked (by checking file hashes stored at lock time) and SHALL return `{passed: false, reason: "harness_tampered"}` if any locked file has changed.
+### Requirement 11: Epistemic Verification and Belnap Aggregation
 
-7. WHEN `log_oracle_event` is called, the event object SHALL conform to the schema defined in Requirement 16 criterion 1 of the original spec (all fields including `hypothesis_examples_tried`, `hypothesis_shrink_steps`, `stage_wall_clock_ms`, `mutation_kill_rate`, `vanilla_shadow_missed`, `langfuse_trace_id`); the MCP tool SHALL reject non-conforming events with a validation error rather than writing a partial record.
+**User Story:** As a user auditing an answer, I want each claim's derivation computed from its cited evidence and combined so that conflicts always surface, so that fluent text cannot hide weak or contradictory support.
 
-8. IF `submit_langfuse_trace` cannot reach Langfuse, THE Verification_MCP SHALL log the event locally with `langfuse_trace_id = null` and SHALL return a success response so that the hook flow is not blocked.
+#### Acceptance Criteria
 
-9. THE Verification_MCP SHALL be usable by any project — not just CAPME — by registering it in that project's `.kiro/settings/mcp.json` with a `VERIFICATION_PROJECT_ID` environment variable that namespaces log events and Langfuse traces per project.
+1. WHEN a CSP contains `audit_claims`, THE Jev_Core SHALL assign each claim an EpistemicDerivation from the claim statement and the verbatim text of its cited ProvenanceSpans, replacing the derivation drafted by the LLM, with precedence CONFLICT_DETECTED set by the Allen_Verifier under Requirement 12 over SPECULATIVE_EXTRAPOLATION set under criterion 2 or 7 over the results of criteria 3, 4, and 6.
+2. IF the Jev_Core entailment probability for a claim and one of its cited spans is below 0.50, THEN THE Jev_Core SHALL remove that span from the claim's `cited_span_ids` and set the claim derivation to SPECULATIVE_EXTRAPOLATION unless the derivation is CONFLICT_DETECTED.
+3. WHEN the atomic propositions of a claim are a subset of the propositions of a single cited span, THE Jev_Core SHALL set the claim derivation to DIRECT_EXTRACTION.
+4. WHEN the atomic propositions of a claim are a subset of the union of two or more cited spans and of no single cited span, THE Jev_Core SHALL set the claim derivation to MULTI_HOP_INFERENCE.
+5. IF the Jev_Core is unavailable or returns no derivation for a claim, THEN THE CSP_Pipeline SHALL set that claim's derivation to SPECULATIVE_EXTRAPOLATION unless it is CONFLICT_DETECTED, and continue releasing the CSP.
+6. WHEN the atomic propositions of a claim partially overlap the union of its cited spans' propositions, THE Jev_Core SHALL set the claim derivation to SPECULATIVE_EXTRAPOLATION.
+7. IF the propositions of a cited span are disjoint from the propositions of the claim, THEN THE Jev_Core SHALL remove that span from the claim's `cited_span_ids` before the CSP is released and, if no cited span remains, set the claim derivation to SPECULATIVE_EXTRAPOLATION unless the derivation is CONFLICT_DETECTED.
+8. THE Belnap_Verifier SHALL map each claim `derivation` and each node `epistemic_type` as DIRECT_EXTRACTION → T, SPECULATIVE_EXTRAPOLATION → ⊥, and CONFLICT_DETECTED → ⊤, and map a node whose `epistemic_type` is MULTI_HOP_INFERENCE to T.
+9. THE Belnap_Verifier SHALL map a MULTI_HOP_INFERENCE claim to the knowledge-order meet ⊗_k of the criterion 8 values of its inference path, defined as the non-MULTI_HOP_INFERENCE claims and the `visual_topology` nodes that share at least one `span_id` with the claim's `cited_span_ids`, and to ⊥ when the path is empty.
+10. THE Belnap_Verifier SHALL set `dominant_derivation` to the knowledge-order join ⊕_k of the Belnap values of all claims and all `visual_topology` nodes, converted back as ⊤ → CONFLICT_DETECTED, ⊥ → SPECULATIVE_EXTRAPOLATION, and T → DIRECT_EXTRACTION when every T contributor is DIRECT_EXTRACTION and MULTI_HOP_INFERENCE otherwise.
+11. THE Belnap_Verifier SHALL produce CONFLICT_DETECTED only from the value ⊤.
+12. WHEN a CSP has no claims and no nodes, THE Belnap_Verifier SHALL set `dominant_derivation` to SPECULATIVE_EXTRAPOLATION.
+13. FOR ALL Belnap values x, x ⊕_k ⊤ SHALL equal ⊤ (conflict absorption).
+14. FOR ALL lists of claims and nodes, every permutation of the list SHALL produce the same `dominant_derivation` (commutativity and associativity of ⊕_k).
+15. FOR ALL lists of claims and nodes in which no claim `derivation` and no node `epistemic_type` is CONFLICT_DETECTED, `dominant_derivation` SHALL NOT be CONFLICT_DETECTED (no conflict from ⊥ or T).
+16. THE CAPME SHALL preserve CONFLICT_DETECTED on every claim, node, and `dominant_derivation` across every learning update, preference rule, feedback event, and approval decision, and change it only through Allen_Verifier reclassification under Requirement 12 criterion 10.
 
-10. WHEN `run_stage0_consistency` detects a contradiction in EARS timing clauses before stubs exist, THE Verification_MCP SHALL return the contradicting clause pair and the Allen relation that proves unsatisfiability, and THE PostTaskExec_Hook SHALL surface this as a spec error requiring requirements.md to be updated before any implementation proceeds.
+### Requirement 12: Bi-Temporal Conflict Detection
 
-11. THE Verification_MCP server SHALL be configured via environment variables: `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST` (default `https://cloud.langfuse.com`), `VERIFICATION_LOG_PATH` (default `verification/log/verification_log.jsonl`), `VERIFICATION_PROJECT_ID`; no secrets SHALL be stored in the hook JSON file or committed to the repository.
+**User Story:** As a user, I want CAPME to tell genuine contradictions apart from facts that changed over time, so that an old value is shown as history rather than flagged as a conflict.
 
-12. WHEN all spec tasks are complete, THE `generate_showcase_report` tool SHALL produce a Markdown document containing: executive summary (total events, bugs caught, false positives, Arbiter disputes, mutation gate pass rate), bugs-caught breakdown by tier / oracle type / MR class / stage / requirement ID, vanilla shadow delta table showing what vanilla SDD would have missed, Langfuse cost breakdown by stage, false positives with reasons, and a per-bug section with shrunk counterexample, requirement mapping, stage timing, and a "Would Vanilla SDD Have Caught This?" column.
+#### Acceptance Criteria
+
+1. WHEN a CSP's `provenance_ledger` contains two or more ProvenanceSpans with the same (`entity_key`, `claim_predicate`), THE Allen_Verifier SHALL compute, for each pair of those spans, the Allen relation between their valid-time intervals [`valid_from`, `valid_to`).
+2. THE Allen_Verifier SHALL treat an absent `valid_from` as −∞ and an absent `valid_to` as +∞.
+3. IF a ProvenanceSpan has both `valid_from` and `valid_to` and `valid_from` ≥ `valid_to`, THEN THE CSP_Pipeline SHALL reject the CSP as a SYSTEM_ERROR of kind SCHEMA_FAILURE.
+4. WHEN the two spans have different `value` and the relation is in {o, oi, s, si, d, di, f, fi, =}, THE Allen_Verifier SHALL mark the claims citing those spans CONFLICT_DETECTED, set each `visual_topology` node citing those spans to `epistemic_type` CONFLICT_DETECTED and `status` CONFLICT, and set `has_unresolved_conflict` to true.
+5. WHEN the two spans have different `value` and the relation is in {<, >, m, mi}, THE Allen_Verifier SHALL classify the pair as TEMPORAL_EVOLUTION and add a `precedes` edge from each `visual_topology` node citing the earlier span to each node citing the later span, adding no edge when `visual_topology` is absent or either span is cited by no node.
+6. WHEN the two spans have the same `value`, THE Allen_Verifier SHALL classify the pair as CONSISTENT.
+7. FOR ALL span pairs sharing (`entity_key`, `claim_predicate`), THE Allen_Verifier SHALL assign exactly one of CONFLICT_DETECTED, TEMPORAL_EVOLUTION, or CONSISTENT (classification completeness).
+8. THE Allen_Verifier SHALL classify each span pair within 1 ms at the 99th percentile.
+9. WHILE `has_unresolved_conflict` is true, THE CSP_Pipeline SHALL set `earcon_cue` to ALERT_CONFLICT.
+10. WHEN a ProvenanceSpan is added for the same (`entity_key`, `claim_predicate`) as a pair classified CONFLICT_DETECTED, THE Allen_Verifier SHALL reclassify every pair for that key and set `has_unresolved_conflict` to false only if no pair remains classified CONFLICT_DETECTED.
+
+### Requirement 13: Deterministic Mutation Risk Gate
+
+**User Story:** As a user approving changes by voice while moving, I want risk decided by deterministic rules and high-risk changes held for my desk, so that a misheard "yes" can never execute a dangerous change.
+
+#### Acceptance Criteria
+
+1. WHEN a CSP contains a `hitl_proposal`, THE Jev_Core SHALL assign a `risk_tier` ∈ {NONE, LOW, MEDIUM, HIGH_CRITICAL} and a `reversible` probability in [0, 1].
+2. IF `reversible` is below 0.95, THEN THE Jev_Core SHALL raise the `risk_tier` to at least MEDIUM.
+3. IF the `target_scope` intersects any configured Critical_Scope, THEN THE Jev_Core SHALL set the `risk_tier` to HIGH_CRITICAL.
+4. IF the Jev_Core is unavailable or exceeds its 150 ms classification budget, THEN THE Mutation_Risk_Gate SHALL set the `risk_tier` to HIGH_CRITICAL.
+5. THE Jev_Core SHALL compute `risk_tier` and `reversible` from the HITL_Proposal fields only, so that the same HITL_Proposal yields the same `risk_tier` for every AffectEstimate, urgency, and mood input.
+6. THE Mutation_Risk_Gate SHALL route each HITL_Proposal by deterministic code with no model call.
+7. THE Mutation_Risk_Gate SHALL set `allowed_surfaces` in `hitl.request` to [DESKTOP_DIFF] for HIGH_CRITICAL, [VOICE, TAP, DESKTOP_DIFF] for MEDIUM and LOW, and [] for NONE.
+8. WHILE the Cognitive_Mode is MODE_1_KINETIC or MODE_2_GLANCEABLE, WHEN a HIGH_CRITICAL HITL_Proposal arrives, THE Mutation_Risk_Gate SHALL defer the HITL_Proposal to the Continuity_Ledger with `defer_reason` HIGH_CRITICAL_DEFERRED and speak "Pinned for desk — high-risk change queued".
+9. IF an APPROVE `hitl.answer` for a HIGH_CRITICAL HITL_Proposal has a `surface` other than DESKTOP_DIFF, arrives on any connection other than a Desktop_Client connection whose Render_Cell is DEEP_AUDIT_DESKTOP, or has a `confirmation_step` that does not record the confirm action of the side-by-side split diff modal, THEN THE Mutation_Risk_Gate SHALL reject the answer, execute no mutation, keep the HITL_Proposal deferred in the Continuity_Ledger, and send a `notice` indicating the approval was rejected.
+10. FOR ALL HIGH_CRITICAL HITL_Proposals and all sequences of `hitl.answer` events, THE Mutation_Risk_Gate SHALL execute the HITL_Proposal only after an APPROVE that meets none of the rejection conditions of criterion 9, so that no VOICE or TAP answer, single or repeated, executes a HIGH_CRITICAL HITL_Proposal.
+11. WHEN a MEDIUM HITL_Proposal is answered by voice, THE Mutation_Risk_Gate SHALL require the Double_Confirmation_Dialogue: read the request, receive a first yes, read back the change, and receive a second yes in a user turn whose `turn_seq` is greater than that of the first yes and that begins after the read-back ends.
+12. WHILE a Double_Confirmation_Dialogue is in progress, THE Mutation_Risk_Gate SHALL ignore every Transcript with `during_bot` = true or received while the bot is speaking.
+13. WHEN a LOW HITL_Proposal receives a single verbal approve, THE Mutation_Risk_Gate SHALL execute the HITL_Proposal.
+14. WHEN a LOW or MEDIUM HITL_Proposal receives an APPROVE `hitl.answer` with `surface` TAP or DESKTOP_DIFF from a Render_Cell that renders visual components, THE Mutation_Risk_Gate SHALL execute the HITL_Proposal.
+15. WHEN a NONE HITL_Proposal arrives, THE Mutation_Risk_Gate SHALL execute the HITL_Proposal without an approval prompt.
+16. IF no `hitl.answer` arrives within 60 s of the `hitl.request`, or a Double_Confirmation_Dialogue receives no second yes within 60 s of the read-back ending, THEN THE Mutation_Risk_Gate SHALL defer the HITL_Proposal to the Continuity_Ledger with `defer_reason` APPROVAL_TIMEOUT and execute no mutation.
+17. WHEN a DECLINE `hitl.answer` is received, THE Mutation_Risk_Gate SHALL cancel the HITL_Proposal and write a Continuity_Ledger entry with status DECLINED.
+18. IF a `hitl.answer` arrives for a HITL_Proposal that has already been executed or declined, THEN THE Mutation_Risk_Gate SHALL discard the answer, execute no further mutation, and send a `notice` indicating the proposal is already decided.
+19. IF the Mutation_Risk_Gate is unavailable, THEN THE CAPME_Bridge SHALL defer the HITL_Proposal to the Continuity_Ledger with `defer_reason` GATE_UNAVAILABLE and execute no mutation.
+
+### Requirement 14: Continuity_Ledger and Pin for Desk
+
+**User Story:** As a user who defers decisions while moving, I want every pinned or deferred item kept until I resolve it at my desk, so that nothing raised in a voice session is lost or decided twice.
+
+#### Acceptance Criteria
+
+1. THE Continuity_Ledger SHALL store each entry with the fields `entry_id` (version-4 UUID), `message_id` (null only when `defer_reason` is CALIBRATION_QUESTION), `proposal_id` (nullable), `bluf_headline` (holding the question text when `defer_reason` is CALIBRATION_QUESTION), `csp_ref` (null only when `defer_reason` is CALIBRATION_QUESTION), `status`, `defer_reason` (a Defer_Reason, nullable), `voice_note_transcript` (nullable), `created_at`, and `resolved_at` (nullable).
+2. THE Continuity_Ledger SHALL set `status` to exactly one of PINNED_UNRESOLVED, RESOLVED, SUPERSEDED, or DECLINED, and record the cause of a deferral only in `defer_reason`.
+3. THE Continuity_Ledger SHALL store every entry in Memory_Tier L3.
+4. IF a write to Memory_Tier L3 for an entry creation or status change fails, THEN THE Continuity_Ledger SHALL leave the stored entry exactly as it was before the write, and THE CAPME_Bridge SHALL send a `notice` with code LEDGER_WRITE_FAILED and no `ledger.update` event for that change.
+5. WHEN the Voice_Intent_Resolver dispatches PIN_FOR_DESK or the user activates a "Pin for Desk" control, THE Continuity_Ledger SHALL create an entry for the most recently released CSP of the session with status PINNED_UNRESOLVED, `defer_reason` USER_PIN, and `proposal_id` set to that CSP's HITL_Proposal if one is awaiting a decision, or null otherwise.
+6. IF an entry creation under criterion 5 or 7 is requested for a `message_id` that already has a PINNED_UNRESOLVED entry, THEN THE Continuity_Ledger SHALL create no new entry and keep the existing entry unchanged.
+7. WHEN a HITL_Proposal is deferred under Requirement 13 criterion 8, 16, or 19, THE Continuity_Ledger SHALL create an entry with status PINNED_UNRESOLVED and the `defer_reason` named in that criterion.
+8. WHEN an entry is created from a voice turn and the Jev_Core `contains_pin_memo` Score for that Transcript is 0.70 or higher, THE Continuity_Ledger SHALL store the Transcript text in `voice_note_transcript`.
+9. WHEN a new user turn arrives and the Jev_Core `pin_superseded_by_turn` Score for a PINNED_UNRESOLVED entry and that turn is 0.90 or higher, THE Continuity_Ledger SHALL set the entry status to SUPERSEDED and set `resolved_at`.
+10. WHEN the HITL_Proposal of a PINNED_UNRESOLVED entry is approved through a surface in its `allowed_surfaces` and executed by the Mutation_Risk_Gate under Requirement 13, or the user marks the entry resolved in the Desktop_Client, THE Continuity_Ledger SHALL set the entry status to RESOLVED and set `resolved_at`.
+11. WHEN a DECLINE `hitl.answer` is received for the HITL_Proposal of a PINNED_UNRESOLVED entry, THE Continuity_Ledger SHALL set the entry status to DECLINED and set `resolved_at`.
+12. THE Continuity_Ledger SHALL retain each PINNED_UNRESOLVED entry across sessions and backend restarts until the entry status becomes RESOLVED, SUPERSEDED, or DECLINED.
+13. THE Continuity_Ledger SHALL permit status transitions only from PINNED_UNRESOLVED to RESOLVED, SUPERSEDED, or DECLINED.
+14. IF a status change is requested for an entry whose status is RESOLVED, SUPERSEDED, or DECLINED, THEN THE Continuity_Ledger SHALL reject the change and keep the entry unchanged.
+15. WHEN a Desktop_Client connects, THE CAPME_Bridge SHALL send each PINNED_UNRESOLVED entry to that Desktop_Client as one `ledger.update` event per entry, with HIGH_CRITICAL_DEFERRED entries first and entries within each group in ascending `created_at` order.
+16. WHEN a Continuity_Ledger entry is created or its status changes, THE CAPME_Bridge SHALL send a `ledger.update` event carrying the entry.
+17. FOR ALL sequences of status-change requests, each Continuity_Ledger entry SHALL change status at most once after creation, and an entry in RESOLVED, SUPERSEDED, or DECLINED SHALL keep that status (terminal-state invariant).
+
+### Requirement 15: Kinetic Voice Intent Resolution
+
+**User Story:** As a user speaking commands while running, I want my words mapped to the right action or a short clarification, so that a misheard phrase never triggers the wrong action.
+
+#### Acceptance Criteria
+
+1. WHEN a Transcript with `during_bot` = false arrives and was not handled as a stop under Requirement 4 criterion 6, THE Voice_Intent_Resolver SHALL request the Jev_Core `kinetic_voice_intent` Choice over the option set {EXPAND_WHY, READ_SOURCE, PIN_FOR_DESK, APPROVE_PROPOSAL, INLINE_FEEDBACK, SET_MODE, UNRECOGNIZED_NOISE} united with the `mapped_action_id` values of the `grammar_triggers` of the active CSP, where the active CSP is the most recently released CSP of the session, and no `mapped_action_id` values are added when no CSP has been released.
+2. WHEN the highest option probability of `kinetic_voice_intent` is 0.80 or higher, THE Voice_Intent_Resolver SHALL dispatch the action of that option.
+3. IF the highest option probability of `kinetic_voice_intent` is below 0.80, THEN THE Voice_Intent_Resolver SHALL apply `is_stop_phrase()` and then `is_digest_request()` to the Transcript, and dispatch `control` action stop if `is_stop_phrase()` returns true, or else re-speak the active CSP's `bluf_headline` and `voice_options_prompt` through `VoiceGateway.say` if `is_digest_request()` returns true.
+4. IF neither matcher in criterion 3 returns true, THEN THE Voice_Intent_Resolver SHALL speak "Say again?" through `VoiceGateway.say` and treat a Transcript arriving within 5 s after that clarification ends as a retry of the same turn.
+5. IF the retry Transcript of criterion 4 also resolves to no dispatched action, THEN THE Voice_Intent_Resolver SHALL discard it without a spoken response, so that at most one "Say again?" is spoken per user turn.
+6. IF the Jev_Core `kinetic_voice_intent` call returns an error or exceeds its timeout from Requirement 21, THEN THE Voice_Intent_Resolver SHALL resolve the Transcript with the matchers of criterion 3 only.
+7. WHEN a Transcript with `during_bot` = true arrives, THE Voice_Intent_Resolver SHALL discard the Transcript unless `is_stop_phrase()` returns true, in which case Requirement 4 criterion 6 applies.
+8. WHEN the Voice_Intent_Resolver dispatches UNRECOGNIZED_NOISE, THE Voice_Intent_Resolver SHALL discard the Transcript without a spoken response.
+9. WHEN the Voice_Intent_Resolver dispatches APPROVE_PROPOSAL, THE Voice_Intent_Resolver SHALL pass a `hitl.answer` with decision APPROVE and surface VOICE to the Mutation_Risk_Gate for handling under Requirement 13 and execute no mutation itself.
+10. IF the Voice_Intent_Resolver dispatches EXPAND_WHY, READ_SOURCE, or PIN_FOR_DESK while no CSP is active, or APPROVE_PROPOSAL while no HITL_Proposal is awaiting a decision, THEN THE Voice_Intent_Resolver SHALL speak a response of at most 8 words stating that nothing is pending and dispatch no action.
+11. WHEN the Voice_Intent_Resolver dispatches SET_MODE, THE Voice_Intent_Resolver SHALL pass the requested Cognitive_Mode to the Mode_Detector as a manual selection under Requirement 5 criterion 1.
+12. WHEN the Voice_Intent_Resolver dispatches INLINE_FEEDBACK, THE Voice_Intent_Resolver SHALL pass the Transcript to the Feedback_Router for handling under Requirement 17.
+13. THE Voice_Intent_Resolver SHALL dispatch each Transcript within 150 ms at the 95th percentile, measured from Transcript arrival at the `VoiceGateway.on_transcript` callback to dispatch.
+
+### Requirement 16: On-Phone Affect Estimation and Privacy Perimeter
+
+**User Story:** As a user, I want my physical and emotional state estimated on my phone and only a summary sent to the backend, so that CAPME adapts to me without collecting my raw sensor data.
+
+#### Acceptance Criteria
+
+1. THE Affect_Estimator SHALL run on the Android_App through Jev_Edge_Local and produce an AffectEstimate together with `confidence` ∈ [0, 1] and `updated_at` (epoch milliseconds).
+2. WHILE a session is active, THE Affect_Estimator SHALL produce a new AffectEstimate at least once every 10 s, and THE Android_App SHALL send a `mode.state` event carrying it within 500 ms of its `updated_at`.
+3. THE Affect_Estimator SHALL compute each AffectEstimate only from on-phone motion sensors, interaction timings, retry and barge-in counts, and the user's last text input.
+4. THE Android_App SHALL keep raw biometric, motion, and behavioural telemetry on the phone and transmit affect data only as the AffectEstimate with `confidence` and `updated_at` in the `affect` field of `mode.state` events.
+5. THE Android_App SHALL stream speech audio to the backend for ASR through the Audio_Transport, and this speech audio stream is outside the privacy perimeter of criterion 4.
+6. WHEN the Jev_Edge_Local semantic re-ask probability for the user's latest input is 0.75 or higher, THE Affect_Estimator SHALL increase Frustration_ui by 0.25, capped at 1.0.
+7. IF the `confidence` of an estimate is below 0.40, THEN THE Android_App SHALL send `affect` as null in the `mode.state` event.
+8. IF the latest AffectEstimate held by the backend has an `updated_at` more than 30 s before the current backend time, THEN THE CAPME SHALL treat the latest AffectEstimate as null.
+9. WHEN a skip signal (a stop-phrase or barge-in Transcript received during playback of a `bluf_headline`) is recorded as negative salience evidence, THE Feedback_Router SHALL scale the negative update weight by w_skip = max(0, 1 − Arousal_phys^1.5) using the latest AffectEstimate, and use w_skip = 1 when the latest AffectEstimate is null.
+10. THE Affect_Estimator SHALL produce each AffectEstimate within 15 ms at the 95th percentile on a reference device with a Snapdragon 7-series or newer system-on-chip.
+11. THE Mutation_Risk_Gate SHALL exclude the AffectEstimate from every input to `risk_tier` and `allowed_surfaces`, consistent with Requirement 13 criterion 5.
+
+### Requirement 17: Feedback Routing and Epistemic Firewall
+
+**User Story:** As a user giving feedback, I want style feedback to change only style and correctness feedback to change only calibration, so that my approval of a format can never alter what CAPME reports as true.
+
+#### Acceptance Criteria
+
+1. THE Wire_Protocol SHALL define the `feedback.event` payload as {`message_id`, `element_ref`, `target` ∈ {PRESENTATION, SELECTION, KNOWLEDGE, CORRECTNESS}, `kind` ∈ {TOO_LONG, TOO_SHORT, WRONG_TIME, WRONG_MODE, NOT_USEFUL, MISSED_ITEM, ALREADY_KNEW, WRONG}, `scope` ∈ {THIS_ONCE, THIS_CONTEXT, ALWAYS}, `strength` ∈ {MILD, STRONG}, `knob`}, where `message_id` is the `message_id` of the CSP the feedback is about; `element_ref` is null or {`element_kind` ∈ {CLAIM, NODE, MATRIX_ATTRIBUTE}, `element_key`}, with `element_key` being the zero-based index into that CSP's `audit_claims` for CLAIM, a `visual_topology` node `id` for NODE, or a `comparative_matrix` attribute `priority_rank` for MATRIX_ATTRIBUTE; and `knob` ∈ {headline_words, option_count, detail_depth, pacing} is required when `target` is PRESENTATION and null otherwise.
+2. IF a `feedback.event` names a `message_id` absent from the CSP history, carries an `element_ref` that identifies no claim, node, or matrix attribute of that CSP, or has `target` CORRECTNESS with an `element_ref` that is null or whose `element_kind` is not CLAIM or NODE, THEN THE Feedback_Router SHALL reject the event and apply no policy or calibration change, and THE CAPME_Bridge SHALL send a `notice` with code INVALID_PAYLOAD.
+3. WHEN natural-language feedback is received, THE Jev_Core SHALL classify the feedback into a `feedback.event` payload as defined in criterion 1, with `message_id` set to the `message_id` of the most recently released CSP of the session.
+4. THE Feedback_Router SHALL route each `feedback.event` to exactly one destination: PRESENTATION to the self-evolution layer L1 stance policy, SELECTION to the self-evolution layer L2 salience policy, KNOWLEDGE to the PersonalKnowledgeModel, and CORRECTNESS to the self-evolution layer L5 truth calibration.
+5. WHEN the Feedback_Router processes a CORRECTNESS event, THE Feedback_Router SHALL leave the stance policy and the salience policy unchanged.
+6. WHEN the Feedback_Router processes a PRESENTATION, SELECTION, or KNOWLEDGE event, THE Feedback_Router SHALL leave every EpistemicDerivation, ProvenanceSpan, `has_unresolved_conflict` flag, and confidence value unchanged.
+7. WHEN the Feedback_Router applies an event whose `scope` is THIS_ONCE, THE Feedback_Router SHALL store the adjustment as a session override in Memory_Tier L1 and discard the override when the session ends.
+8. WHEN the Feedback_Router applies an event whose `scope` is THIS_CONTEXT, THE Feedback_Router SHALL update the policy entry for the (Cognitive_Mode, Android activity-recognition state) pair active when the event was received, using the activity-recognition state UNKNOWN when no Android activity-recognition state is available.
+9. WHEN the Feedback_Router applies an event whose `scope` is ALWAYS, THE Feedback_Router SHALL write a pinned rule, through the Android_App under the Requirement 20 sync rule, that the statistical learners of Requirement 18 leave unchanged.
+10. THE Feedback_Router SHALL apply a MILD event as evidence of magnitude 1 and a STRONG event as evidence of magnitude 3, in the direction set by `kind`.
+11. WHEN an explicit feedback adjustment is applied, THE CAPME SHALL deliver a confirmation of at most 12 words within 2 s: spoken through `VoiceGateway.say` while the Render_Cell is KINETIC_MOBILE, KINETIC_DESKTOP, GLANCEABLE_MOBILE, or GLANCEABLE_DESKTOP, and on-screen while the Render_Cell is DEEP_AUDIT_MOBILE or DEEP_AUDIT_DESKTOP.
+12. WHEN an explicit feedback adjustment is applied, THE Feedback_Router SHALL write a Policy_Evolution_Diff entry whose revert action restores the prior policy value in one step.
+13. FOR ALL PRESENTATION, SELECTION, and KNOWLEDGE events, the truth-bearing state (derivations, provenance, conflict flags, and confidence values) before processing SHALL equal the truth-bearing state after processing (firewall invariant).
+14. FOR ALL explicit adjustments, applying the adjustment and then its Policy_Evolution_Diff revert SHALL produce a policy equal to the policy before the adjustment (round-trip property).
+
+### Requirement 18: Layered Self-Evolution (L1–L5)
+
+**User Story:** As a user, I want CAPME to learn how I like information presented while keeping truth-bearing content governed only by verified calibration, so that personalisation never weakens accuracy.
+
+#### Acceptance Criteria
+
+1. THE CAPME SHALL learn the self-evolution layer L1 presentation stance with a linear Thompson sampling contextual bandit.
+2. FOR ALL bandit states and contexts, THE CAPME SHALL select a layer L1 headline length within [12, 32] words, with the affect ceiling of Requirement 10 criterion 2 applied on top.
+3. THE CAPME SHALL update the self-evolution layer L2 `criticality_weight` and `priority_rank` priors by offline batch updates only.
+4. WHEN a layer L2 batch update is proposed, THE CAPME SHALL replay the logged CSPs of the previous 30 days and activate the update only if the replayed recall of items later flagged MISSED_ITEM is greater than or equal to the recall under the current priors.
+5. IF the 30-day replay window of criterion 4 contains no item flagged MISSED_ITEM, THEN THE CAPME SHALL keep the current layer L2 priors and leave the proposed update inactive.
+6. THE PersonalKnowledgeModel SHALL compute the familiarity of each concept k as F_k(t) = F_k(t_0) · e^(−λ_k · Δt), where F_k(t_0) ∈ [0, 1], Δt is the number of days since the concept was last referenced in a released CSP or a KNOWLEDGE `feedback.event`, λ_core = 0.002/day, λ_arch = 0.015/day, and λ_transient = 0.055/day.
+7. WHEN a CSP request references a concept whose F_k(t) is below 0.50 or that is absent from the PersonalKnowledgeModel, THE CSP_Pipeline SHALL include in the request sent through the LLM_Provider an instruction that names the concept and asks for a definition of at most 25 words.
+8. THE CAPME SHALL version each self-evolution layer L4 prompt and exemplar set, activate a new version only after every check in the layer L4 regression suite passes, and keep the active version unchanged when any check fails.
+9. THE CAPME SHALL include in the layer L4 regression suite a check that every input containing a CONFLICT_DETECTED claim or node yields `dominant_derivation` CONFLICT_DETECTED, and a check that every `bluf_headline` contains 12 to 32 words.
+10. THE CAPME SHALL limit self-evolution layer L5 learning to isotonic-regression calibration of Jev_Core probabilities and record the Brier score of each calibration version on its verified-outcome labels.
+11. WHEN a new layer L5 calibration version is produced, THE CAPME SHALL activate it only if its Brier score on verified-outcome labels held out from its fitting is less than or equal to the Brier score of the active version on the same labels.
+12. THE CAPME SHALL take layer L5 labels only from verified outcomes: an operator-marked WRONG claim with a correction, or a recorded incident or rollback for a risk decision.
+13. IF a candidate layer L5 label derives from an approve or decline decision or from presentation feedback, THEN THE CAPME SHALL discard the label.
+14. THE CAPME SHALL retain the 3 previous versions of every learned artifact in layers L1 to L5 and support rollback to the immediately previous version in one step.
+
+### Requirement 19: Calibration Question Budget and Preference Reconciliation
+
+**User Story:** As a user, I want CAPME to ask me about my preferences rarely and only when I am calm, so that calibration never interrupts me when I am busy or stressed.
+
+#### Acceptance Criteria
+
+1. THE CAPME SHALL ask at most 2 proactive calibration questions per calendar day in the user's configured time zone, counting a question when it is spoken or displayed, and not when it is discarded or stored in the Continuity_Ledger.
+2. WHILE the latest AffectEstimate is non-null and has Arousal_phys > 0.55, Frustration_ui > 0.40, or Urgency_task > 0.60, THE CAPME SHALL discard each candidate proactive calibration question without asking or storing it, overriding criterion 3.
+3. WHILE the Cognitive_Mode is MODE_1_KINETIC, WHEN a candidate calibration question is generated, THE Continuity_Ledger SHALL store the question as an entry with status PINNED_UNRESOLVED and `defer_reason` CALIBRATION_QUESTION.
+4. WHEN the Jev_Core `behavior_contradicts_preference` Score is 0.85 or higher on each of 5 or more consecutive turns in which the same stated pinned rule was applied, THE Continuity_Ledger SHALL create one entry with status PINNED_UNRESOLVED and `defer_reason` CALIBRATION_QUESTION holding a reconciliation prompt that states the observed counts and the proposed change (for example "You expanded 8 of the last 10 diagrams. Show 4 nodes by default?").
+5. WHILE a reconciliation prompt for a stated rule is unresolved, THE CAPME SHALL queue no further reconciliation prompt for that rule.
+6. THE CAPME SHALL keep each stated pinned rule unchanged until the user accepts a reconciliation prompt for that rule.
+7. WHEN the user accepts a reconciliation prompt, THE CAPME SHALL apply the proposed change, write a Policy_Evolution_Diff entry for the change, and set the prompt's Continuity_Ledger entry to RESOLVED.
+8. WHEN the user declines a reconciliation prompt, THE CAPME SHALL keep the stated pinned rule unchanged, set the prompt's Continuity_Ledger entry to DECLINED, and reset the consecutive-turn count of criterion 4 for that rule to 0.
+
+### Requirement 20: Memory Tiers
+
+**User Story:** As a CAPME developer, I want each kind of data to live in one defined tier with a known latency, so that storage, retention, and retrieval behave predictably.
+
+#### Acceptance Criteria
+
+1. THE CAPME SHALL store the current CSP, Cognitive_Mode, AffectEstimate, and THIS_ONCE overrides in Memory_Tier L1, held separately on the Android_App and the backend, and clear Memory_Tier L1 when the session ends.
+2. THE Android_App SHALL store the PersonalKnowledgeModel JSON and pinned ALWAYS rules in Memory_Tier L2 so that both survive an Android_App restart.
+3. WHEN the Android_App connects to the CAPME_Bridge, and WHEN the PersonalKnowledgeModel or a pinned ALWAYS rule changes in Memory_Tier L2, THE Android_App SHALL send a full snapshot of the PersonalKnowledgeModel and the pinned ALWAYS rules to the backend as a `pkm.snapshot` event within 1 s.
+4. THE backend SHALL hold the latest snapshot as a read-only copy, replace it whole on each new snapshot, and send every backend-originated change (KNOWLEDGE events under Requirement 17 criterion 4, ALWAYS rules under Requirement 17 criterion 9, and accepted reconciliation prompts under Requirement 19 criterion 7) to the Android_App as a `pkm.change` event, the Android_App's Memory_Tier L2 copy being authoritative.
+5. IF the backend holds no snapshot, THEN THE CAPME SHALL treat the PersonalKnowledgeModel and the set of pinned ALWAYS rules as empty in every backend component.
+6. THE CAPME SHALL store the Continuity_Ledger, CSP history, Policy_Evolution_Diff entries, staged policy changes, and the Wire_Protocol journal in Memory_Tier L3.
+7. THE CAPME SHALL store bi-temporal ProvenanceSpans, salience priors, and Jev_Core decision telemetry in Memory_Tier L4.
+8. THE CAPME SHALL assign each data item exactly one home Memory_Tier, and the backend read-only snapshot of Memory_Tier L2 data is a replica, not a home tier.
+9. THE CAPME SHALL complete reads and writes within these 95th-percentile latencies: backend Memory_Tier L1 within 5 ms, Memory_Tier L3 within 50 ms, and Memory_Tier L4 within 200 ms on the backend reference hardware defined in design.md; Android_App Memory_Tier L1 within 5 ms and Memory_Tier L2 within 20 ms on the reference device of Requirement 16 criterion 10.
+10. WHEN a PersonalKnowledgeModel item is read or promoted between Memory_Tiers, THE PersonalKnowledgeModel SHALL apply the forgetting decay of Requirement 18 criterion 6 before returning or promoting the item.
+
+### Requirement 21: Jev_Classifier Interface
+
+**User Story:** As a CAPME developer, I want one classifier interface with typed primitives, declared timeouts, and safe defaults, so that every classification is auditable and a classifier failure always falls back to the safe outcome.
+
+#### Acceptance Criteria
+
+1. THE Jev_Classifier SHALL provide a Choice primitive that returns a probability distribution over a closed option set whose probabilities sum to 1 within ±1e-6.
+2. THE Jev_Classifier SHALL provide a Score primitive that returns a continuous value in [0, 1] and a probability distribution over discrete levels.
+3. THE Jev_Classifier SHALL provide a Bool primitive that returns `probability_true` in [0, 1].
+4. THE Jev_Classifier SHALL attach `confidence` in [0, 1] and `model_version` to every result.
+5. WHEN a call carries a batch of questions over one input state, THE Jev_Classifier SHALL evaluate the batch in that single call and return one result per question in request order.
+6. IF a batch call returns an error or exceeds the call-site timeout, THEN THE calling component SHALL apply the call-site safe default to every question in the batch.
+7. THE Jev_Classifier SHALL use local ONNX models in version 1.
+8. WHERE a hosted Jev provider is configured, THE Jev_Classifier SHALL send calls to the hosted Jev provider.
+9. THE CAPME SHALL declare a timeout and a safe default for every Jev_Classifier call site.
+10. IF a Jev_Classifier call returns an error or exceeds the call-site timeout, THEN THE calling component SHALL apply the call-site safe default: Mutation_Risk_Gate → `risk_tier` HIGH_CRITICAL and `reversible` 0.0 (150 ms timeout); Voice_Intent_Resolver → matchers only (100 ms timeout within the 150 ms budget of Requirement 15 criterion 13); claim derivation → SPECULATIVE_EXTRAPOLATION; span entailment → probability 0.0, so the citation is removed under Requirement 11 criterion 2; `contains_pin_memo` → false; `pin_superseded_by_turn` → false; `behavior_contradicts_preference` → false; feedback classification under Requirement 17 criterion 3 → no policy change, the feedback recorded as unclassified, and no confirmation spoken or shown; Affect_Estimator → null AffectEstimate; and every call site with no timeout listed here uses the timeout declared for it in design.md.
+11. WHEN a Jev_Classifier call completes, THE CAPME SHALL log the decision to Memory_Tier L4 with a hash of the inputs, the outputs, `model_version`, and latency in milliseconds.
+12. THE calling component SHALL apply each Jev_Classifier result without waiting for the Memory_Tier L4 decision-log write of criterion 11 to complete.
+13. THE Jev_Classifier SHALL return classification results only, and deterministic code in the calling component SHALL make every threshold comparison and gate decision.
+
+### Requirement 22: Desktop_Client
+
+**User Story:** As a user at my desk, I want a browser workspace that shows my pinned items and lets me review and approve high-risk changes with a full diff, so that risky decisions happen with complete information.
+
+#### Acceptance Criteria
+
+1. THE CAPME_Bridge SHALL serve the Desktop_Client over HTTPS from the same host as the CAPME backend.
+2. IF the TLS certificate or private key for HTTPS is not configured or cannot be loaded, THEN THE CAPME_Bridge SHALL refuse to start, report which item failed, and serve no Desktop_Client content over plain HTTP.
+3. THE Desktop_Client SHALL exchange Wire_Protocol events with the CAPME_Bridge over a WebSocket authenticated with the bearer token of Requirement 23.
+4. IF the Desktop_Client's WebSocket connection to the CAPME_Bridge closes without a user-initiated disconnect, THEN THE Desktop_Client SHALL show a disconnected indicator, disable every approve and confirm control, and retry the connection with the same bearer token at intervals of at most 5 s until the connection is restored.
+5. THE Desktop_Client SHALL render the GLANCEABLE_DESKTOP and DEEP_AUDIT_DESKTOP Render_Cells as specified in Requirement 6 criteria 7 and 9.
+6. WHILE the side-by-side split diff modal shows a HIGH_CRITICAL HITL_Proposal, THE Desktop_Client SHALL enable the confirm control only after both the `state_before` and `state_after` panes have been displayed continuously for at least 2 s since the modal was most recently opened.
+7. WHEN the user clicks the enabled confirm control in the side-by-side split diff modal, THE Desktop_Client SHALL send a `hitl.answer` with decision APPROVE, surface DESKTOP_DIFF, and a `confirmation_step` recording the explicit confirm action.
+8. WHEN the Desktop_Client receives the Continuity_Ledger entries sent under Requirement 14 criterion 15, THE Desktop_Client SHALL list the entries in the DEEP_AUDIT_DESKTOP workspace in the order received.
+9. WHILE the Render_Cell is GLANCEABLE_DESKTOP, a LOW or MEDIUM HITL_Proposal is awaiting a decision, and keyboard focus is not in a text-entry field, WHEN the user presses Spacebar, THE Desktop_Client SHALL send a `hitl.answer` for that HITL_Proposal with decision APPROVE and surface TAP.
+10. WHILE the Render_Cell is GLANCEABLE_DESKTOP and keyboard focus is not in a text-entry field, WHEN the user presses P, THE Desktop_Client SHALL request a "Pin for Desk" entry for the currently displayed CSP under Requirement 14 criterion 5.
+11. IF the user presses Spacebar while no HITL_Proposal is awaiting a decision or while the HITL_Proposal awaiting a decision is HIGH_CRITICAL, THEN THE Desktop_Client SHALL send no `hitl.answer` and leave the HITL_Proposal and its Continuity_Ledger entry unchanged.
+
+### Requirement 23: Security and Secrets
+
+**User Story:** As a CAPME operator, I want every connection authenticated and every secret kept out of code, logs, and traces, so that the system is not exposed on my network or through its telemetry.
+
+#### Acceptance Criteria
+
+1. THE CAPME_Bridge SHALL require a valid bearer token on every REST API request and every WebSocket connection, with the static Desktop_Client assets (HTML, scripts, styles, which contain no user data or secrets) as the only exemption.
+2. IF a REST request or WebSocket connection carries a missing or invalid bearer token, THEN THE CAPME_Bridge SHALL respond with HTTP 401 and process no part of the request.
+3. THE CAPME_Bridge SHALL compare bearer tokens in constant time.
+4. WHERE no bind address is configured, THE CAPME_Bridge SHALL bind to the host's Tailscale address if the host has one, and to the loopback address 127.0.0.1 otherwise.
+5. WHERE the bind address 0.0.0.0 is explicitly configured, THE CAPME_Bridge SHALL bind to 0.0.0.0.
+6. THE CAPME SHALL read secrets (LLM API keys, the bearer token, and Langfuse keys) only from environment variables or from a secrets file excluded from git.
+7. IF at startup the bearer token is unset, empty, or shorter than 32 characters, or the secrets file is tracked by git, THEN THE CAPME SHALL refuse to start and report which condition failed without printing any secret value.
+8. THE CAPME SHALL keep every secret out of committed files, hook JSON files, logs, Verification_Log events, and Langfuse traces.
+9. WHEN the CAPME writes a log line, or the Verification_MCP writes a Verification_Log event or submits a payload to Langfuse, THE writing component SHALL first replace every configured secret value and every substring matching a configured secret pattern with a redaction marker.
+10. WHERE `LANGFUSE_HOST` is set, THE Verification_MCP SHALL send Langfuse traces to that host.
+11. FOR ALL payloads containing a configured secret value, the redacted payload SHALL contain no substring equal to that secret value (redaction invariant).
+
+### Requirement 24: Verification_MCP and Task Hooks
+
+**User Story:** As a developer running spec tasks, I want verification enforced by an MCP server and pre/post task hooks, so that every Tier 2 task is checked against a locked harness and mutation gate before later tasks proceed.
+
+#### Acceptance Criteria
+
+1. THE Verification_MCP SHALL run as a standalone MCP server named `capme-verification`, registered in `.kiro/settings/mcp.json` as a local server using stdio transport.
+2. THE Verification_MCP SHALL expose the MCP_Tool `run_stage0_consistency` taking `task_id` and returning `consistent` (boolean) and a list of contradictions, each with the two EARS clauses and the Allen relation in conflict.
+3. THE Verification_MCP SHALL expose the MCP_Tool `generate_locked_harness` taking `task_id`, `requirement_ids`, and the task's stub paths, and returning the property IR path, the harness file paths, and a hash for each harness file.
+4. THE Verification_MCP SHALL expose the MCP_Tool `run_locked_harness` taking `task_id` and returning `passed` (boolean), `harness_tampered` (boolean), and per-oracle results with counterexample and Hypothesis_Telemetry fields.
+5. THE Verification_MCP SHALL expose the MCP_Tool `run_mutation_gate` taking `task_id`, the diff base and head commits, and the test suite to use (hardened or vanilla), and returning `mutation_kill_rate`, `surviving_mutants`, and `passed` (boolean).
+6. THE Verification_MCP SHALL expose the MCP_Tool `run_vanilla_baseline` taking `task_id` and the Pre_Fix_Snapshot commit, and returning the per-task comparison fields of Requirement 26 criterion 10.
+7. THE Verification_MCP SHALL expose the MCP_Tool `log_oracle_event` taking one event object and returning the `event_id` when the event passes the Requirement 25 schema, or a validation error otherwise.
+8. THE Verification_MCP SHALL expose the MCP_Tool `submit_langfuse_trace` taking `task_id` and one LLM-call trace payload, and returning `langfuse_trace_id` or null.
+9. THE Verification_MCP SHALL expose the MCP_Tool `invoke_arbiter` taking `task_id` and the task's failure history, and returning a resolution ∈ {SPEC_UPDATED, TEST_UPDATED, BOTH, WONTFIX} and the list of changed files.
+10. THE Verification_MCP SHALL expose the MCP_Tool `generate_showcase_report` taking the Verification_Log path and returning the path of the written Showcase_Report.
+11. THE PreTaskExec_Hook SHALL be defined in `.kiro/hooks/verification-pretask.json` with trigger PreTaskExec and a command action.
+12. WHEN a task is about to execute, THE PreTaskExec_Hook SHALL read the task tier from the Tier_Registry.
+13. IF the task ID is absent from the Tier_Registry, THEN THE PreTaskExec_Hook SHALL treat the task as Tier 2 and report a warning naming the task ID in the hook output.
+14. IF the Tier_Registry is missing or cannot be parsed, or the Gate_Status_File exists but cannot be parsed, THEN THE PreTaskExec_Hook SHALL exit with code 2 and report which file failed.
+15. IF the Gate_Status_File records any Tier 2 task that precedes the current task in tasks.md as FAILED, ARBITRATING, or RERUN, THEN THE PreTaskExec_Hook SHALL exit with code 2, blocking the task, where an absent Gate_Status_File records no task statuses and a task in RERUN may itself execute again.
+16. WHEN a Tier 2 task is about to execute, THE PreTaskExec_Hook SHALL run `run_stage0_consistency` on the Allen path-consistency of the task's EARS timing clauses.
+17. IF `run_stage0_consistency` reports a contradiction or returns an error, THEN THE PreTaskExec_Hook SHALL exit with code 2 and report either the clause pair and the Allen relation as a spec error or the tool error.
+18. WHEN a Tier 2 task is about to execute, THE PreTaskExec_Hook SHALL check that every stub of the task raises NotImplementedError when called, and exit with code 2 naming each stub that does not (red-state check).
+19. WHEN a Tier 2 task is about to execute and the checks of criteria 15 to 18 pass, THE PreTaskExec_Hook SHALL run `generate_locked_harness` through the Verifier_Compiler, store the returned harness file hashes, and exit with code 2 if `generate_locked_harness` returns an error or no harness files.
+20. WHEN `generate_locked_harness` runs, THE Verifier_Compiler SHALL read only requirements.md, design.md, and the task's zero-logic stubs, as required by the Information_Barrier.
+21. THE PostTaskExec_Hook SHALL be defined in `.kiro/hooks/verification-posttask.json` with trigger PostTaskExec and a command action, and SHALL record gate status in the Gate_Status_File instead of blocking.
+22. WHEN a Tier 2 task finishes, THE PostTaskExec_Hook SHALL run `run_locked_harness`, `run_mutation_gate` with the hardened suite, and `run_vanilla_baseline` in that order, running each call regardless of the results of earlier calls, call `log_oracle_event` once per oracle result, and call `submit_langfuse_trace` once per LLM call.
+23. WHEN a Tier 2 task finishes, THE PostTaskExec_Hook SHALL write PASSED to the Gate_Status_File only if the locked harness passes, `harness_tampered` is false, and the hardened Mutation_Gate kill rate is 0.85 or higher, and write FAILED otherwise, including when `run_locked_harness` or `run_mutation_gate` returns an error or when `run_mutation_gate` generates zero mutants.
+24. IF the Builder's changes for a task of any tier modify a file outside `src/` and `tests/unit/`, other than files under `transport/` for a task tagged `transport-layer` in tasks.md, or modify any file under `tests/properties/`, THEN THE PostTaskExec_Hook SHALL write FAILED to the Gate_Status_File for that task regardless of the results of criteria 23, 25, and 26, and list the out-of-scope files in the hook output.
+25. WHEN a Tier 0 task finishes, THE PostTaskExec_Hook SHALL run compiler and type checks, lint, and, for tasks tagged `ui-layout` in tasks.md, the Rectangle Algebra viewport property tests, and write PASSED to the Gate_Status_File only if every check passes, and FAILED otherwise.
+26. WHEN a Tier 1 task finishes, THE PostTaskExec_Hook SHALL run schema validation and the Builder-written unit tests under `tests/unit/`, and write PASSED to the Gate_Status_File only if every check passes, and FAILED otherwise.
+27. WHEN the same Tier 2 task records its third consecutive FAILED result, THE PostTaskExec_Hook SHALL call `invoke_arbiter`, set the task status to ARBITRATING, keep that status until the Arbiter_Agent resolution is logged in the Verification_Log, and, for a TEST_UPDATED or BOTH resolution, replace the stored harness file hashes with the hashes of the harness files the Arbiter_Agent changed.
+28. WHEN the Arbiter_Agent resolution is logged, THE PostTaskExec_Hook SHALL set the task status to RERUN and reset that task's consecutive-failure count to 0 for SPEC_UPDATED, TEST_UPDATED, or BOTH, and set the task status to WAIVED for WONTFIX, where a WAIVED task does not block later tasks and is listed as waived in the Showcase_Report.
+29. THE Verifier_Compiler SHALL write harnesses in Python with Hypothesis for Python code, in Kotlin with Kotest property testing for Android_App code, and in TypeScript with fast-check for Desktop_Client code.
+30. IF a Langfuse submission returns an error, Langfuse keys are unset, or Langfuse gives no response within 10 s, THEN THE Verification_MCP SHALL return null from `submit_langfuse_trace`, log the event with `langfuse_trace_id` null, and let the hook continue.
+31. THE Verification_MCP SHALL read its configuration from the environment variables `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`, `VERIFICATION_LOG_PATH`, and `VERIFICATION_PROJECT_ID`, and use `verification/log/verification_log.jsonl` when `VERIFICATION_LOG_PATH` is unset.
+32. IF `VERIFICATION_PROJECT_ID` is unset or empty, THEN THE Verification_MCP SHALL refuse to start and report the missing variable.
+33. THE Verification_MCP SHALL namespace every Verification_Log event and Langfuse trace by `VERIFICATION_PROJECT_ID`, so that any project can register the same server.
+
+### Requirement 25: Verification_Log Schema
+
+**User Story:** As a developer evaluating the hardened pipeline, I want every oracle result recorded in one append-only, schema-checked log, so that the Showcase_Report can be rebuilt from trustworthy data.
+
+#### Acceptance Criteria
+
+1. THE Verification_MCP SHALL append events to the Verification_Log at the path given by `VERIFICATION_LOG_PATH`, defaulting to `verification/log/verification_log.jsonl`, as one JSON object per line, each line ending in a single newline.
+2. WHEN the Verification_MCP appends an event, THE Verification_MCP SHALL preserve every existing Verification_Log line byte for byte.
+3. WHEN two or more appends are requested concurrently, THE Verification_MCP SHALL write each event as one complete line, so that every line of the Verification_Log parses as exactly one JSON object.
+4. IF an event fails the schema of this requirement, THEN THE `log_oracle_event` MCP_Tool SHALL reject the event and write no bytes to the Verification_Log.
+5. IF an event's `event_id` equals the `event_id` of an existing Verification_Log line, THEN THE `log_oracle_event` MCP_Tool SHALL reject the event and write no bytes to the Verification_Log.
+6. THE Verification_MCP SHALL require every event to contain the fields `event_id` (version-4 UUID), `ts_utc` (ISO-8601), `project_id`, `task_id`, `task_title`, `tier` (0, 1, or 2), `stage` (integer 0 to 6), `oracle_type`, `mr_class`, `requirement_ids`, `oracle_name`, `outcome`, `counterexample`, `hypothesis_examples_tried`, `hypothesis_shrink_steps`, `stage_wall_clock_ms`, `mutation_kill_rate`, `surviving_mutants`, `vanilla_shadow_missed`, `false_positive_reason`, `arbiter_resolution`, `token_cost_usd`, `langfuse_trace_id`, and `notes`.
+7. THE Verification_MCP SHALL require `oracle_type` ∈ {PBT_INVARIANT, METAMORPHIC, ALLEN_TEMPORAL, RECTANGLE_ALGEBRA, SET_CONTAINMENT, BELNAP_BILATTICE, BOTTLENECK_SEMIRING, MUTATION_GATE, STAGE0_CONTRADICTION, ARBITER_DISPUTE, VANILLA_BASELINE}, `mr_class` ∈ {null, INVERTIVE, IDEMPOTENT, PERMUTATIVE, ADDITIVE, INCLUSIVE, DIFFERENTIAL}, and `outcome` ∈ {CAUGHT_BUG, PASSED, FALSE_POSITIVE, ARBITER_INVOKED, SPEC_DISPUTE}.
+8. THE Verification_MCP SHALL require `event_id`, `ts_utc`, `project_id`, `task_id`, `task_title`, `tier`, `stage`, `oracle_type`, `requirement_ids`, `oracle_name`, and `outcome` to be non-null, and every other field of criterion 6 to be present with an explicit null when the field has no value.
+9. IF an event has `outcome` CAUGHT_BUG and an `oracle_type` of PBT_INVARIANT, METAMORPHIC, ALLEN_TEMPORAL, RECTANGLE_ALGEBRA, SET_CONTAINMENT, BELNAP_BILATTICE, or BOTTLENECK_SEMIRING, THEN THE Verification_MCP SHALL reject the event unless `counterexample`, `hypothesis_examples_tried`, and `hypothesis_shrink_steps` are non-null.
+10. WHEN the vanilla comparison for a Tier 2 task completes, THE Verification_MCP SHALL append one per-task summary event with `oracle_type` VANILLA_BASELINE that contains every field of criterion 6 plus the comparison fields of Requirement 26 criterion 10, where the comparison fields are valid only on VANILLA_BASELINE events.
+11. FOR ALL valid Verification_Log events, serializing then parsing SHALL produce an event equal to the original (round-trip property).
+12. FOR ALL sequences of appends, the Verification_Log before each append SHALL be a byte prefix of the Verification_Log after that append (append-only invariant).
+
+### Requirement 26: Vanilla Baseline and Showcase_Report
+
+**User Story:** As a developer presenting the hardened pipeline, I want a like-for-like comparison against a conventional test suite on the same code, so that the report shows which bugs the hardened pipeline caught that vanilla testing would have missed.
+
+#### Acceptance Criteria
+
+1. WHEN a Tier 2 task finishes, THE Vanilla_Baseline_Agent SHALL write a test suite for the task using the same model and the same token budget as the Builder, working from requirements.md, design.md, and the implementation as they exist at the task's Pre_Fix_Snapshot commit.
+2. THE Vanilla_Baseline_Agent SHALL operate under an Information_Barrier, so that its readable inputs exclude the locked harness files, the property IR, hardened counterexamples and Hypothesis_Telemetry, the Verification_Log, the Gate_Status_File, Langfuse traces of the hardened pipeline, `DISPUTE_RESOLUTION.md`, and every file change made by the Arbiter_Agent.
+3. WHEN the Builder's first attempt on a Tier 2 task compiles and type-checks, THE Verification_MCP SHALL record that commit as the task's Pre_Fix_Snapshot.
+4. IF no Pre_Fix_Snapshot exists for a Tier 2 task, or the Vanilla_Baseline_Agent produces no runnable test suite within its token budget, THEN THE Verification_MCP SHALL append the VANILLA_BASELINE summary event with every vanilla comparison field set to null and the reason in `notes`.
+5. THE Verification_MCP SHALL run the vanilla test suite against the Pre_Fix_Snapshot of the task.
+6. THE Verification_MCP SHALL write the vanilla test suite and its run, coverage, and mutation results only under `verification/vanilla/<task_id>/`, outside `tests/properties/`, and exclude that directory from the hardened harness and hardened Mutation_Gate runs.
+7. THE PostTaskExec_Hook SHALL compute every Gate_Status_File status without reading vanilla results, so that a vanilla pass, failure, error, or timeout leaves the task's gate status unchanged.
+8. WHEN a hardened oracle logs a CAUGHT_BUG event, THE Verification_MCP SHALL set `vanilla_shadow_missed` to true when the hardened oracle fails on the Pre_Fix_Snapshot and every vanilla test passes on it, to false when the hardened oracle fails on the Pre_Fix_Snapshot and at least one vanilla test fails on it, and to null with the reason in `notes` in every other case (no Pre_Fix_Snapshot, vanilla suite not run or not completed, or hardened oracle passing on the Pre_Fix_Snapshot).
+9. THE Verification_MCP SHALL run the Mutation_Gate with the vanilla test suite on the same diff as the hardened Mutation_Gate run and record `vanilla_mutation_kill_rate` alongside the hardened kill rate.
+10. THE Verification_MCP SHALL record for each Tier 2 task the comparison fields `vanilla_test_count`, `vanilla_tests_passed`, `vanilla_tests_failed`, `vanilla_line_coverage_pct`, `vanilla_branch_coverage_pct`, `vanilla_mutation_kill_rate`, `vanilla_execution_time_ms`, `vanilla_test_type_breakdown` {`unit`, `integration`, `example_based`}, `vanilla_cost_usd`, `hardened_pbt_examples_tried`, `hardened_mutation_kill_rate`, `hardened_execution_time_ms`, `hardened_cost_usd`, and `pre_fix_snapshot`.
+11. WHEN `generate_showcase_report` runs, THE Verification_MCP SHALL write the Showcase_Report to `verification/log/summary_report.md`.
+12. THE Showcase_Report SHALL contain an executive summary, an aggregate table, and one table per Tier 2 task, each table with the columns Metric | Vanilla SDD | Hardened Pipeline and the rows tests executed, PBT examples, line coverage, branch coverage, mutation kill rate, bugs caught, false negatives, false positives, execution time, and cost, where bugs caught (hardened) is the count of CAUGHT_BUG events, bugs caught (vanilla) is the count of CAUGHT_BUG events with `vanilla_shadow_missed` false, vanilla false negatives is the count of CAUGHT_BUG events with `vanilla_shadow_missed` true, hardened false negatives is reported as "not measured", and hardened false positives is the count of FALSE_POSITIVE events.
+13. THE Showcase_Report SHALL break down bugs caught by tier, `oracle_type`, `mr_class`, stage, and requirement ID.
+14. THE Showcase_Report SHALL contain one section per caught bug with the shrunk counterexample, requirement mapping, stage, timing, and a "Would vanilla have caught this?" column derived from `vanilla_shadow_missed`.
+15. THE Showcase_Report SHALL list every Arbiter_Agent dispute with its resolution.
+16. THE Showcase_Report SHALL contain a Limitations section stating the number of tasks compared, that both arms used the same model and token budget, and that the results come from one project.
+17. THE Verification_MCP SHALL generate the Showcase_Report only from the Verification_Log and Langfuse cost data, using `token_cost_usd` from the Verification_Log for any LLM call with no Langfuse cost and writing "n/a" in each cost cell where neither source has a value.
+18. FOR ALL Verification_Logs and Langfuse cost data, generating the Showcase_Report twice from the same inputs SHALL produce byte-identical reports (determinism).
