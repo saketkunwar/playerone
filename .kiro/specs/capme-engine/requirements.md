@@ -9,8 +9,8 @@ Locked architecture decisions:
 - The only reused code is the vendored audio transport in `transport/`: VoiceGateway `say(text, key)`, `interrupt()`, and `on_transcript` delivering `Transcript(text, turn_seq, during_bot)`; the Pipecat pipeline Silero VAD → Whisper ASR → Kokoro TTS over SmallWebRTC; SpeechQueue with 0.6 s gap detection, barge-in, and dedupe by key; `is_stop_phrase()` and `is_digest_request()`; and on Android, BridgeRtcClient, VoiceCallService, the telecom integration, and the VoiceBridgeWebSocket ack/dedupe client. No other Bhasmasur code is used.
 - Language models are accessed through an LLM_Provider interface. Anthropic is the default implementation.
 - The Desktop_Client is a web app served by the CAPME backend.
-- The Jev_Classifier is an interface with Choice, Score, and Bool primitives. Version 1 uses local ONNX classifiers; a hosted Jev service is optional. Learning on safety and truth outputs is calibration only.
-- Voice intent classification runs on the backend. Affect estimation runs on the phone.
+- The Jev_Classifier is an interface that follows TypeSafe's Jev System One API (`/v1/systemone`: a state plus named typed questions). In development and in every test environment the only implementation is the `tev1` decision model served by local Ollama; a hosted Jev provider may be configured for production only. No classifier runs on the phone in v1; learning on safety and truth outputs is calibration only.
+- All classification runs on the backend. Affect estimation is split: sensor and timing components are computed on the phone by deterministic formulas; text-based components are computed by Jev_Core on the backend.
 - Cognitive modes are MODE_1_KINETIC, MODE_2_GLANCEABLE, and MODE_3_DEEP_AUDIT (KINETIC, GLANCEABLE, and DEEP_AUDIT for short). Device classes are MOBILE_PORTRAIT_TOUCH and DESKTOP_LANDSCAPE. A manual mode override takes precedence over auto-detection.
 - Hardened verification with a vanilla baseline comparison is a first-class deliverable (Requirements 24–26).
 
@@ -31,12 +31,12 @@ Subsystems by requirement:
 13. Deterministic mutation risk gate: risk tiering and approval routing for HITL_Proposals.
 14. Continuity_Ledger and Pin for Desk.
 15. Kinetic voice intent resolution.
-16. On-phone affect estimation and privacy perimeter.
+16. Affect estimation (split phone/backend) and privacy perimeter.
 17. Feedback routing and epistemic firewall.
 18. Layered self-evolution (L1–L5).
 19. Calibration question budget and preference reconciliation.
 20. Memory tiers.
-21. Jev_Classifier interface.
+21. Jev_Classifier interface and tev1 via Ollama.
 22. Desktop_Client.
 23. Security and secrets.
 24. Verification_MCP and task hooks.
@@ -49,7 +49,7 @@ Subsystems by requirement:
 - **Audio_Transport**: The vendored audio layer in `transport/audio/`, comprising VoiceGateway, the Pipecat pipeline (Silero VAD → Whisper ASR → Kokoro TTS over SmallWebRTC), SpeechQueue, HeuristicSummarizer, `is_stop_phrase()`, `is_digest_request()`, and the Android BridgeRtcClient, VoiceCallService, telecom integration, and VoiceBridgeWebSocket client.
 - **CAPME_Bridge**: The backend service that terminates client connections, sends and receives Wire_Protocol events, journals unacknowledged events, and calls the Audio_Transport.
 - **Desktop_Client**: The CAPME web application, served by the CAPME backend and running in a desktop browser, with Device_Class DESKTOP_LANDSCAPE.
-- **Android_App**: The CAPME Android application with Device_Class MOBILE_PORTRAIT_TOUCH. It hosts the Audio_Transport Android components, Jev_Edge_Local, the Affect_Estimator, and the Android Earcon_Engine.
+- **Android_App**: The CAPME Android application with Device_Class MOBILE_PORTRAIT_TOUCH. It hosts the Audio_Transport Android components, the Affect_Estimator, and the Android Earcon_Engine.
 - **LLM_Provider**: The backend interface through which CAPME requests streamed completions from a language model. Anthropic is the default implementation.
 - **CSP (Canonical Semantic Payload)**: The versioned JSON object the LLM emits for each response, containing epistemic, spoken, visual, provenance, claim, and proposal fields defined in Requirement 1.
 - **CSP_Pipeline**: The backend component that parses, validates, enriches (provenance splicing, Jev_Core classification, Belnap aggregation), and releases each CSP.
@@ -63,9 +63,10 @@ Subsystems by requirement:
 - **Device_Class**: The capability envelope of the rendering client: MOBILE_PORTRAIT_TOUCH or DESKTOP_LANDSCAPE.
 - **Mode_Detector**: The client-side component (Android_App and Desktop_Client) that determines Cognitive_Mode and Device_Class and reports them in `mode.state` events.
 - **Wire_Protocol**: The JSON envelope format and event catalogue exchanged between the CAPME_Bridge and clients, defined in Requirement 3.
-- **Jev_Classifier**: The classifier interface exposing Choice (one label from a closed set), Score (a calibrated probability in [0, 1]), and Bool (a thresholded Score) primitives. Version 1 implementations are local ONNX models.
-- **Jev_Core**: The backend Jev_Classifier instance that assigns claim derivations, span entailment probabilities, and proposal risk.
-- **Jev_Edge_Local**: The on-phone Jev_Classifier instance used by the Android_App, including by the Affect_Estimator.
+- **Jev_Classifier**: The classifier interface following TypeSafe's Jev System One API: one request carries a state object and named questions of type Choice (one option from a closed set, API type `choice`), Score (an ordered level scale, API type `score`), or Bool (yes/no probability, API type `noul`), and returns a probability for every option. The development and test implementation is `tev1` via local Ollama.
+- **Jev_Core**: The backend Jev_Classifier instance. It assigns claim derivations, span entailment probabilities, proposal risk, voice intent, feedback classification, and the text-based affect components.
+- **Ollama**: The local model server that hosts `tev1` and exposes the `/v1/systemone` endpoint, at `OLLAMA_HOST` (default `http://localhost:11434`).
+- **Tev1**: The `tev1` decision model (Together AI, 4B parameters, experimental) served by Ollama; the Jev_Classifier implementation for development and testing.
 - **ProvenanceSpan**: A provenance_ledger entry: span_id, source_title, byte_start, byte_end, verbatim text spliced from the source, and optional bi-temporal fields entity_key, claim_predicate, value, valid_from, valid_to (valid time), and recorded_at (transaction time).
 - **Allen_Verifier**: The deterministic component that computes Allen interval relations (the 13 relations <, >, m, mi, o, oi, s, si, d, di, f, fi, =) and their compositions.
 - **Belnap_Verifier**: The deterministic component that maps derivations to Belnap's four values (T true, F false, ⊥ neither, ⊤ both) and aggregates them with the knowledge-order join ⊕_k.
@@ -79,7 +80,7 @@ Subsystems by requirement:
 - **Critical_Scope**: A configured resource-scope pattern; any HITL_Proposal whose target_scope intersects a Critical_Scope is HIGH_CRITICAL.
 - **Continuity_Ledger**: The persistent record of deferred, pinned, approved, declined, and timed-out items that carries state from voice sessions to the desk.
 - **Voice_Intent_Resolver**: The backend component that classifies ASR Transcripts into CAPME actions.
-- **Affect_Estimator**: The Android_App component that estimates the user's affective-cognitive state from on-phone signals.
+- **Affect_Estimator**: The Android_App component that computes the sensor and timing components of the AffectEstimate on the phone with deterministic formulas.
 - **AffectEstimate**: The vector ⟨Arousal_phys, Frustration_ui, Urgency_task, Fatigue_cog⟩ ∈ [0, 1]⁴ produced by the Affect_Estimator, or null when no estimate is available.
 - **Feedback_Router**: The backend component that routes feedback events to the presentation-learning channel or the truth-calibration channel and applies the feedback scope.
 - **Policy_Evolution_Diff**: A reversible, logged record of one change to a learned presentation or salience policy, with a revert action.
@@ -413,23 +414,26 @@ Subsystems by requirement:
 12. WHEN the Voice_Intent_Resolver dispatches INLINE_FEEDBACK, THE Voice_Intent_Resolver SHALL pass the Transcript to the Feedback_Router for handling under Requirement 17.
 13. THE Voice_Intent_Resolver SHALL dispatch each Transcript within 150 ms at the 95th percentile, measured from Transcript arrival at the `VoiceGateway.on_transcript` callback to dispatch.
 
-### Requirement 16: On-Phone Affect Estimation and Privacy Perimeter
+### Requirement 16: Affect Estimation and Privacy Perimeter
 
-**User Story:** As a user, I want my physical and emotional state estimated on my phone and only a summary sent to the backend, so that CAPME adapts to me without collecting my raw sensor data.
+**User Story:** As a user, I want my physical state computed on my phone, only a summary sent to the backend, and my text read only from what I already send, so that CAPME adapts to me without collecting my raw sensor data.
 
 #### Acceptance Criteria
 
-1. THE Affect_Estimator SHALL run on the Android_App through Jev_Edge_Local and produce an AffectEstimate together with `confidence` ∈ [0, 1] and `updated_at` (epoch milliseconds).
+1. THE Affect_Estimator SHALL compute Arousal_phys, Fatigue_cog, and the timing, retry, and barge-in parts of Frustration_ui and Urgency_task on the Android_App from on-phone motion sensors, interaction timings, and retry and barge-in counts, using deterministic formulas defined in design.md with no classifier call, and produce an AffectEstimate together with `confidence` ∈ [0, 1] and `updated_at` (epoch milliseconds).
 2. WHILE a session is active, THE Affect_Estimator SHALL produce a new AffectEstimate at least once every 10 s, and THE Android_App SHALL send a `mode.state` event carrying it within 500 ms of its `updated_at`.
-3. THE Affect_Estimator SHALL compute each AffectEstimate only from on-phone motion sensors, interaction timings, retry and barge-in counts, and the user's last text input.
+3. THE Affect_Estimator SHALL produce each AffectEstimate within 15 ms at the 95th percentile on a reference device with a Snapdragon 7-series or newer system-on-chip.
 4. THE Android_App SHALL keep raw biometric, motion, and behavioural telemetry on the phone and transmit affect data only as the AffectEstimate with `confidence` and `updated_at` in the `affect` field of `mode.state` events.
 5. THE Android_App SHALL stream speech audio to the backend for ASR through the Audio_Transport, and this speech audio stream is outside the privacy perimeter of criterion 4.
-6. WHEN the Jev_Edge_Local semantic re-ask probability for the user's latest input is 0.75 or higher, THE Affect_Estimator SHALL increase Frustration_ui by 0.25, capped at 1.0.
-7. IF the `confidence` of an estimate is below 0.40, THEN THE Android_App SHALL send `affect` as null in the `mode.state` event.
-8. IF the latest AffectEstimate held by the backend has an `updated_at` more than 30 s before the current backend time, THEN THE CAPME SHALL treat the latest AffectEstimate as null.
-9. WHEN a skip signal (a stop-phrase or barge-in Transcript received during playback of a `bluf_headline`) is recorded as negative salience evidence, THE Feedback_Router SHALL scale the negative update weight by w_skip = max(0, 1 − Arousal_phys^1.5) using the latest AffectEstimate, and use w_skip = 1 when the latest AffectEstimate is null.
-10. THE Affect_Estimator SHALL produce each AffectEstimate within 15 ms at the 95th percentile on a reference device with a Snapdragon 7-series or newer system-on-chip.
-11. THE Mutation_Risk_Gate SHALL exclude the AffectEstimate from every input to `risk_tier` and `allowed_surfaces`, consistent with Requirement 13 criterion 5.
+6. IF the `confidence` of an estimate is below 0.40, THEN THE Android_App SHALL send `affect` as null in the `mode.state` event.
+7. WHEN a `text.input` event or a Transcript arrives, THE Jev_Core SHALL evaluate in one batched call the Bool `is_semantic_reask` and the Choice `message_stance` ∈ {VENTING, ASKING, DECIDING, EXPLICIT_STANCE_CMD}, with a state containing the new text and the previous 3 user inputs of the session.
+8. THE Jev_Core SHALL build the state of the criterion 7 call only from `text.input` payloads and ASR Transcripts that the CAPME_Bridge has received.
+9. WHEN the criterion 7 call returns, THE CAPME SHALL form the effective AffectEstimate from the latest phone AffectEstimate by adding 0.25 to Frustration_ui when the `is_semantic_reask` probability is 0.75 or higher, adding 0.30 to Frustration_ui when `message_stance` is VENTING, and adding 0.20 to Urgency_task when `message_stance` is DECIDING, capping each component at 1.0.
+10. IF the criterion 7 call returns an error or exceeds its call-site timeout, THEN THE CAPME SHALL use the latest phone AffectEstimate unchanged as the effective AffectEstimate.
+11. THE CAPME SHALL use the effective AffectEstimate as the latest AffectEstimate in every backend component.
+12. IF the latest AffectEstimate held by the backend has an `updated_at` more than 30 s before the current backend time, THEN THE CAPME SHALL treat the latest AffectEstimate as null.
+13. WHEN a skip signal (a stop-phrase or barge-in Transcript received during playback of a `bluf_headline`) is recorded as negative salience evidence, THE Feedback_Router SHALL scale the negative update weight by w_skip = max(0, 1 − Arousal_phys^1.5) using the latest AffectEstimate, and use w_skip = 1 when the latest AffectEstimate is null.
+14. THE Mutation_Risk_Gate SHALL exclude the AffectEstimate from every input to `risk_tier` and `allowed_surfaces`, consistent with Requirement 13 criterion 5.
 
 ### Requirement 17: Feedback Routing and Epistemic Firewall
 
@@ -502,10 +506,10 @@ Subsystems by requirement:
 6. THE CAPME SHALL store the Continuity_Ledger, CSP history, Policy_Evolution_Diff entries, staged policy changes, and the Wire_Protocol journal in Memory_Tier L3.
 7. THE CAPME SHALL store bi-temporal ProvenanceSpans, salience priors, and Jev_Core decision telemetry in Memory_Tier L4.
 8. THE CAPME SHALL assign each data item exactly one home Memory_Tier, and the backend read-only snapshot of Memory_Tier L2 data is a replica, not a home tier.
-9. THE CAPME SHALL complete reads and writes within these 95th-percentile latencies: backend Memory_Tier L1 within 5 ms, Memory_Tier L3 within 50 ms, and Memory_Tier L4 within 200 ms on the backend reference hardware defined in design.md; Android_App Memory_Tier L1 within 5 ms and Memory_Tier L2 within 20 ms on the reference device of Requirement 16 criterion 10.
+9. THE CAPME SHALL complete reads and writes within these 95th-percentile latencies: backend Memory_Tier L1 within 5 ms, Memory_Tier L3 within 50 ms, and Memory_Tier L4 within 200 ms on the backend reference hardware defined in design.md; Android_App Memory_Tier L1 within 5 ms and Memory_Tier L2 within 20 ms on the reference device of Requirement 16 criterion 3.
 10. WHEN a PersonalKnowledgeModel item is read or promoted between Memory_Tiers, THE PersonalKnowledgeModel SHALL apply the forgetting decay of Requirement 18 criterion 6 before returning or promoting the item.
 
-### Requirement 21: Jev_Classifier Interface
+### Requirement 21: Jev_Classifier Interface and tev1 via Ollama
 
 **User Story:** As a CAPME developer, I want one classifier interface with typed primitives, declared timeouts, and safe defaults, so that every classification is auditable and a classifier failure always falls back to the safe outcome.
 
@@ -517,13 +521,19 @@ Subsystems by requirement:
 4. THE Jev_Classifier SHALL attach `confidence` in [0, 1] and `model_version` to every result.
 5. WHEN a call carries a batch of questions over one input state, THE Jev_Classifier SHALL evaluate the batch in that single call and return one result per question in request order.
 6. IF a batch call returns an error or exceeds the call-site timeout, THEN THE calling component SHALL apply the call-site safe default to every question in the batch.
-7. THE Jev_Classifier SHALL use local ONNX models in version 1.
-8. WHERE a hosted Jev provider is configured, THE Jev_Classifier SHALL send calls to the hosted Jev provider.
-9. THE CAPME SHALL declare a timeout and a safe default for every Jev_Classifier call site.
-10. IF a Jev_Classifier call returns an error or exceeds the call-site timeout, THEN THE calling component SHALL apply the call-site safe default: Mutation_Risk_Gate → `risk_tier` HIGH_CRITICAL and `reversible` 0.0 (150 ms timeout); Voice_Intent_Resolver → matchers only (100 ms timeout within the 150 ms budget of Requirement 15 criterion 13); claim derivation → SPECULATIVE_EXTRAPOLATION; span entailment → probability 0.0, so the citation is removed under Requirement 11 criterion 2; `contains_pin_memo` → false; `pin_superseded_by_turn` → false; `behavior_contradicts_preference` → false; feedback classification under Requirement 17 criterion 3 → no policy change, the feedback recorded as unclassified, and no confirmation spoken or shown; Affect_Estimator → null AffectEstimate; and every call site with no timeout listed here uses the timeout declared for it in design.md.
-11. WHEN a Jev_Classifier call completes, THE CAPME SHALL log the decision to Memory_Tier L4 with a hash of the inputs, the outputs, `model_version`, and latency in milliseconds.
-12. THE calling component SHALL apply each Jev_Classifier result without waiting for the Memory_Tier L4 decision-log write of criterion 11 to complete.
-13. THE Jev_Classifier SHALL return classification results only, and deterministic code in the calling component SHALL make every threshold comparison and gate decision.
+7. WHERE `CAPME_ENV` is `dev` or `test`, THE Jev_Classifier SHALL send every call to Ollama's `/v1/systemone` endpoint at `OLLAMA_HOST` with model `tev1`.
+8. IF `CAPME_ENV` is `dev` or `test` and a hosted Jev provider is configured, THEN THE CAPME SHALL refuse to start and report the conflicting setting.
+9. WHERE `CAPME_ENV` is `prod`, THE Jev_Classifier SHALL use the provider and model named by `JEV_PROVIDER` and `JEV_MODEL`, defaulting to Ollama and `tev1`.
+10. THE Jev_Classifier SHALL map Bool to the API type `noul`, and SHALL normalize a Score answer from its level index s on an n-level scale to s / (n − 1) in [0, 1] before returning it.
+11. THE Jev_Classifier SHALL record `model_version` as the model name and the Ollama model digest.
+12. WHEN the CAPME backend starts, THE Jev_Classifier SHALL send a warm-up call to `tev1` with an Ollama keep-alive of at least 30 minutes, and THE CAPME_Bridge SHALL report the classifier as not ready until the warm-up call succeeds.
+13. WHILE the Jev_Classifier is not ready, THE calling component SHALL apply its call-site safe default without sending the call.
+14. IF Ollama is unreachable or `tev1` is not installed at startup, THEN THE CAPME SHALL start, report the Jev_Classifier as not ready with the reason, and apply call-site safe defaults until a retried warm-up (every 30 s) succeeds.
+15. THE CAPME SHALL declare a timeout and a safe default for every Jev_Classifier call site.
+16. IF a Jev_Classifier call returns an error or exceeds the call-site timeout, THEN THE calling component SHALL apply the call-site safe default: Mutation_Risk_Gate → `risk_tier` HIGH_CRITICAL and `reversible` 0.0 (150 ms timeout); Voice_Intent_Resolver → matchers only (100 ms timeout within the 150 ms budget of Requirement 15 criterion 13); claim derivation → SPECULATIVE_EXTRAPOLATION; span entailment → probability 0.0, so the citation is removed under Requirement 11 criterion 2; `contains_pin_memo` → false; `pin_superseded_by_turn` → false; `behavior_contradicts_preference` → false; feedback classification under Requirement 17 criterion 3 → no policy change, the feedback recorded as unclassified, and no confirmation spoken or shown; text-based affect components → phone AffectEstimate used unchanged; and every call site with no timeout listed here uses the timeout declared for it in design.md.
+17. WHEN a Jev_Classifier call completes, THE CAPME SHALL log the decision to Memory_Tier L4 with a hash of the inputs, the outputs, `model_version`, and latency in milliseconds.
+18. THE calling component SHALL apply each Jev_Classifier result without waiting for the Memory_Tier L4 decision-log write of criterion 17 to complete.
+19. THE Jev_Classifier SHALL return classification results only, and deterministic code in the calling component SHALL make every threshold comparison and gate decision.
 
 ### Requirement 22: Desktop_Client
 
@@ -600,6 +610,8 @@ Subsystems by requirement:
 31. THE Verification_MCP SHALL read its configuration from the environment variables `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`, `VERIFICATION_LOG_PATH`, and `VERIFICATION_PROJECT_ID`, and use `verification/log/verification_log.jsonl` when `VERIFICATION_LOG_PATH` is unset.
 32. IF `VERIFICATION_PROJECT_ID` is unset or empty, THEN THE Verification_MCP SHALL refuse to start and report the missing variable.
 33. THE Verification_MCP SHALL namespace every Verification_Log event and Langfuse trace by `VERIFICATION_PROJECT_ID`, so that any project can register the same server.
+34. THE Verifier_Compiler SHALL write tests that exercise Jev_Classifier behaviour to call `tev1` through local Ollama, and SHALL NOT replace `tev1` with a mock or recorded responses in those tests.
+35. WHERE a test targets deterministic code that consumes Jev_Classifier results (for example the Mutation_Risk_Gate, Belnap_Verifier, or Voice_Intent_Resolver dispatch logic), THE Verifier_Compiler MAY write that test to supply generated classifier results through the Jev_Classifier interface, so that the property holds for every possible classifier output.
 
 ### Requirement 25: Verification_Log Schema
 
@@ -644,3 +656,4 @@ Subsystems by requirement:
 16. THE Showcase_Report SHALL contain a Limitations section stating the number of tasks compared, that both arms used the same model and token budget, and that the results come from one project.
 17. THE Verification_MCP SHALL generate the Showcase_Report only from the Verification_Log and Langfuse cost data, using `token_cost_usd` from the Verification_Log for any LLM call with no Langfuse cost and writing "n/a" in each cost cell where neither source has a value.
 18. FOR ALL Verification_Logs and Langfuse cost data, generating the Showcase_Report twice from the same inputs SHALL produce byte-identical reports (determinism).
+19. THE Vanilla_Baseline_Agent SHALL follow the same Jev_Classifier test rules as Requirement 24 criteria 34 and 35 so that both arms test against `tev1`.
