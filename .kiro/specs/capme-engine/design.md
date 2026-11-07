@@ -2378,3 +2378,300 @@ run_mutation_gate(task_id, base, head, suite):
 Status mapping: mutmut `killed` → KILLED, `timeout` → TIMEOUT, `survived` and `suspicious` → SURVIVED, `skipped` excluded; Stryker `Killed`/`Timeout`/`Survived`/`NoCoverage` map directly, `CompileError` and `RuntimeError` are excluded (invalid mutants); PIT `KILLED`, `TIMED_OUT` → TIMEOUT, `SURVIVED`, `NO_COVERAGE`, `MEMORY_ERROR` → KILLED, `RUN_ERROR` excluded. Zero counted mutants gives `passed = false`, and the hook writes FAILED (Req 24.23). If a tool crashes, `run_mutation_gate` returns `ToolError` and the gate is FAILED.
 
 The vanilla arm runs the same function with `suite = "vanilla"` on the same `base` and `head` as the hardened run, and its kill rate is stored as `vanilla_mutation_kill_rate` (Req 26.9). The hardened suite never includes `verification/vanilla/` (Req 26.6).
+
+### Vanilla_Baseline_Agent run (Req 26.1–26.8, 26.19)
+
+The Vanilla_Baseline_Agent is a separate agent invocation with its own context; it never shares the Builder's session or transcript. Following V-1 it is hosted by the pipeline (`agents/vanilla.py`), because `run_vanilla_baseline` is called from the PostTaskExec command hook, which cannot start or await a Kiro sub-agent.
+
+```python
+# capme_verification/vanilla/runner.py
+class TestTypeBreakdown(BaseModel): unit: int; integration: int; example_based: int
+class VanillaRun(BaseModel):
+    completed: bool                      # suite collected >= 1 test and the run finished
+    test_count: int; passed: int; failed: int; errors: int
+    line_coverage_pct: float | None; branch_coverage_pct: float | None
+    execution_time_ms: int; breakdown: TestTypeBreakdown
+
+def run_vanilla_baseline(task_id: str, pre_fix_snapshot: str | None) -> VanillaOut | ToolError: ...
+```
+
+**Barrier view (Req 26.1, 26.2).** `vanilla/view.py` builds the agent's only readable tree:
+
+```
+git worktree add --detach /tmp/capme-vanilla-<task_id> <pre_fix_snapshot>
+remove from the worktree: tests/, verification/, .kiro/ (everything except the two files below)
+restore .kiro/specs/capme-engine/{requirements.md,design.md} from <pre_fix_snapshot>
+for each verification/arbiter/*/changes.patch, newest first: git apply -R --include=.kiro/specs/capme-engine/design.md
+```
+
+The view therefore holds `src/` (the implementation at the Pre_Fix_Snapshot), requirements.md, and design.md with every Arbiter_Agent edit reverted. If a reverse patch does not apply, the run stops with reason `arbiter edit not revertible` (null-fields event below). Excluded by construction: the locked harness and shared helpers (`tests/properties/`), the property IR (`verification/ir/`), hardened counterexamples and Hypothesis_Telemetry (`verification/runs/`), the Verification_Log, the Gate_Status_File, `DISPUTE_RESOLUTION.md`, and Arbiter changes to `tests/` (all of `tests/` is removed). The agent process and its test subprocesses run with `LANGFUSE_*`, `VERIFICATION_*`, and `ANTHROPIC_API_KEY` removed from their environment, so they cannot read hardened Langfuse traces.
+
+**Agent tools.** `read_file(path)` and `list_dir(path)` confined to the view root (paths are resolved and rejected if they leave it, including via symlinks); `write_test(path, content)` confined to `verification/vanilla/<task_id>/tests/`; `run_tests()`, which copies that directory into the view and runs the language command below, returning the runner output. There is no other shell or file access.
+
+**Model and budget (Req 26.1).** The loop uses `PipelineConfig.agent_model` (equal to `builder_model`, checked at startup) and stops when input plus output tokens reach `token_budget_per_task`. Model, budget, and tokens used are written to `verification/vanilla/<task_id>/run.json` and the summary event's `notes`.
+
+**Classifier rules (Req 26.19).** The agent prompt carries the same rules as Req 24.34 and 24.35: tests of Jev_Classifier behaviour call `tev1` through local Ollama, and tests of deterministic consumers may inject classifier results through the `JevClient` interface. The runner writes its own `verification/vanilla/<task_id>/tests/conftest.py` with only the session-scoped `tev1` warm-up fixture, so the vanilla arm never sees the locked hardened helpers.
+
+**Run, coverage, and outputs (Req 26.5, 26.6).** The suite is written once per task, the first time a Pre_Fix_Snapshot exists, and runs against that snapshot in the view. Coverage is measured on the source files the task changed between `refs/capme/snap/<task_id>/1/base` and the Pre_Fix_Snapshot; for more than one language, covered and total counts are summed before computing percentages.
+
+| Language | Runner | Coverage | Read from |
+|---|---|---|---|
+| Python | `pytest <vanilla tests> --junitxml=… --cov=<changed files> --cov-branch --cov-report=json` (pytest-cov) | line and branch | `coverage.json` `totals.covered_lines/num_statements`, `covered_branches/num_branches` |
+| TypeScript | `vitest run --dir <vanilla tests> --coverage.provider=v8 --coverage.reporter=json-summary` (@vitest/coverage-v8) | line and branch | `coverage-summary.json` `lines`, `branches` per changed file |
+| Kotlin | `./gradlew :app:testDebugUnitTest --tests 'capme.vanilla.<task_id>.*' :app:koverXmlReportDebug` (Kover) | line and branch | Kover XML `LINE` and `BRANCH` counters of changed classes |
+
+Everything goes under `verification/vanilla/<task_id>/`: `tests/`, `run.json`, `coverage.json`, `mutation.json`, `transcript.jsonl` (redacted). The vanilla Mutation_Gate run reruns on every attempt with that attempt's `base..head` (see Mutation_Gate). The hardened harness and hardened Mutation_Gate never read this directory.
+
+**Test-type breakdown.** Each collected test is classified once by a static scan of its source, first match wins:
+
+| Type | Rule |
+|---|---|
+| `integration` | marked `integration` (`@pytest.mark.integration`, a `describe`/class name containing "integration"), or uses an I/O boundary: HTTP or WebSocket client, `TestClient`, SQLite connection, `OllamaJevClient`, subprocess, or a real filesystem path outside `tmp_path` |
+| `example_based` | table-driven: `pytest.mark.parametrize`, `it.each`/`test.each`, Kotest `withData` or `forAll(row(…))` |
+| `unit` | every other test, including any property-based test the agent writes (their count is added to `notes`) |
+
+This is a heuristic and is stated as such in the Showcase_Report.
+
+**`vanilla_shadow_missed` (Req 26.8).** For each hardened CAUGHT_BUG event, the hook needs the oracle's outcome on the Pre_Fix_Snapshot. `vanilla/shadow.py` runs the current locked harness (files and hashes from `harness_hashes.json`) overlaid on a worktree of the Pre_Fix_Snapshot, once per task and harness hash set, and caches the per-oracle outcomes in `verification/runs/<task_id>/hardened_on_prefix/<hash>.json`. When the attempt's `head` equals the Pre_Fix_Snapshot, the attempt's own harness results are reused.
+
+```python
+def shadow_missed(prefix: str | None, vanilla: VanillaRun | None,
+                  hardened_on_prefix: Literal["PASSED", "FAILED", "ERROR"] | None) -> tuple[bool | None, str | None]:
+    if prefix is None:                              return None, "no Pre_Fix_Snapshot"
+    if vanilla is None or not vanilla.completed:    return None, "vanilla suite not run or not completed"
+    if hardened_on_prefix != "FAILED":              return None, f"hardened oracle {hardened_on_prefix or 'not run'} on Pre_Fix_Snapshot"
+    if vanilla.failed + vanilla.errors == 0:        return True, None    # every vanilla test passes
+    return False, None                                                   # at least one vanilla test fails
+```
+
+The second value goes into the event's `notes`.
+
+**Null-fields event (Req 26.4).** If there is no Pre_Fix_Snapshot, the barrier view cannot be built, or the agent ends its budget with no runnable suite (zero collected tests, or a collection error), the hook still appends the VANILLA_BASELINE summary event with every Req 26.10 comparison field null except `hardened_*` and `pre_fix_snapshot` where known, and the reason in `notes`.
+
+**Gate independence (Req 26.7).** The PostTaskExec flow computes the status from `oos`, `h`, and `m` only; `v` is used solely to build log events. A unit test runs `post` with the vanilla call patched to pass, fail, raise, and time out, and asserts the same Gate_Status_File content in all four cases.
+
+### Langfuse tracing (Req 24.8, 24.30, 23.8, 23.9)
+
+`langfuse_client.py` uses the official Langfuse Python SDK (OpenTelemetry-based, major version pinned in `src/pyproject.toml`; method names below are checked against the pinned version in the bootstrap task).
+
+```python
+def submit(settings: VerificationSettings, task_id: str, call: LlmCallTrace) -> str | None:
+    if not (settings.LANGFUSE_PUBLIC_KEY and settings.LANGFUSE_SECRET_KEY): return None    # 24.30
+    payload = redact_tree(call)                         # capme.security.redact.redact on every string (23.9)
+    trace_id = Langfuse.create_trace_id(seed=f"{settings.VERIFICATION_PROJECT_ID}:{task_id}:{call.call_id}")
+    def send():
+        with propagate_attributes(
+                tags=[f"stage:{call.stage}", f"task_id:{task_id}",
+                      f"project_id:{settings.VERIFICATION_PROJECT_ID}", f"agent:{call.agent}"],
+                session_id=f"{settings.VERIFICATION_PROJECT_ID}:{task_id}"):              # 24.33
+            with client.start_as_current_observation(as_type="generation", name=call.agent.lower(),
+                    trace_context={"trace_id": trace_id}, model=call.model,
+                    input=payload.input, output=payload.output,
+                    usage_details={"input": call.input_tokens, "output": call.output_tokens},
+                    cost_details={"total": call.cost_usd} if call.cost_usd is not None else None,
+                    metadata={"started_at": …, "ended_at": …, "call_id": call.call_id}): pass
+        client.flush()
+    ok = run_in_thread(send, timeout_s=10)              # False on timeout or any exception
+    return trace_id if ok and not exporter_errors() else None
+```
+
+- One trace per LLM call. The trace ID is derived from project, task, and call ID, so a resubmission updates the same trace instead of creating a duplicate.
+- The client is built with `host=LANGFUSE_HOST` when set (Req 23.10), and with `mask=redact_tree` as a second redaction layer inside the SDK.
+- `exporter_errors()` reads errors captured from the SDK's logger during the flush. A null return is recorded as `langfuse_trace_id: null` on the related event and the hook continues (Req 24.30). The reason (redacted) goes to stderr.
+- Builder LLM calls are made by Kiro and are not visible to the pipeline; traces cover the Verifier_Compiler, Vanilla_Baseline_Agent, and Arbiter_Agent calls.
+- `cost_usd` is computed from `price_per_mtok_usd` and recorded as the call's `token_cost_usd`, the fallback used by the Showcase_Report.
+
+### Verification_Log writer (Req 25)
+
+**Verification_Log event.** The schema is a pair of pydantic models. No field has a default, so a missing key fails validation, and nullable fields must be present with an explicit `null` (Req 25.8).
+
+```python
+# capme_verification/log/schema.py
+OracleType = Literal["PBT_INVARIANT", "METAMORPHIC", "ALLEN_TEMPORAL", "RECTANGLE_ALGEBRA", "SET_CONTAINMENT",
+                     "BELNAP_BILATTICE", "BOTTLENECK_SEMIRING", "MUTATION_GATE", "STAGE0_CONTRADICTION",
+                     "ARBITER_DISPUTE", "VANILLA_BASELINE", "JEV_EVAL"]
+MrClass   = Literal["INVERTIVE", "IDEMPOTENT", "PERMUTATIVE", "ADDITIVE", "INCLUSIVE", "DIFFERENTIAL"]
+Outcome   = Literal["CAUGHT_BUG", "PASSED", "FALSE_POSITIVE", "ARBITER_INVOKED", "SPEC_DISPUTE"]
+COUNTEREXAMPLE_TYPES = {"PBT_INVARIANT", "METAMORPHIC", "ALLEN_TEMPORAL", "RECTANGLE_ALGEBRA",
+                        "SET_CONTAINMENT", "BELNAP_BILATTICE", "BOTTLENECK_SEMIRING"}
+
+class VerificationEvent(BaseModel):                       # Req 25.6–25.8
+    model_config = ConfigDict(extra="forbid")
+    event_id: UUID4
+    ts_utc: AwareDatetime                                 # validator: UTC offset must be zero
+    project_id: Annotated[str, Field(min_length=1)]
+    task_id: str; task_title: str
+    tier: Literal[0, 1, 2]
+    stage: Annotated[int, Field(ge=0, le=6)]
+    oracle_type: OracleType
+    mr_class: MrClass | None
+    requirement_ids: list[str]
+    oracle_name: str
+    outcome: Outcome
+    counterexample: str | None
+    hypothesis_examples_tried: Annotated[int, Field(ge=0)] | None
+    hypothesis_shrink_steps: Annotated[int, Field(ge=0)] | None
+    stage_wall_clock_ms: Annotated[int, Field(ge=0)] | None
+    mutation_kill_rate: Annotated[float, Field(ge=0, le=1)] | None
+    surviving_mutants: list[Mutant] | None
+    vanilla_shadow_missed: bool | None
+    false_positive_reason: str | None
+    arbiter_resolution: Literal["SPEC_UPDATED", "TEST_UPDATED", "BOTH", "WONTFIX"] | None
+    token_cost_usd: Annotated[float, Field(ge=0)] | None
+    langfuse_trace_id: str | None
+    notes: str | None
+
+    @model_validator(mode="after")
+    def caught_bug_has_counterexample(self):              # Req 25.9
+        if self.outcome == "CAUGHT_BUG" and self.oracle_type in COUNTEREXAMPLE_TYPES:
+            require_non_null(self.counterexample, self.hypothesis_examples_tried, self.hypothesis_shrink_steps)
+        return self
+
+class VanillaComparison(BaseModel):                       # Req 26.10; all present, each may be null
+    vanilla_test_count: int | None; vanilla_tests_passed: int | None; vanilla_tests_failed: int | None
+    vanilla_line_coverage_pct: float | None; vanilla_branch_coverage_pct: float | None
+    vanilla_mutation_kill_rate: float | None; vanilla_execution_time_ms: int | None
+    vanilla_test_type_breakdown: TestTypeBreakdown | None; vanilla_cost_usd: float | None
+    hardened_pbt_examples_tried: int | None; hardened_mutation_kill_rate: float | None
+    hardened_execution_time_ms: int | None; hardened_cost_usd: float | None
+    pre_fix_snapshot: str | None
+
+class VanillaBaselineEvent(VerificationEvent, VanillaComparison):  # Req 25.10
+    oracle_type: Literal["VANILLA_BASELINE"]
+```
+
+`parse_event(d)` validates against `VanillaBaselineEvent` when `d["oracle_type"] == "VANILLA_BASELINE"` and against `VerificationEvent` otherwise; `extra="forbid"` rejects comparison fields on any other event type. The counterexample rule does not apply to JEV_EVAL, VANILLA_BASELINE, MUTATION_GATE, STAGE0_CONTRADICTION, or ARBITER_DISPUTE events. `notes` is free text, except on VANILLA_BASELINE and JEV_EVAL events, where it is a compact JSON object (keys given in those subsections) so the report can parse it.
+
+**Serialization.** `to_line(ev) = json.dumps(ev.model_dump(mode="json"), sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n"`. `model_dump` keeps `None` values, so nulls are written explicitly. `parse_event(json.loads(to_line(ev))) == ev` is the round-trip property (Req 25.11).
+
+**Append.**
+
+```python
+def append(raw: dict) -> UUID | ToolError:
+    try: ev = parse_event(redact_tree(raw))                        # redact, then validate (23.9, 25.4)
+    except ValidationError as e: return ToolError("SCHEMA", redact(str(e)))       # nothing written
+    data = to_line(ev).encode()
+    fd = os.open(log_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+    with flock(fd, LOCK_EX):
+        size = os.fstat(fd).st_size
+        if size and last_byte(log_path) != b"\n": return ToolError("LOG_TAIL_INCOMPLETE", …)   # never repair in place
+        ids = id_index.load(expected_size=size)                    # rebuilt by scanning the log if stale
+        if ev.event_id in ids: return ToolError("DUPLICATE_EVENT_ID", str(ev.event_id))        # 25.5
+        write_all(fd, data); os.fsync(fd)                          # one complete line (25.3)
+        id_index.add(ev.event_id, new_size=size + len(data))
+    return ev.event_id
+```
+
+- Every writer (MCP server, both hook processes, the eval runner) goes through this function. The exclusive `flock` on the log file serialises appends across processes, and `O_APPEND` puts every write at the end, so existing bytes are never touched (Req 25.1, 25.2, 25.12).
+- The ID index `<log>.ids` stores the log size it was built for and one `event_id` per line. It is rebuilt at process startup and, under the lock, whenever its recorded size differs from the log's current size (another process appended).
+- A log whose last byte is not a newline (a crash mid-write) is left untouched and further appends are refused until the user repairs it, because truncating would break the byte-prefix invariant.
+- `project_id` is always set by the writer from `VERIFICATION_PROJECT_ID`, overriding any value supplied by the caller (Req 24.33).
+
+### Arbiter_Agent (Req 24.9, 24.27, 24.28)
+
+The trigger and status transitions are in `arbitration_step` above: the third consecutive FAILED result of the same Tier 2 task writes ARBITRATING and calls `invoke_arbiter`. This subsection covers the agent itself.
+
+**Inputs.** `ArbiterIn.failure_history`: one `FailureRecord` per failed attempt since the last reset, with failing oracles, shrunk counterexamples, kill rate, and out-of-scope files. The agent can also read the whole repository: the task's harness, the property IR, requirements.md, design.md, the stubs, the Builder's implementation at the latest `head`, and earlier `DISPUTE_RESOLUTION.md` entries.
+
+**Tools.** `read_file`, `list_dir`, `run_harness()` (runs `run_locked_harness` on the latest `head` without logging), and `write_file(path, content)`, which accepts only paths under `tests/`, `.kiro/specs/capme-engine/design.md`, and `.kiro/specs/capme-engine/DISPUTE_RESOLUTION.md`. `src/` and requirements.md are never writable. The loop uses `agent_model` and `token_budget_per_task`.
+
+**Output.** The agent ends by calling `resolve(resolution, rationale)`. The pipeline then checks that the changed files match the resolution and rejects the result otherwise:
+
+| Resolution | Allowed changes (besides a new `DISPUTE_RESOLUTION.md` entry, which is required) | Next status |
+|---|---|---|
+| SPEC_UPDATED | design.md only | RERUN, failure count 0, harness regenerated on the rerun |
+| TEST_UPDATED | `tests/` only | RERUN, failure count 0, stored hashes replaced for the changed files under `tests/properties/` |
+| BOTH | design.md and `tests/` | RERUN, failure count 0, hashes replaced, then harness regenerated on the rerun |
+| WONTFIX | none | WAIVED |
+
+For BOTH, the regeneration from the updated design.md replaces the Arbiter's edits inside the task's harness directory; its edits elsewhere under `tests/` remain. **Flagged for review.**
+
+Each `DISPUTE_RESOLUTION.md` entry has a heading `## <task_id> <ts_utc>` followed by the resolution, the rationale, and the changed files. The pipeline writes `verification/arbiter/<task_id>/changes.patch` and `resolution.json`, then logs one event with `oracle_type` ARBITER_DISPUTE, `outcome` ARBITER_INVOKED, `stage` 6, `arbiter_resolution` set, and the changed files in `notes`. Only after that append succeeds does the status move from ARBITRATING to RERUN or WAIVED (Req 24.27, 24.28). A rejected result, an agent error, or a budget exhaustion without `resolve` leaves the status ARBITRATING.
+
+### Showcase_Report generator (Req 26.10–26.18)
+
+`generate_showcase_report(log_path)` reads exactly two inputs: the Verification_Log and `verification/log/langfuse_costs.json`. The cost snapshot is produced beforehand by `python -m capme_verification.report fetch-costs`, which queries Langfuse for the cost of every trace ID found in the log; if Langfuse is unavailable the snapshot is left as it was (or empty). The report never calls Langfuse itself, so the same inputs always produce the same bytes (Req 26.17, 26.18).
+
+**Determinism rules.**
+
+- Events are sorted by `(ts_utc, event_id)`; tasks by natural sort of `task_id` (`7.3` before `7.10`); breakdown keys alphabetically, with null shown as `none`.
+- Numbers use fixed formats: percentages and kill rates `f"{x * 100:.1f}%"`, times as integer milliseconds, costs `f"${x:.4f}"`, missing values `n/a`.
+- The only timestamp in the report is "Data through: <max ts_utc>". No generation time, host name, or path is printed.
+- Markdown cells escape `|` and newlines. The file is written with `write_json_atomic`'s lock-and-replace method to `verification/log/summary_report.md` (Req 26.11).
+
+**Comparison data.** Tier 2 tasks with at least one VANILLA_BASELINE event are "compared tasks". Each task's comparison fields come from its latest VANILLA_BASELINE event. That event's `notes` JSON has the keys `reason`, `model`, `token_budget`, `vanilla_tokens_used`, and `llm_calls: [{arm, agent, trace_id, token_cost_usd}]`.
+
+**Cost rule.** For each LLM call: `langfuse_costs[trace_id]` if present, else `token_cost_usd`, else no value. An arm's cost cell is the sum over its calls; it is `n/a` when no call has a value and is prefixed with `≥` when only some do.
+
+**Table rows (Req 26.12).** Columns `Metric | Vanilla SDD | Hardened Pipeline`:
+
+| Row | Vanilla SDD | Hardened Pipeline |
+|---|---|---|
+| tests executed | `vanilla_test_count` | distinct `oracle_name`s of stage 3 events |
+| PBT examples | `n/a` | `hardened_pbt_examples_tried` |
+| line coverage | `vanilla_line_coverage_pct` | not measured |
+| branch coverage | `vanilla_branch_coverage_pct` | not measured |
+| mutation kill rate | `vanilla_mutation_kill_rate` | `hardened_mutation_kill_rate` |
+| bugs caught | CAUGHT_BUG events with `vanilla_shadow_missed` false | CAUGHT_BUG events |
+| false negatives | CAUGHT_BUG events with `vanilla_shadow_missed` true | not measured |
+| false positives | not measured | FALSE_POSITIVE events |
+| execution time | `vanilla_execution_time_ms` | `hardened_execution_time_ms` |
+| cost | cost rule, `arm = vanilla` | cost rule, `arm = hardened` |
+
+The aggregate table sums counts, times, and costs over compared tasks and gives the unweighted mean of percentages and kill rates over tasks where the value is non-null.
+
+**Report sections, in order.**
+
+1. Executive summary: number of compared tasks, hardened bugs caught, vanilla false negatives, mean hardened and vanilla kill rates, number of waived tasks.
+2. Aggregate table, then one table per compared task.
+3. Bugs caught, broken down by `tier`, `oracle_type`, `mr_class`, `stage`, and requirement ID (an event with several requirement IDs counts once under each) (Req 26.13).
+4. One section per CAUGHT_BUG event: oracle name, shrunk counterexample in a fenced block, requirement IDs, stage, `stage_wall_clock_ms`, Hypothesis_Telemetry counts, and "Would vanilla have caught this?": `Yes` when `vanilla_shadow_missed` is false, `No` when true, `Unknown (<reason from notes>)` when null (Req 26.14).
+5. Arbiter disputes: every ARBITER_DISPUTE event with task, time, resolution, and changed files (Req 26.15).
+6. Waived tasks: tasks whose latest ARBITER_DISPUTE resolution is WONTFIX (Req 24.28).
+7. Limitations: the number of compared tasks; the model and token budget of each arm, read from `notes` (stating whether they were identical for every task); that all results come from the single project `project_id`; that hardened false negatives and hardened coverage are not measured; that Builder LLM cost is excluded from both arms; that the test-type breakdown is heuristic; and that Stage 0 path consistency can miss contradictions outside the pointisable subclass (Req 26.16).
+
+### Jev evaluation runner (Req 21.21–21.24)
+
+This subsection details the evaluation sets introduced in component 18. Where the two differ, this subsection governs: one file per question, with the question name taken from the file name.
+
+**Evaluation files.** `verification/jev_eval/<question>.jsonl`, one object per line:
+
+```json
+{"id": "risk_tier-017", "state": {"…": "…"}, "expected": "HIGH_CRITICAL", "notes": "rm -rf on a mounted volume"}
+```
+
+`id` is unique within the file; `state` is the Jev state passed to `evaluate`; `expected` is the label (a choice key, a score level, or a boolean); `notes` is free text or null. The `JevQuestion` definition comes from the production call-site registry, so the evaluation asks exactly the production question. A file with fewer than 50 lines makes that question degraded with reason `eval set too small` (Req 21.21).
+
+**Runner.** `python -m capme_verification.jev_eval [--force]` imports `capme.jev` at call time to reuse `OllamaJevClient` and the call-site question definitions. This is the second exception, after `capme.security.redact`, to the rule that the pipeline imports no `capme` module. **Flagged for review.** The backend's `jev/eval.py` calls the runner in-process at startup and after each warm-up.
+
+```
+run(force=False):
+  version = f"{model}@sha256:{digest}"                 # digest of the model entry in GET {OLLAMA_HOST}/api/tags
+  if not force and version == read("verification/jev_degraded.json").model_version: return
+  client.warm_up(); one discarded evaluate call       # excluded from latency
+  for question in sorted(files):
+      for ex in lines: t0 = monotonic(); r = evaluate(ex.state, {question: Q}, timeout_s=site timeout); lat.append(ms)
+                       on error or timeout: use the question's safe default as the answer
+      m = metrics(results)
+      degraded = m.accuracy < MIN_ACCURACY[question] or len(lines) < 50
+      log JEV_EVAL event; collect degraded
+  write_json_atomic("verification/jev_degraded.json", {...})
+```
+
+Ollama's `POST /api/show` does not return the model digest; `GET /api/tags` lists each local model with its `digest`, which is what `model_version` uses.
+
+**Metrics (`jev_eval/metrics.py`, pure functions).**
+
+| Metric | Definition |
+|---|---|
+| accuracy | share of examples whose prediction equals `expected`. Prediction: `top_choice` (Choice), the most probable level (Score), `probability_true ≥ t` (Bool, `t` = the production threshold, 0.95 for `reversible`, else 0.50), the derivation returned by the production code (claim derivation) |
+| Brier score | mean over examples of Σ_k (p_k − y_k)² over the answer classes; for Bool, (p − y)². Null for claim derivation, which yields no probability |
+| expected calibration error | confidence = probability of the predicted class; 10 equal-width bins on [0, 1] (last bin closed); ECE = Σ_b (n_b / N) · |accuracy_b − mean confidence_b|. Null for claim derivation |
+| p50, p95 latency | nearest-rank percentiles of per-example wall-clock milliseconds, after the warm-up call |
+
+The minimum accuracies are the table in component 18 ("Starting per-question minimum accuracy").
+
+**Outputs.**
+
+- `verification/jev_degraded.json`: `{model_version, data_through, questions: {<question>: {accuracy, minimum, n, degraded, reason}}, degraded: [<question>, …]}`. The backend reads it at startup; for each listed question, `callsites.call` returns the safe default instead of the classifier result, and `/api/status` lists the question as degraded (Req 21.23). If the file is missing or unparsable, the backend treats every question as degraded until a run completes, because that is the safe outcome.
+- One JEV_EVAL event per question per run (Req 21.24): `task_id = "jev_eval"`, `task_title = "Jev evaluation <model_version>"`, `tier` 2, `stage` 6, `oracle_name` = the question, `outcome` CAUGHT_BUG when degraded and PASSED otherwise, `requirement_ids` `["21.21", "21.22", "21.23"]`, `stage_wall_clock_ms` = the question's total run time, and `notes` = `{model_version, n, accuracy, brier, ece, p50_ms, p95_ms, minimum, degraded_reason}`. All other fields are null.
