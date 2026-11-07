@@ -353,7 +353,7 @@ Subsystems by requirement:
 1. WHEN a CSP contains a `hitl_proposal`, THE Jev_Core SHALL assign a `risk_tier` ∈ {NONE, LOW, MEDIUM, HIGH_CRITICAL} and a `reversible` probability in [0, 1].
 2. IF `reversible` is below 0.95, THEN THE Jev_Core SHALL raise the `risk_tier` to at least MEDIUM.
 3. IF the `target_scope` intersects any configured Critical_Scope, THEN THE Jev_Core SHALL set the `risk_tier` to HIGH_CRITICAL.
-4. IF the Jev_Core is unavailable or exceeds its 150 ms classification budget, THEN THE Mutation_Risk_Gate SHALL set the `risk_tier` to HIGH_CRITICAL.
+4. IF the Jev_Core is unavailable or exceeds its Requirement 21 timeout, THEN THE Mutation_Risk_Gate SHALL set the `risk_tier` to HIGH_CRITICAL.
 5. THE Jev_Core SHALL compute `risk_tier` and `reversible` from the HITL_Proposal fields only, so that the same HITL_Proposal yields the same `risk_tier` for every AffectEstimate, urgency, and mood input.
 6. THE Mutation_Risk_Gate SHALL route each HITL_Proposal by deterministic code with no model call.
 7. THE Mutation_Risk_Gate SHALL set `allowed_surfaces` in `hitl.request` to [DESKTOP_DIFF] for HIGH_CRITICAL, [VOICE, TAP, DESKTOP_DIFF] for MEDIUM and LOW, and [] for NONE.
@@ -412,7 +412,7 @@ Subsystems by requirement:
 10. IF the Voice_Intent_Resolver dispatches EXPAND_WHY, READ_SOURCE, or PIN_FOR_DESK while no CSP is active, or APPROVE_PROPOSAL while no HITL_Proposal is awaiting a decision, THEN THE Voice_Intent_Resolver SHALL speak a response of at most 8 words stating that nothing is pending and dispatch no action.
 11. WHEN the Voice_Intent_Resolver dispatches SET_MODE, THE Voice_Intent_Resolver SHALL pass the requested Cognitive_Mode to the Mode_Detector as a manual selection under Requirement 5 criterion 1.
 12. WHEN the Voice_Intent_Resolver dispatches INLINE_FEEDBACK, THE Voice_Intent_Resolver SHALL pass the Transcript to the Feedback_Router for handling under Requirement 17.
-13. THE Voice_Intent_Resolver SHALL dispatch each Transcript within 150 ms at the 95th percentile, measured from Transcript arrival at the `VoiceGateway.on_transcript` callback to dispatch.
+13. THE Voice_Intent_Resolver SHALL dispatch each Transcript within the dispatch budget at the 95th percentile, measured from Transcript arrival at the `VoiceGateway.on_transcript` callback to dispatch, where the dispatch budget is 800 ms WHERE `CAPME_ENV` is `dev` or `test` and 150 ms WHERE `CAPME_ENV` is `prod`.
 
 ### Requirement 16: Affect Estimation and Privacy Perimeter
 
@@ -429,11 +429,12 @@ Subsystems by requirement:
 7. WHEN a `text.input` event or a Transcript arrives, THE Jev_Core SHALL evaluate in one batched call the Bool `is_semantic_reask` and the Choice `message_stance` ∈ {VENTING, ASKING, DECIDING, EXPLICIT_STANCE_CMD}, with a state containing the new text and the previous 3 user inputs of the session.
 8. THE Jev_Core SHALL build the state of the criterion 7 call only from `text.input` payloads and ASR Transcripts that the CAPME_Bridge has received.
 9. WHEN the criterion 7 call returns, THE CAPME SHALL form the effective AffectEstimate from the latest phone AffectEstimate by adding 0.25 to Frustration_ui when the `is_semantic_reask` probability is 0.75 or higher, adding 0.30 to Frustration_ui when `message_stance` is VENTING, and adding 0.20 to Urgency_task when `message_stance` is DECIDING, capping each component at 1.0.
-10. IF the criterion 7 call returns an error or exceeds its call-site timeout, THEN THE CAPME SHALL use the latest phone AffectEstimate unchanged as the effective AffectEstimate.
-11. THE CAPME SHALL use the effective AffectEstimate as the latest AffectEstimate in every backend component.
-12. IF the latest AffectEstimate held by the backend has an `updated_at` more than 30 s before the current backend time, THEN THE CAPME SHALL treat the latest AffectEstimate as null.
-13. WHEN a skip signal (a stop-phrase or barge-in Transcript received during playback of a `bluf_headline`) is recorded as negative salience evidence, THE Feedback_Router SHALL scale the negative update weight by w_skip = max(0, 1 − Arousal_phys^1.5) using the latest AffectEstimate, and use w_skip = 1 when the latest AffectEstimate is null.
-14. THE Mutation_Risk_Gate SHALL exclude the AffectEstimate from every input to `risk_tier` and `allowed_surfaces`, consistent with Requirement 13 criterion 5.
+10. IF the latest phone AffectEstimate is null, THEN THE CAPME SHALL apply the text-based adjustments of criterion 9 to a zero vector with `confidence` 0.5, so that text evidence alone can raise Frustration_ui and Urgency_task while Arousal_phys and Fatigue_cog stay 0.
+11. IF the criterion 7 call returns an error or exceeds its call-site timeout, THEN THE CAPME SHALL use the latest phone AffectEstimate unchanged as the effective AffectEstimate.
+12. THE CAPME SHALL use the effective AffectEstimate as the latest AffectEstimate in every backend component.
+13. IF the latest AffectEstimate held by the backend has an `updated_at` more than 30 s before the current backend time, THEN THE CAPME SHALL treat the latest AffectEstimate as null.
+14. WHEN a skip signal (a stop-phrase or barge-in Transcript received during playback of a `bluf_headline`) is recorded as negative salience evidence, THE Feedback_Router SHALL scale the negative update weight by w_skip = max(0, 1 − Arousal_phys^1.5) using the latest AffectEstimate, and use w_skip = 1 when the latest AffectEstimate is null.
+15. THE Mutation_Risk_Gate SHALL exclude the AffectEstimate from every input to `risk_tier` and `allowed_surfaces`, consistent with Requirement 13 criterion 5.
 
 ### Requirement 17: Feedback Routing and Epistemic Firewall
 
@@ -530,10 +531,15 @@ Subsystems by requirement:
 13. WHILE the Jev_Classifier is not ready, THE calling component SHALL apply its call-site safe default without sending the call.
 14. IF Ollama is unreachable or `tev1` is not installed at startup, THEN THE CAPME SHALL start, report the Jev_Classifier as not ready with the reason, and apply call-site safe defaults until a retried warm-up (every 30 s) succeeds.
 15. THE CAPME SHALL declare a timeout and a safe default for every Jev_Classifier call site.
-16. IF a Jev_Classifier call returns an error or exceeds the call-site timeout, THEN THE calling component SHALL apply the call-site safe default: Mutation_Risk_Gate → `risk_tier` HIGH_CRITICAL and `reversible` 0.0 (150 ms timeout); Voice_Intent_Resolver → matchers only (100 ms timeout within the 150 ms budget of Requirement 15 criterion 13); claim derivation → SPECULATIVE_EXTRAPOLATION; span entailment → probability 0.0, so the citation is removed under Requirement 11 criterion 2; `contains_pin_memo` → false; `pin_superseded_by_turn` → false; `behavior_contradicts_preference` → false; feedback classification under Requirement 17 criterion 3 → no policy change, the feedback recorded as unclassified, and no confirmation spoken or shown; text-based affect components → phone AffectEstimate used unchanged; and every call site with no timeout listed here uses the timeout declared for it in design.md.
-17. WHEN a Jev_Classifier call completes, THE CAPME SHALL log the decision to Memory_Tier L4 with a hash of the inputs, the outputs, `model_version`, and latency in milliseconds.
-18. THE calling component SHALL apply each Jev_Classifier result without waiting for the Memory_Tier L4 decision-log write of criterion 17 to complete.
-19. THE Jev_Classifier SHALL return classification results only, and deterministic code in the calling component SHALL make every threshold comparison and gate decision.
+16. THE CAPME SHALL apply these Jev_Classifier call-site timeouts, configurable per environment: WHERE `CAPME_ENV` is `dev` or `test` — Mutation_Risk_Gate 1000 ms, Voice_Intent_Resolver 600 ms, and every other call site 1000 ms; WHERE `CAPME_ENV` is `prod` — Mutation_Risk_Gate 150 ms, Voice_Intent_Resolver 100 ms, and every other call site the value declared in design.md, each overridable by configuration.
+17. IF a Jev_Classifier call returns an error or exceeds the call-site timeout of criterion 16, THEN THE calling component SHALL apply the call-site safe default: Mutation_Risk_Gate → `risk_tier` HIGH_CRITICAL and `reversible` 0.0; Voice_Intent_Resolver → matchers only; claim derivation → SPECULATIVE_EXTRAPOLATION; span entailment → probability 0.0, so the citation is removed under Requirement 11 criterion 2; `contains_pin_memo` → false; `pin_superseded_by_turn` → false; `behavior_contradicts_preference` → false; feedback classification under Requirement 17 criterion 3 → no policy change, the feedback recorded as unclassified, and no confirmation spoken or shown; text-based affect components → phone AffectEstimate used unchanged.
+18. WHEN a Jev_Classifier call completes, THE CAPME SHALL log the decision to Memory_Tier L4 with a hash of the inputs, the outputs, `model_version`, and latency in milliseconds.
+19. THE calling component SHALL apply each Jev_Classifier result without waiting for the Memory_Tier L4 decision-log write of criterion 18 to complete.
+20. THE Jev_Classifier SHALL return classification results only, and deterministic code in the calling component SHALL make every threshold comparison and gate decision.
+21. THE CAPME SHALL maintain a labelled evaluation set for each Jev_Classifier question used in production code (at minimum `kinetic_voice_intent`, claim derivation, span entailment, `risk_tier`, `reversible`, `is_semantic_reask`, `message_stance`, `contains_pin_memo`, `pin_superseded_by_turn`, `behavior_contradicts_preference`, and feedback classification), with at least 50 labelled examples per question, stored under `verification/jev_eval/`.
+22. WHEN the model name or Ollama model digest of the Jev_Classifier changes, THE CAPME SHALL run every evaluation set of criterion 21 against the new model and record per question: accuracy, Brier score, expected calibration error, and p50 and p95 latency.
+23. IF the accuracy of a question on its evaluation set is below the per-question minimum declared in design.md, THEN THE CAPME SHALL apply that question's safe default in place of every classifier result for that question and report the question as degraded.
+24. THE CAPME SHALL record each evaluation run of criterion 22 in the Verification_Log as an event with `oracle_type` JEV_EVAL.
 
 ### Requirement 22: Desktop_Client
 
@@ -610,7 +616,7 @@ Subsystems by requirement:
 31. THE Verification_MCP SHALL read its configuration from the environment variables `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`, `VERIFICATION_LOG_PATH`, and `VERIFICATION_PROJECT_ID`, and use `verification/log/verification_log.jsonl` when `VERIFICATION_LOG_PATH` is unset.
 32. IF `VERIFICATION_PROJECT_ID` is unset or empty, THEN THE Verification_MCP SHALL refuse to start and report the missing variable.
 33. THE Verification_MCP SHALL namespace every Verification_Log event and Langfuse trace by `VERIFICATION_PROJECT_ID`, so that any project can register the same server.
-34. THE Verifier_Compiler SHALL write tests that exercise Jev_Classifier behaviour to call `tev1` through local Ollama, and SHALL NOT replace `tev1` with a mock or recorded responses in those tests.
+34. THE Verifier_Compiler SHALL write tests that exercise Jev_Classifier behaviour to call `tev1` through local Ollama, and SHALL NOT replace `tev1` with a mock or recorded responses in those tests, and SHALL warm `tev1` once per test session before the first classifier test so that cold-load time is excluded from latency measurements.
 35. WHERE a test targets deterministic code that consumes Jev_Classifier results (for example the Mutation_Risk_Gate, Belnap_Verifier, or Voice_Intent_Resolver dispatch logic), THE Verifier_Compiler MAY write that test to supply generated classifier results through the Jev_Classifier interface, so that the property holds for every possible classifier output.
 
 ### Requirement 25: Verification_Log Schema
@@ -625,7 +631,7 @@ Subsystems by requirement:
 4. IF an event fails the schema of this requirement, THEN THE `log_oracle_event` MCP_Tool SHALL reject the event and write no bytes to the Verification_Log.
 5. IF an event's `event_id` equals the `event_id` of an existing Verification_Log line, THEN THE `log_oracle_event` MCP_Tool SHALL reject the event and write no bytes to the Verification_Log.
 6. THE Verification_MCP SHALL require every event to contain the fields `event_id` (version-4 UUID), `ts_utc` (ISO-8601), `project_id`, `task_id`, `task_title`, `tier` (0, 1, or 2), `stage` (integer 0 to 6), `oracle_type`, `mr_class`, `requirement_ids`, `oracle_name`, `outcome`, `counterexample`, `hypothesis_examples_tried`, `hypothesis_shrink_steps`, `stage_wall_clock_ms`, `mutation_kill_rate`, `surviving_mutants`, `vanilla_shadow_missed`, `false_positive_reason`, `arbiter_resolution`, `token_cost_usd`, `langfuse_trace_id`, and `notes`.
-7. THE Verification_MCP SHALL require `oracle_type` ∈ {PBT_INVARIANT, METAMORPHIC, ALLEN_TEMPORAL, RECTANGLE_ALGEBRA, SET_CONTAINMENT, BELNAP_BILATTICE, BOTTLENECK_SEMIRING, MUTATION_GATE, STAGE0_CONTRADICTION, ARBITER_DISPUTE, VANILLA_BASELINE}, `mr_class` ∈ {null, INVERTIVE, IDEMPOTENT, PERMUTATIVE, ADDITIVE, INCLUSIVE, DIFFERENTIAL}, and `outcome` ∈ {CAUGHT_BUG, PASSED, FALSE_POSITIVE, ARBITER_INVOKED, SPEC_DISPUTE}.
+7. THE Verification_MCP SHALL require `oracle_type` ∈ {PBT_INVARIANT, METAMORPHIC, ALLEN_TEMPORAL, RECTANGLE_ALGEBRA, SET_CONTAINMENT, BELNAP_BILATTICE, BOTTLENECK_SEMIRING, MUTATION_GATE, STAGE0_CONTRADICTION, ARBITER_DISPUTE, VANILLA_BASELINE, JEV_EVAL}, `mr_class` ∈ {null, INVERTIVE, IDEMPOTENT, PERMUTATIVE, ADDITIVE, INCLUSIVE, DIFFERENTIAL}, and `outcome` ∈ {CAUGHT_BUG, PASSED, FALSE_POSITIVE, ARBITER_INVOKED, SPEC_DISPUTE}.
 8. THE Verification_MCP SHALL require `event_id`, `ts_utc`, `project_id`, `task_id`, `task_title`, `tier`, `stage`, `oracle_type`, `requirement_ids`, `oracle_name`, and `outcome` to be non-null, and every other field of criterion 6 to be present with an explicit null when the field has no value.
 9. IF an event has `outcome` CAUGHT_BUG and an `oracle_type` of PBT_INVARIANT, METAMORPHIC, ALLEN_TEMPORAL, RECTANGLE_ALGEBRA, SET_CONTAINMENT, BELNAP_BILATTICE, or BOTTLENECK_SEMIRING, THEN THE Verification_MCP SHALL reject the event unless `counterexample`, `hypothesis_examples_tried`, and `hypothesis_shrink_steps` are non-null.
 10. WHEN the vanilla comparison for a Tier 2 task completes, THE Verification_MCP SHALL append one per-task summary event with `oracle_type` VANILLA_BASELINE that contains every field of criterion 6 plus the comparison fields of Requirement 26 criterion 10, where the comparison fields are valid only on VANILLA_BASELINE events.
