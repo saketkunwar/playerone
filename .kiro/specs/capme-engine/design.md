@@ -49,6 +49,31 @@ These are additions the requirements do not forbid but do not name. Each is the 
 | Optional claim field `confidence` (computed by the pipeline; any LLM value discarded) | The "confidence values" in the truth-bearing state of Req 17.6 and 17.13 |
 | REST endpoints for pin, resolve, reconciliation accept/decline, policy revert, interactions, sources | Actions the Wire_Protocol catalogue does not carry (Req 14.5, 14.10, 17.12, 19.7, 19.8) |
 
+## Design Amendment A (supersedes conflicting text)
+
+Where any later section conflicts with this amendment or with requirements.md, requirements.md and this amendment win; detailed sections are updated during implementation.
+
+**Superseded design → current rule**
+
+| Superseded design | Current rule |
+|---|---|
+| V-1 agent loops inside `capme_verification` calling the Anthropic API | Verifier_Compiler, Builder, Vanilla_Baseline_Agent, and Arbiter_Agent are separate Kiro Agent_Steps; `capme_verification` and hooks make no LLM calls; no `ANTHROPIC_API_KEY` for verification (Req 24.34) |
+| `generate_locked_harness` | Verifier_Compiler Agent_Step writes the harness; `lock_harness` only hashes and locks it (Req 24.3, 24.19) |
+| `invoke_arbiter` | Arbiter_Agent Agent_Step edits files; `record_arbiter_resolution` validates and records (Req 24.9, 24.27–24.29) |
+| `agent_model == builder_model` | Three declared models, all different: `VERIFICATION_BUILDER_MODEL` = Claude Sonnet 5.5 (medium) for Builder and Vanilla_Baseline_Agent, `VERIFICATION_VERIFIER_MODEL` = GPT-5.6 Luna, `VERIFICATION_ARBITER_MODEL` = Claude Opus (Req 24.32, 24.35, 24.36) |
+| Vanilla run inside PostTaskExec | Vanilla suite written by its own Agent_Step after the build steps; then `run_vanilla_baseline` and the vanilla Mutation_Gate (Req 24.37, 24.38, 26.1) |
+| Arbiter BOTH keeps harness edits | BOTH discards Arbiter edits under `tests/properties/` and regenerates via a new Verifier_Compiler Agent_Step (Req 24.28) |
+| Langfuse traces per LLM call with token cost | One trace per Agent_Step and per deterministic stage; token/cost null unless Kiro exposes them (Req 24.8, 24.22) |
+| Claim downgrade on any low-entailment citation | Drop that citation and judge on the remaining ones; SPECULATIVE only if none remain (Req 11.2) |
+
+**Orchestration (Req 24.37, 24.39).** v1 uses Kiro spec tasks with the PreTaskExec/PostTaskExec hooks. Each Tier 2 feature is three tasks in order:
+
+1. (a) Write locked tests [Verifier model].
+2. (b) Implement [Builder model].
+3. (c) Write vanilla tests [Builder model].
+
+An arbiter task [Arbiter model] runs on demand after the third FAILED. The operator selects the model in Kiro's model picker per task; hooks cannot detect the model, so the log records the declared model. A `PreToolUse` hook denies writes under `tests/properties/` except during (a)-type tasks (Req 24.40). Migrating to Kiro Workflows later needs no requirement change (Req 24.39).
+
 ## Technology Stack
 
 | Area | Choice | Rationale |
