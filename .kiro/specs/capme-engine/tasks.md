@@ -12,30 +12,30 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
 
 ### Wave 0: Scaffold and verification bootstrap
 
-- [ ] 1. Scaffold the repository under `src/`
+- [x] 1. Scaffold the repository under `src/`
   - _Tier: 1_
   - _Requirements: 24.24, 24.30_
 
-  - [ ] 1.1 Create the Python packaging and directory layout
+  - [x] 1.1 Create the Python packaging and directory layout
     - `src/pyproject.toml` with packages `capme` and `capme_verification`, pinned deps (FastAPI, pydantic v2, aiosqlite, httpx, anthropic, mcp, Hypothesis, mutmut 2.5.x) and extra `dev`; empty package skeletons per design "Repository layout" and "Package layout"
     - Create `tests/unit/{python,desktop,android}`, `tests/properties/{python,desktop,android}`, and `verification/` subdirectories; `.venv` setup per design "Bootstrap order"
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 24.24, 24.30_
 
-  - [ ] 1.2 Create the empty Desktop_Client project in `src/desktop`
+  - [x] 1.2 Create the empty Desktop_Client project in `src/desktop`
     - Vite + React 18 + TypeScript 5 with `tsc`, eslint, vitest, fast-check, and StrykerJS pinned as devDependencies
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 22.1, 24.30_
 
-  - [ ] 1.3 Create the empty Android_App project in `src/android`
+  - [x] 1.3 Create the empty Android_App project in `src/android`
     - Namespace `com.example`, application id `ai.capme.android`, vendored `transport/audio/android` as an extra source set, stub `MainActivity` and `IncomingCallActivity`, Kotest and `pl.droidsonroids.pitest` (design "Android package constraint")
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 4.4, 4.10, 24.30_
 
-  - [ ] 1.4 Implement configuration, secrets loading, and redaction
+  - [x] 1.4 Implement configuration, secrets loading, and redaction
     - `capme/config.py` Settings and `capme/security/redact.py` (component 20); secrets from env or secrets file only; startup refusal on weak bearer token
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
@@ -46,48 +46,48 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 23.7, 23.11_
 
-- [ ] 2. Build the deterministic core of `capme_verification`
+- [x] 2. Build the deterministic core of `capme_verification`
   - _Tier: 1_
   - _Requirements: 24.1, 24.3, 24.4, 24.5, 24.7, 25.1_
 
-  - [ ] 2.1 Implement VerificationSettings and the Verification_Log schema and writer
+  - [x] 2.1 Implement VerificationSettings and the Verification_Log schema and writer
     - `config.py` (three distinct model env vars, `VERIFICATION_PROJECT_ID`), `log/schema.py`, `log/writer.py` with lock, tail check, and ID index (design "Verification_Log writer")
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 24.7, 24.32, 24.33, 24.35, 24.36, 24.41, 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.7, 25.8, 25.9, 25.11, 25.12_
 
-  - [ ] 2.2 Implement Tier_Registry sync and the Gate_Status_File
+  - [x] 2.2 Implement Tier_Registry sync and the Gate_Status_File
     - `tiers.py sync|lookup` parsing `_Tier:_`, `_Tags:_`, `_Stubs:_`, `_Requirements:_` lines; `gate_status.py` with `write_json_atomic`
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 24.12, 24.13, 24.14, 24.15_
 
-  - [ ] 2.3 Implement snapshots and the path-scope check
+  - [x] 2.3 Implement snapshots and the path-scope check
     - `snapshots.py` (base/head commits, `refs/capme/*`, temp worktrees, changed-line maps) and `scope.py` (V-2, V-6, `transport-layer` rule, `tests/properties/` writes)
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 4.10, 24.24, 24.40_
 
-  - [ ] 2.4 Implement `lock_harness` and `run_locked_harness`
+  - [x] 2.4 Implement `lock_harness` and `run_locked_harness`
     - `harness/hashes.py`, `harness/runner.py`, `harness/telemetry.py` for pytest, vitest, and Kotest; shared locked helpers (`capme-gate` Hypothesis profile and conftest that turns `tev1` skips into failures, `_telemetry.ts`, `CapmeProp.kt`)
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 24.3, 24.4, 24.30, 24.42, 25.9_
 
-  - [ ] 2.5 Implement the Python Mutation_Gate
+  - [x] 2.5 Implement the Python Mutation_Gate
     - `mutation/python_mutmut.py` and `mutation/normalize.py`; runs in a temp worktree, scoped to changed lines of `base..head` (V-3, V-4)
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 24.5, 24.23_
 
-  - [ ] 2.6 Implement the MCP server and the hook CLI
+  - [x] 2.6 Implement the MCP server and the hook CLI
     - `server.py` registering the tools built so far; `hook.py pre|post` with Tier 0/1/2 gates, pessimistic FAILED (V-5), and no LLM calls
     - Dispatch on tags: `locked-tests` tasks run `lock_harness`; `vanilla-tests` tasks leave gate status unchanged; parent tasks without a decimal ID are not gated
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 24.1, 24.11, 24.12, 24.15, 24.21, 24.22, 24.23, 24.25, 24.26, 24.34, 24.37, 24.39_
 
-  - [ ]* 2.7 Write unit tests for the verification core
+  - [x] 2.7 Write unit tests for the verification core
     - Cover registry misses, unparsable state files, scope violations, duplicate event IDs, and incomplete log tails
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
@@ -97,37 +97,37 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
   - _Tier: 1_
   - _Requirements: 24.1, 24.11, 24.21, 24.40_
 
-  - [ ] 3.1 Write MCP registration, hook files, and the first Tier_Registry
+  - [x] 3.1 Write MCP registration, hook files, and the first Tier_Registry
     - `.kiro/settings/mcp.json`, `.kiro/hooks/verification-pretask.json`, `.kiro/hooks/verification-posttask.json`, a PreToolUse hook that denies writes under `tests/properties/` unless the task is tagged `locked-tests`, `verification/pipeline.toml`; run `tiers sync`
     - Writing outside `src/` is allowed only here, because no hook is active yet
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 24.1, 24.11, 24.21, 24.40_
 
-- [ ] 4. Self-verification of the bootstrap pipeline
+- [x] 4. Self-verification of the bootstrap pipeline
   - _Tier: 2_
   - _Requirements: 23.8, 23.9, 23.11, 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.8, 25.11, 25.12_
 
-  - [ ] 4.1 (a) Write locked tests for redaction, Verification_Log writer, gate status, and path scope
+  - [x] 4.1 (a) Write locked tests for redaction, Verification_Log writer, gate status, and path scope
     - Harness for task 4.2; Properties 44, 45, 46
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 23.8, 23.9, 23.11, 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.8, 25.11, 25.12_
 
-  - [ ] 4.2 (b) Implement fixes until the bootstrap pipeline passes its locked harness and Mutation_Gate
+  - [x] 4.2 (b) Implement fixes until the bootstrap pipeline passes its locked harness and Mutation_Gate
     - _Tier: 2_
     - _Tags: verification-layer_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 23.8, 23.9, 23.11, 24.15, 24.24, 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.8, 25.11, 25.12_
 
-  - [ ]* 4.3 (c) Write vanilla tests for the bootstrap pipeline
+  - [x] 4.3 (c) Write vanilla tests for the bootstrap pipeline
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 23.11, 25.12_
 
-- [ ] 5. Checkpoint: Wave 0
+- [x] 5. Checkpoint: Wave 0
   - Run all gates and tests for the wave; ask the user if questions arise.
   - _Tier: 0_
   - _Model: Builder (Claude Sonnet 5.5)_

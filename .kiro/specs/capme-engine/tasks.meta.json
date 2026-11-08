@@ -55,6 +55,707 @@
         "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
         "timestamp": 1794119969967
       }
+    ],
+    "2.1 Implement VerificationSettings and the Verification_Log schema and writer": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120231948
+      },
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120264520
+      },
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120414147
+      }
+    ],
+    "2.2 Implement Tier_Registry sync and the Gate_Status_File": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120232022
+      },
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120421086
+      },
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120544637
+      }
+    ],
+    "2.3 Implement snapshots and the path-scope check": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120232089
+      },
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120549369
+      },
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120650953
+      }
+    ],
+    "2.4 Implement `lock_harness` and `run_locked_harness`": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120232191
+      },
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120656291
+      },
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794121129153
+      }
+    ],
+    "2.5 Implement the Python Mutation_Gate": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120232308
+      },
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794121129607
+      },
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794121670386
+      }
+    ],
+    "2.6 Implement the MCP server and the hook CLI": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120232524
+      },
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794121670806
+      },
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794122364670
+      }
+    ],
+    "3.1 Write MCP registration, hook files, and the first Tier_Registry": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120232601
+      },
+      {
+        "executionId": "04f1c5b8-c032-4293-8e29-87e20ee25722",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794122811644
+      }
+    ],
+    "4.1 (a) Write locked tests for redaction, Verification_Log writer, gate status, and path scope": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120232654
+      },
+      {
+        "executionId": "f447db37-30c5-4b1f-8e8d-83b5511ccc27",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794125737091
+      },
+      {
+        "executionId": "f447db37-30c5-4b1f-8e8d-83b5511ccc27",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794125968812
+      },
+      {
+        "executionId": "09f10c4d-a513-4c8e-be5a-b1f6d27cbea5",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794128876861
+      },
+      {
+        "executionId": "09f10c4d-a513-4c8e-be5a-b1f6d27cbea5",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794128971732
+      }
+    ],
+    "4.2 (b) Implement fixes until the bootstrap pipeline passes its locked harness and Mutation_Gate": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120232720
+      },
+      {
+        "executionId": "f447db37-30c5-4b1f-8e8d-83b5511ccc27",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794125977634
+      },
+      {
+        "executionId": "e4608317-87ce-437a-aa30-72645c1735a9",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794131257305
+      },
+      {
+        "executionId": "e4608317-87ce-437a-aa30-72645c1735a9",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794131916082
+      }
+    ],
+    "5. Checkpoint: Wave 0": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120232784
+      },
+      {
+        "executionId": "299ae870-db85-44e8-aa24-980ad7bf124a",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794133637848
+      },
+      {
+        "executionId": "299ae870-db85-44e8-aa24-980ad7bf124a",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794135562565
+      }
+    ],
+    "6.1 (a) Write locked tests for CSP models, validator, and stream scanner": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120232836
+      }
+    ],
+    "6.2 (b) Implement CSP models, validator, and stream scanner": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120232905
+      }
+    ],
+    "7.1 Implement L1, L3, and L4 storage": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120232965
+      }
+    ],
+    "8.1 (a) Write locked tests for the Wire_Protocol": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120233021
+      }
+    ],
+    "8.2 (b) Implement the Wire_Protocol": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120233080
+      }
+    ],
+    "9.1 Implement auth, bind resolution, TLS, and startup checks": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120233183
+      }
+    ],
+    "9.2 Implement the WebSocket server, sessions, REST handlers, and backend Mode_Detector": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120233251
+      }
+    ],
+    "10.1 (a) Write locked tests for Jev response mapping and call-site safe defaults": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120233304
+      }
+    ],
+    "10.2 (b) Implement the JevClient protocol, response mapping, and call-site registry": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120233367
+      }
+    ],
+    "10.4 Implement OllamaJevClient for `tev1`": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120233422
+      }
+    ],
+    "11.1 (a) Write locked tests for claim derivation and Belnap aggregation": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120233483
+      }
+    ],
+    "11.2 (b) Implement propositions, derivation, and Belnap_Verifier": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120233540
+      }
+    ],
+    "12.1 (a) Write locked tests for Allen relations and bi-temporal conflicts": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120233602
+      }
+    ],
+    "12.2 (b) Implement Allen_Verifier and conflict classification": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120233665
+      }
+    ],
+    "13.1 (a) Write locked tests for the Mutation_Risk_Gate": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120233720
+      }
+    ],
+    "13.2 (b) Implement the Mutation_Risk_Gate": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120233784
+      }
+    ],
+    "14.1 (a) Write locked tests for the Continuity_Ledger": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120233847
+      }
+    ],
+    "14.2 (b) Implement the Continuity_Ledger and desktop hydration": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120233912
+      }
+    ],
+    "15.1 Implement the LLMProvider protocol and AnthropicProvider": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120233971
+      }
+    ],
+    "15.2 Implement CSP_Pipeline orchestration": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120234035
+      }
+    ],
+    "16.1 Implement the TypeScript Mutation_Gate runner": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120234088
+      }
+    ],
+    "16.2 Implement the Desktop_Client wire session": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120234152
+      }
+    ],
+    "16.3 (a) Write locked tests for the TypeScript Graph_Pruner, Viewport_Verifier, and earcon dedupe": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120234217
+      }
+    ],
+    "16.4 (b) Implement the TypeScript Graph_Pruner, Viewport_Verifier, and earcon dedupe": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120234271
+      }
+    ],
+    "16.6 Implement the Presentation_Compiler and the desktop Render_Cells": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120234330
+      }
+    ],
+    "16.7 Implement the desktop Earcon_Engine": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120234389
+      }
+    ],
+    "16.8 Implement the HITL diff modal, ledger panel, and Spacebar approval": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120234436
+      }
+    ],
+    "16.9 Wire the text slice end to end": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120234504
+      }
+    ],
+    "17. Checkpoint: Wave 1": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120234554
+      }
+    ],
+    "18.1 Implement the vendor loader shim and voice configuration": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120234617
+      }
+    ],
+    "18.2 Implement the VoiceGateway adapter": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120234671
+      }
+    ],
+    "19.1 (a) Write locked tests for Voice_Intent_Resolver dispatch": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120234732
+      }
+    ],
+    "19.2 (b) Implement Voice_Intent_Resolver dispatch": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120234785
+      }
+    ],
+    "20.1 (a) Write locked tests for the Double_Confirmation_Dialogue": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120234850
+      }
+    ],
+    "20.2 (b) Implement the Double_Confirmation_Dialogue": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120234903
+      }
+    ],
+    "21.1 Implement KineticRenderer and wire voice turns": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120234966
+      }
+    ],
+    "21.2 Implement primary-node pulsing on the desktop": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120235017
+      }
+    ],
+    "22. Checkpoint: Wave 2": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120235083
+      }
+    ],
+    "23.1 Apply the `transport-layer` change to `VoiceBridgeWebSocket`": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120235136
+      }
+    ],
+    "23.2 Implement the Android WireSession": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120235199
+      }
+    ],
+    "24.1 Implement the Android Mode_Detector": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120235251
+      }
+    ],
+    "24.2 Implement the phone Affect_Estimator": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120235332
+      }
+    ],
+    "24.3 (a) Write locked tests for affect combination and the privacy perimeter": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120235388
+      }
+    ],
+    "24.4 (b) Implement affect combination and the privacy perimeter": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120235452
+      }
+    ],
+    "25.1 Implement the Kotlin Mutation_Gate runner": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120235504
+      }
+    ],
+    "25.2 Implement the Android Earcon_Engine": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120235568
+      }
+    ],
+    "25.3 (a) Write locked tests for the Kotlin compiler, Graph_Pruner, Viewport_Verifier, and earcon dedupe": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120235634
+      }
+    ],
+    "25.4 (b) Implement the Kotlin compiler, Graph_Pruner, Viewport_Verifier, and earcon dedupe": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120235700
+      }
+    ],
+    "25.6 Implement the Compose Render_Cells": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120235769
+      }
+    ],
+    "25.7 Wire the Android_App voice and session flow": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120235831
+      }
+    ],
+    "26. Checkpoint: Wave 3": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120235888
+      }
+    ],
+    "27.1 (a) Write locked tests for the epistemic firewall and L5 label filter": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120235951
+      }
+    ],
+    "27.2 (b) Implement the Feedback_Router and L5 label filter": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120236004
+      }
+    ],
+    "28.1 (a) Write locked tests for self-evolution bounds": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120236066
+      }
+    ],
+    "28.2 (b) Implement the L1 bandit, PKM forgetting curve, version retention, and question budget": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120236138
+      }
+    ],
+    "29.1 Implement L2 selection and salience updates with 30-day replay": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120236206
+      }
+    ],
+    "29.2 Implement L4 prompt versions, the regression suite, and L5 isotonic calibration": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120236269
+      }
+    ],
+    "29.3 Implement preference reconciliation and its REST actions": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120236367
+      }
+    ],
+    "29.4 Implement PersonalKnowledgeModel sync": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120236423
+      }
+    ],
+    "30.1 Implement the Jev evaluation runner": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120236485
+      }
+    ],
+    "31. Checkpoint: Wave 4": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120236547
+      }
+    ],
+    "32.1 (a) Write locked tests for vanilla independence and the shadow truth table": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120236606
+      }
+    ],
+    "32.2 (b) Implement `run_vanilla_baseline` and the vanilla Mutation_Gate run": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120236664
+      }
+    ],
+    "33.1 Implement Stage 0 and the red-state stub check": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120236717
+      }
+    ],
+    "33.2 Implement Langfuse tracing and the cost snapshot": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120236780
+      }
+    ],
+    "33.3 Implement `record_arbiter_resolution`": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120236839
+      }
+    ],
+    "34.1 (a) Write locked tests for the Showcase_Report generator": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120236899
+      }
+    ],
+    "34.2 (b) Implement the Showcase_Report generator": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120236955
+      }
+    ],
+    "35. Final checkpoint": [
+      {
+        "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794120237017
+      }
+    ],
+    "2.7 Write unit tests for the verification core": [
+      {
+        "executionId": "04f1c5b8-c032-4293-8e29-87e20ee25722",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794122404610
+      },
+      {
+        "executionId": "04f1c5b8-c032-4293-8e29-87e20ee25722",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794122805353
+      }
+    ],
+    "2. Build the deterministic core of `capme_verification`": [
+      {
+        "executionId": "04f1c5b8-c032-4293-8e29-87e20ee25722",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794122805426
+      }
+    ],
+    "4.3 (c) Write vanilla tests for the bootstrap pipeline": [
+      {
+        "executionId": "e4608317-87ce-437a-aa30-72645c1735a9",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794132364552
+      },
+      {
+        "executionId": "e4608317-87ce-437a-aa30-72645c1735a9",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794133372496
+      }
+    ],
+    "4. Self-verification of the bootstrap pipeline": [
+      {
+        "executionId": "e4608317-87ce-437a-aa30-72645c1735a9",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794133372589
+      }
     ]
   }
 }
