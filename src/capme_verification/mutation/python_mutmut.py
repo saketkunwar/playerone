@@ -21,6 +21,7 @@ from typing import Literal
 from capme_verification import snapshots
 from capme_verification.harness import hashes
 from capme_verification.harness.runner import (
+    PYTEST_PLUGIN,
     CommandResult,
     Executor,
     clean_env,
@@ -68,7 +69,7 @@ def suite_dir(task_id: str, suite: Literal["hardened", "vanilla"]) -> str:
 def runner_command(wt: Path, tests: str, suite: Literal["hardened", "vanilla"], seed: int) -> str:
     args = [sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider", "--rootdir", str(wt)]
     if suite == "hardened":
-        args += [f"--hypothesis-seed={seed}", "--hypothesis-profile=capme-gate"]
+        args += ["-p", PYTEST_PLUGIN, f"--hypothesis-seed={seed}", "--hypothesis-profile=capme-gate"]
     args.append(tests)
     return " ".join(shlex.quote(a) for a in args)
 

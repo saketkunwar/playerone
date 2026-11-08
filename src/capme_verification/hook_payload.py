@@ -31,17 +31,49 @@ def _first(obj: Any, paths: tuple[tuple[str, ...], ...]) -> str | None:
     return None
 
 
+_ID_PATHS: tuple[tuple[str, ...], ...] = (
+    ("task_id",),
+    ("taskId",),
+    ("task", "id"),
+    ("task", "taskId"),
+    ("task", "task_id"),
+    ("task_name",),
+)
+_FILE_PATHS: tuple[tuple[str, ...], ...] = (
+    ("tasks_file",),
+    ("tasksFilePath",),
+    ("spec_path",),
+    ("spec_name",),
+)
+
+
+def _task_id(data: Any) -> str | None:
+    """First candidate that starts with a decimal task ID (``4.1``, ``5.`` -> ``5``)."""
+    for path in _ID_PATHS:
+        value = _first(data, (path,))
+        m = _ID.match(value) if value else None
+        if m:
+            return m.group(1)
+    return None
+
+
+def _tasks_file(data: Any) -> str | None:
+    """First candidate path. Kiro sends ``spec_name`` as the absolute path of tasks.md;
+    a bare spec name (no path separator, not ``.md``) is not a file and is ignored."""
+    for path in _FILE_PATHS:
+        value = _first(data, (path,))
+        if value and (path != ("spec_name",) or "/" in value or value.endswith(".md")):
+            return value
+    return None
+
+
 def parse(text: str) -> HookPayload:
-    """Accept ``task_id``, ``taskId`` or ``task.id`` and ``tasks_file``, ``tasksFilePath``
-    or ``spec_path``. Unparsable input yields a payload with no task ID."""
+    """Accept Kiro's ``task_name`` (leading ID, e.g. ``4.1 (a) Write ...`` or ``5. Checkpoint``)
+    and ``spec_name`` (absolute path of tasks.md), plus the older spellings ``task_id``,
+    ``taskId``, ``task.id`` and ``tasks_file``, ``tasksFilePath``, ``spec_path``.
+    Unparsable input yields a payload with no task ID."""
     try:
         data = json.loads(text) if text.strip() else {}
     except ValueError:
         data = {}
-    raw_id = _first(
-        data,
-        (("task_id",), ("taskId",), ("task", "id"), ("task", "taskId"), ("task", "task_id")),
-    )
-    m = _ID.match(raw_id) if raw_id else None
-    tasks_file = _first(data, (("tasks_file",), ("tasksFilePath",), ("spec_path",)))
-    return HookPayload(task_id=m.group(1) if m else None, tasks_file=tasks_file)
+    return HookPayload(task_id=_task_id(data), tasks_file=_tasks_file(data))

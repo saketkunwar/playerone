@@ -218,3 +218,14 @@ def test_server_log_oracle_event_rejects_bad_event(repo: Path) -> None:
     res = asyncio.run(server.call_tool("log_oracle_event", {"event": {"x": 1}}))
     assert "SCHEMA" in str(res)
     assert not (repo / "log.jsonl").exists() or (repo / "log.jsonl").read_text() == ""
+
+
+def test_default_log_path_is_relative_to_the_repo_not_cwd(repo: Path, tmp_path: Path) -> None:
+    d = repo / "tests" / "properties" / "python" / "1.2"
+    d.mkdir(parents=True)
+    (d / "test_p.py").write_text("def test_x():\n    pass\n")
+    hook.pipeline.lock_harness(repo, "1.2")
+    assert pre(repo, "1.2") == 0
+    assert post(repo, "1.2") == 0
+    assert (repo / "verification" / "log" / "verification_log.jsonl").stat().st_size > 0
+    assert not (tmp_path / "verification").exists()  # the test's cwd (see conftest.py)

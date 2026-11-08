@@ -75,10 +75,12 @@ def read_json(path: str | os.PathLike[str]) -> Any:
         raise StateFileError(f"{target} cannot be parsed: {err.msg}") from None
 
 
-def read_gate_status(path: str | os.PathLike[str]) -> dict[str, dict[str, Any]]:
-    """Return ``{task_id: record}``. An absent file records no statuses (Req 24.15).
+def read_gate_status(path: str | os.PathLike[str]) -> Any:
+    """Return the stored document ``{"version": 1, "tasks": {task_id: record}}``.
 
-    Raises ``StateFileError`` naming the file when it exists but is unparsable (Req 24.14).
+    An absent file records no statuses and returns ``{}`` (Req 24.15). Raises
+    ``StateFileError`` naming the file when it exists but is unparsable or has the
+    wrong shape (Req 24.14).
     """
     try:
         data = read_json(path)
@@ -87,7 +89,7 @@ def read_gate_status(path: str | os.PathLike[str]) -> dict[str, dict[str, Any]]:
     tasks = data.get("tasks") if isinstance(data, dict) else None
     if not isinstance(tasks, dict) or not all(isinstance(v, dict) for v in tasks.values()):
         raise StateFileError(f"{path} cannot be parsed: expected an object with a 'tasks' mapping")
-    return {str(k): v for k, v in tasks.items()}
+    return data
 
 
 def status_of(records: dict[str, dict[str, Any]], task_id: str) -> str | None:

@@ -128,9 +128,17 @@ def append(raw: dict[str, Any], log_path: Path, project_id: str) -> UUID | ToolE
 
 
 class VerificationLogWriter:
-    """Writer bound to the configured log path and project ID."""
+    """Writer bound to the configured log path and project ID.
 
-    def __init__(self, settings: VerificationSettings) -> None:
+    Given a ``Path``, the project ID is read from ``VERIFICATION_PROJECT_ID``
+    (``KeyError`` naming it when unset; an empty value is rejected at append by the schema).
+    """
+
+    def __init__(self, settings: VerificationSettings | Path) -> None:
+        if isinstance(settings, Path):
+            self.log_path = settings
+            self.project_id = os.environ["VERIFICATION_PROJECT_ID"]
+            return
         self.log_path = settings.VERIFICATION_LOG_PATH
         self.project_id = settings.VERIFICATION_PROJECT_ID
 

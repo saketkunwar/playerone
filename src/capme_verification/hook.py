@@ -25,7 +25,6 @@ from capme_verification.config import SettingsError, VerificationSettings, load_
 from capme_verification.gate_status import (
     BLOCKING_STATES,
     StateFileError,
-    read_gate_status,
     read_json,
     status_of,
     write_json_atomic,
@@ -98,6 +97,23 @@ def write_state(repo: Path, task_id: str, state: Mapping[str, Any]) -> None:
     write_json_atomic(_state_path(repo, task_id), dict(state))
 
 
+def _gate_records(path: Path) -> dict[str, dict[str, Any]]:
+    """``{task_id: record}`` from the Gate_Status_File; ``{}`` when absent.
+
+    Reads the file itself, so it does not depend on the shape that
+    ``gate_status.read_gate_status`` returns. Raises ``StateFileError`` when the file
+    exists but is not ``{"tasks": {id: object}}``.
+    """
+    try:
+        data = read_json(path)
+    except FileNotFoundError:
+        return {}
+    tasks = data.get("tasks") if isinstance(data, dict) else None
+    if not isinstance(tasks, dict) or not all(isinstance(v, dict) for v in tasks.values()):
+        raise StateFileError(f"{path} cannot be parsed: expected an object with a 'tasks' mapping")
+    return {str(k): v for k, v in tasks.items()}
+
+
 def _write_status(
     repo: Path,
     task_id: str,
@@ -109,7 +125,7 @@ def _write_status(
 ) -> None:
     """Replace one task record, keeping the other records (Req 24.15)."""
     path = repo / GATE_STATUS_PATH
-    records = read_gate_status(path)
+    records = _gate_records(path)
     old = records.get(task_id, {})
     cons = old.get("consecutive_failures", 0) if consecutive is None else consecutive
     records[task_id] = {
@@ -154,7 +170,7 @@ def run_pre(repo: Path, payload: hook_payload.HookPayload, env: Mapping[str, str
         return 0
     try:
         reg = load_registry(repo / REGISTRY_PATH)
-        gs = read_gate_status(repo / GATE_STATUS_PATH)
+        gs = _gate_records(repo / GATE_STATUS_PATH)
     except StateFileError as err:
         print(str(err), file=sys.stderr)
         return 2
@@ -434,7 +450,7 @@ def run_post(
     except Exception as exc:  # noqa: BLE001 - the hook must always record a status
         status, failing, reason = "FAILED", [], f"unexpected {type(exc).__name__}"
         print(f"gate error: {type(exc).__name__}")
-    prev = read_gate_status(repo / GATE_STATUS_PATH).get(task_id, {})
+    prev = _gate_records(repo / GATE_STATUS_PATH).get(task_id, {})
     pc = prev.get("consecutive_failures", 0)
     cons = (pc if isinstance(pc, int) else 0) + 1 if status == "FAILED" else 0
     final = status
@@ -455,7 +471,7 @@ def _post_gate(
         return "FAILED", [], "no pre-task snapshot (base)"
     paths = sorted(snapshots.changed_paths(repo, base, head))
     locked = LOCKED in tags
-    oos = ([p for p in paths if not p.startswith("tests/properties/")] if locked
+    oos = ([p for p in paths if not scope.is_exempt(p) and not p.startswith("tests/properties/")] if locked
            else scope.out_of_scope(paths, tags))
     if oos:
         print("out-of-scope files:")
@@ -477,6 +493,7 @@ def _post_gate(
             settings = load_settings(env)
         except SettingsError as err:
             return "FAILED", [], f"settings: {err}"
+        settings.VERIFICATION_LOG_PATH = repo / settings.VERIFICATION_LOG_PATH  # relative to the repo, not cwd
         ok, failing, why = _tier2_gate(
             repo, settings, entry, task_id, attempt, state, base, head, oos, executor)
         if why:

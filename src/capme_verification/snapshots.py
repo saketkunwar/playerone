@@ -18,6 +18,13 @@ from typing import Literal
 REF_ROOT = "refs/capme"
 PIPELINE_OWNED_PATHS: tuple[str, ...] = ("verification/", "tests/properties/", ".kiro/")
 
+# Tool-generated cache artifacts: never part of a snapshot or of a changed-path list.
+ARTIFACT_DIRS: tuple[str, ...] = ("__pycache__", ".pytest_cache", ".hypothesis")
+ARTIFACT_SUFFIXES: tuple[str, ...] = (".pyc", ".pyo")
+_ARTIFACT_EXCLUDES: tuple[str, ...] = (
+    *(f":(exclude,glob)**/{d}/**" for d in ARTIFACT_DIRS),
+    *(f":(exclude,glob)**/*{x}" for x in ARTIFACT_SUFFIXES),
+)
 _IDENTITY = {
     "GIT_AUTHOR_NAME": "capme",
     "GIT_AUTHOR_EMAIL": "capme@localhost",
@@ -25,6 +32,13 @@ _IDENTITY = {
     "GIT_COMMITTER_EMAIL": "capme@localhost",
 }
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+
+
+def is_artifact(path: str) -> bool:
+    """True for bytecode and test-tool cache files (``__pycache__/``, ``*.pyc``, ``.pytest_cache/``,
+    ``.hypothesis/``), at any depth."""
+    parts = path.replace("\\", "/").split("/")
+    return bool(set(parts[:-1]) & set(ARTIFACT_DIRS)) or parts[-1].endswith(ARTIFACT_SUFFIXES)
 
 
 class GitError(RuntimeError):
@@ -108,7 +122,8 @@ def take(repo: Path, label: str) -> str:
 
     Uses a private index; the user's index, branch and files are unchanged.
     Tracked and untracked files are included (honouring .gitignore), and the
-    pipeline-owned paths are added even if ignored.
+    pipeline-owned paths are added even if ignored. Bytecode and test-tool caches
+    (``is_artifact``) are never added.
     """
     repo = Path(repo)
     head = resolve(repo, "HEAD")
@@ -119,10 +134,10 @@ def take(repo: Path, label: str) -> str:
     try:
         if head is not None:
             _git(repo, "read-tree", head, env=env)
-        _git(repo, "add", "-A", env=env)
+        _git(repo, "add", "-A", "--", ".", *_ARTIFACT_EXCLUDES, env=env)
         owned = [p for p in PIPELINE_OWNED_PATHS if (repo / p).exists()]
         if owned:
-            _git(repo, "add", "-f", "--", *owned, env=env)
+            _git(repo, "add", "-f", "--", *owned, *_ARTIFACT_EXCLUDES, env=env)
         tree = _git(repo, "write-tree", env=env).stdout.strip()
         parents = ["-p", head] if head is not None else []
         return _git(
@@ -196,7 +211,8 @@ def changed_lines(repo: Path, base: str, head: str) -> dict[str, set[int]]:
 
 
 def changed_paths(repo: Path, base: str, head: str) -> set[str]:
-    """Every path touched by ``base..head``: old and new path of renames, and deletions."""
+    """Every path touched by ``base..head``: old and new path of renames, and deletions.
+    Cache artifacts (``is_artifact``) are left out."""
     out = _git(
         Path(repo), "diff", "--name-status", "-M", "-z", "--no-color", base, head
     ).stdout
@@ -212,4 +228,4 @@ def changed_paths(repo: Path, base: str, head: str) -> set[str]:
             if fields[i + 1]:
                 paths.add(fields[i + 1])
             i += 2
-    return paths
+    return {p for p in paths if not is_artifact(p)}

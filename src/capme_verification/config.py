@@ -8,10 +8,14 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Literal, Self
+from typing import Any, Literal, Self
 
 from pydantic import SecretStr, ValidationError, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
 
 DEFAULT_LOG_PATH = Path("verification/log/verification_log.jsonl")
 
@@ -35,6 +39,18 @@ class VerificationSettings(BaseSettings):
     VERIFICATION_BUILDER_MODEL: str
     VERIFICATION_VERIFIER_MODEL: str
     VERIFICATION_ARBITER_MODEL: str
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """Read only the mapping given to the constructor, never ``os.environ``."""
+        return (init_settings,)
 
     @field_validator("VERIFICATION_LOG_PATH", mode="before")
     @classmethod
@@ -95,13 +111,16 @@ def _describe(err: ValidationError) -> str:
 def load_settings(env: Mapping[str, str] | None = None) -> VerificationSettings:
     """Build settings from ``env`` (default ``os.environ``).
 
+    Only the mapping passed in is read; ``os.environ`` is consulted only when
+    ``env`` is None.
+
     Raises ``SettingsError`` naming the missing variable or the failed condition.
     The caller refuses to start (MCP server exit 1, PreTaskExec_Hook exit 2).
     """
     source = os.environ if env is None else env
     names = VerificationSettings.model_fields.keys()
-    values = {k: source[k] for k in names if k in source}
+    values: dict[str, Any] = {k: source[k] for k in names if k in source}
     try:
-        return VerificationSettings.model_validate(values)
+        return VerificationSettings(**values)
     except ValidationError as err:
         raise SettingsError(_describe(err)) from None

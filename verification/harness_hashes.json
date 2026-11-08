@@ -1,0 +1,9 @@
+{
+  "4.2": [
+    {
+      "path": "tests/properties/python/4.2/test_task_4_2.py",
+      "sha256": "69f6eba67c47752d85c71ed9eb4a23c7a0af9b7fc52def78411515f2f12d025c"
+    }
+  ],
+  "_shared": []
+}

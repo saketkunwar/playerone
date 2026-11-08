@@ -5,7 +5,8 @@ vitest and Kotest harnesses with the recorded seed, and reads telemetry and JUni
 ``OracleResult``s. A tampered harness still runs, but ``passed`` is then false. No LLM calls.
 
 Deviations from the design text, both forced by the tooling:
-  * The locked ``conftest.py`` is itself the pytest plugin, so no ``-p capme_telemetry`` is passed.
+  * ``-p capme_verification.pytest_capme`` registers the Hypothesis profiles and writes telemetry.
+    A locked ``conftest.py`` (shared helper), when present, takes over telemetry from it.
   * A task ID such as ``2.4`` becomes ``2_4`` in a Kotlin ``--tests`` filter, because a dot would
     be read as a package separator.
 """
@@ -31,6 +32,8 @@ STRIPPED_ENV_PREFIXES: tuple[str, ...] = ("LANGFUSE_", "VERIFICATION_")
 STRIPPED_ENV_NAMES: frozenset[str] = frozenset({"ANTHROPIC_API_KEY"})
 DEFAULT_TIMEOUT_S = 1800
 _TAIL = 2000
+# Registers the Hypothesis profiles before pytest parses --hypothesis-profile; writes telemetry.
+PYTEST_PLUGIN = "capme_verification.pytest_capme"
 
 TEMPLATES: dict[str, str] = {
     "tests/properties/python/conftest.py": "conftest.py.tmpl",
@@ -118,6 +121,7 @@ def clean_env(extra: dict[str, str]) -> dict[str, str]:
         k: v for k, v in os.environ.items()
         if k not in STRIPPED_ENV_NAMES and not k.startswith(STRIPPED_ENV_PREFIXES)
     }
+    env["PYTHONDONTWRITEBYTECODE"] = "1"  # no __pycache__ in the harness or worktrees
     env.update(extra)
     return env
 
@@ -133,7 +137,7 @@ def command_for(
     if language == "python":
         return ([
             sys.executable, "-m", "pytest", str(d), "-p", "no:cacheprovider",
-            "--rootdir", str(wt), f"--hypothesis-seed={seed}", "--hypothesis-profile=capme-gate",
+            "-p", PYTEST_PLUGIN, "--rootdir", str(wt), f"--hypothesis-seed={seed}", "--hypothesis-profile=capme-gate",
             f"--junitxml={junit}", "-q",
         ], wt)
     if language == "typescript":
