@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "CAPME verification post-task gate",
+      "trigger": "PostTaskExec",
+      "description": "Runs the deterministic gate after a task and records PASSED/FAILED (Req 24.21)",
+      "action": {
+        "type": "command",
+        "command": ".venv/bin/python -m capme_verification.hook post",
+        "timeout": 1800
+      }
+    }
+  ]
+}

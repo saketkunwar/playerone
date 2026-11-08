@@ -1,0 +1,14 @@
+# PipelineConfig (design "Configuration"). No secrets. Env var names live in .kiro/settings/mcp.json.
+# agent_model must equal builder_model (Req 26.1).
+builder_model = "claude-sonnet-5.5-medium"
+agent_model = "claude-sonnet-5.5-medium"
+# ASSUMPTION: no requirement fixes this value; applied to the Builder declaration and the vanilla arm.
+token_budget_per_task = 200000
+mutation_threshold = 0.85
+
+[hook_timeouts_s]
+pre = 900
+post = 1800
+
+# NOT YET MEASURED: add [price_per_mtok_usd] entries as "model" = [input, output] when prices are confirmed.
+[price_per_mtok_usd]

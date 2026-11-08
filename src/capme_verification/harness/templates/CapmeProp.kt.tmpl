@@ -1,0 +1,108 @@
+// LOCKED shared helper for the CAPME property harness. Do not edit.
+// capmeCheck wraps Kotest checkAll with 200 iterations and the recorded seed, and appends one
+// telemetry line per property to $CAPME_TELEMETRY_PATH. The seed comes from the CAPME_SEED
+// environment variable or the capme.seed system property. Kotest version is pinned in Gradle.
+package capme.properties
+
+import io.kotest.property.Arb
+import io.kotest.property.PropertyContext
+import io.kotest.property.PropTestConfig
+import io.kotest.property.checkAll
+import java.io.File
+
+private const val MARKER = "[REDACTED]"
+
+private fun capmeSeed(): Long? =
+    (System.getenv("CAPME_SEED") ?: System.getProperty("capme.seed"))?.trim()?.toLongOrNull()
+
+private fun jsonString(s: String): String {
+    val sb = StringBuilder("\"")
+    for (c in s) {
+        when {
+            c == '"' -> sb.append("\\\"")
+            c == '\\' -> sb.append("\\\\")
+            c == '\n' -> sb.append("\\n")
+            c == '\r' -> sb.append("\\r")
+            c == '\t' -> sb.append("\\t")
+            c.code < 0x20 -> sb.append(String.format("\\u%04x", c.code))
+            else -> sb.append(c)
+        }
+    }
+    return sb.append('"').toString()
+}
+
+private val stringLiteral = Regex("\"((?:[^\"\\\\]|\\\\.)*)\"")
+
+private fun unescape(s: String): String =
+    Regex("\\\\(u[0-9a-fA-F]{4}|.)").replace(s) { m ->
+        val g = m.groupValues[1]
+        when {
+            g.startsWith("u") && g.length == 5 -> g.substring(1).toInt(16).toChar().toString()
+            g == "n" -> "\n"
+            g == "r" -> "\r"
+            g == "t" -> "\t"
+            else -> g
+        }
+    }
+
+private fun arrayLiterals(json: String, key: String): List<String> {
+    val start = json.indexOf("\"$key\"")
+    if (start < 0) return emptyList()
+    val open = json.indexOf('[', start)
+    val close = json.indexOf(']', open)
+    if (open < 0 || close < 0) return emptyList()
+    return stringLiteral.findAll(json.substring(open, close)).map { unescape(it.groupValues[1]) }.toList()
+}
+
+private fun redact(text: String): String {
+    val path = System.getenv("CAPME_REDACT_JSON") ?: return text
+    val file = File(path)
+    if (!file.isFile) return text
+    val json = file.readText()
+    val values = arrayLiterals(json, "secret_values").filter { it.isNotEmpty() }
+        .sortedWith(compareBy({ -it.length }, { it }))
+    val patterns = arrayLiterals(json, "secret_patterns").map { Regex(it) }
+    var out = text
+    while (true) {
+        val prev = out
+        for (v in values) out = out.replace(v, MARKER)
+        for (p in patterns) out = p.replace(out, MARKER)
+        if (out == prev) return out
+    }
+}
+
+private fun record(
+    id: String, examples: Int?, shrinks: Int?, counterexample: String?, millis: Long, outcome: String,
+) {
+    val path = System.getenv("CAPME_TELEMETRY_PATH") ?: return
+    val pid = Regex("^[Pp](\\d+)").find(id)?.groupValues?.get(1)?.toInt() ?: 0
+    val line = "{" + listOf(
+        "\"language\":\"kotlin\"",
+        "\"oracle_name\":${jsonString(id)}",
+        "\"property_id\":$pid",
+        "\"examples_tried\":${examples ?: "null"}",
+        "\"shrink_steps\":${shrinks ?: "null"}",
+        "\"counterexample\":${counterexample?.let { jsonString(redact(it)) } ?: "null"}",
+        "\"seed\":${capmeSeed()?.let { jsonString(it.toString()) } ?: "null"}",
+        "\"wall_clock_ms\":$millis",
+        "\"outcome\":\"$outcome\"",
+    ).joinToString(",") + "}\n"
+    File(path).appendText(line)
+}
+
+suspend fun <A> capmeCheck(id: String, arb: Arb<A>, property: suspend PropertyContext.(A) -> Unit) {
+    val start = System.currentTimeMillis()
+    val config = PropTestConfig(iterations = 200, seed = capmeSeed())
+    try {
+        val ctx = checkAll(config, arb) { a -> property(a) }
+        record(id, ctx.attempts(), 0, null, System.currentTimeMillis() - start, "PASSED")
+    } catch (e: AssertionError) {
+        val message = e.message ?: ""
+        val attempts = Regex("failed after (\\d+) attempts?").find(message)?.groupValues?.get(1)?.toInt()
+        val shrink = Regex("Shrink result \\(after (\\d+) shrinks?\\):\\s*(.*)").find(message)
+        val shrinks = shrink?.groupValues?.get(1)?.toInt() ?: 0
+        val shrunk = shrink?.groupValues?.get(2)?.trim()
+        record(id, attempts, shrinks, shrunk ?: message, System.currentTimeMillis() - start, "FAILED")
+        throw AssertionError(redact(message))
+    }
+}

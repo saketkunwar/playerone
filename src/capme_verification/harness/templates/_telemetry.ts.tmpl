@@ -1,0 +1,86 @@
+// LOCKED shared helper for the CAPME property harness. Do not edit.
+// checkProperty calls fc.check (not fc.assert) so run statistics can be recorded, then throws
+// the fast-check report when the property failed. Telemetry goes to $CAPME_TELEMETRY_PATH.
+import * as fc from "fast-check";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
+
+const MARKER = "[REDACTED]";
+
+function redact(text: string): string {
+  const path = process.env.CAPME_REDACT_JSON;
+  if (!path || !existsSync(path)) return text;
+  let values: string[] = [];
+  let patterns: RegExp[] = [];
+  try {
+    const data = JSON.parse(readFileSync(path, "utf-8")) as {
+      secret_values?: unknown;
+      secret_patterns?: unknown;
+    };
+    if (Array.isArray(data.secret_values)) {
+      values = data.secret_values.filter((v): v is string => typeof v === "string" && v !== "");
+    }
+    if (Array.isArray(data.secret_patterns)) {
+      patterns = data.secret_patterns
+        .filter((p): p is string => typeof p === "string")
+        .map((p) => new RegExp(p, "g"));
+    }
+  } catch {
+    return text;
+  }
+  values.sort((a, b) => b.length - a.length || (a < b ? -1 : 1));
+  let out = text;
+  for (;;) {
+    const prev = out;
+    for (const v of values) out = out.split(v).join(MARKER);
+    for (const p of patterns) out = out.replace(p, MARKER);
+    if (out === prev) return out;
+  }
+}
+
+function record(id: string, fields: Record<string, unknown>): void {
+  const path = process.env.CAPME_TELEMETRY_PATH;
+  if (!path) return;
+  const match = /^[Pp](\d+)/.exec(id);
+  const row = {
+    language: "typescript",
+    oracle_name: id,
+    property_id: match ? Number(match[1]) : 0,
+    seed: process.env.CAPME_SEED ?? null,
+    ...fields,
+  };
+  appendFileSync(path, JSON.stringify(row) + "\n", "utf-8");
+}
+
+export function capmeSeed(): number | undefined {
+  const raw = process.env.CAPME_SEED;
+  if (raw === undefined || raw === "") return undefined;
+  const n = Number(raw);
+  return Number.isInteger(n) ? n : undefined;
+}
+
+type Prop<T> = fc.IProperty<T> | fc.IAsyncProperty<T>;
+
+export function checkProperty<T>(
+  id: string,
+  prop: Prop<T>,
+  params: fc.Parameters<T> = {},
+): Promise<void> | void {
+  const start = Date.now();
+  const finish = (details: fc.RunDetails<T>): void => {
+    const failed = details.failed;
+    record(id, {
+      examples_tried: details.numRuns,
+      shrink_steps: details.numShrinks,
+      counterexample: failed ? redact(fc.stringify(details.counterexample)) : null,
+      wall_clock_ms: Date.now() - start,
+      outcome: failed ? "FAILED" : "PASSED",
+    });
+    if (failed) throw new Error(redact(fc.defaultReportMessage(details)));
+  };
+  const options: fc.Parameters<T> = { numRuns: 200, seed: capmeSeed(), ...params };
+  const result = fc.check(prop as fc.IProperty<T>, options) as
+    | fc.RunDetails<T>
+    | Promise<fc.RunDetails<T>>;
+  if (result instanceof Promise) return result.then(finish);
+  finish(result);
+}

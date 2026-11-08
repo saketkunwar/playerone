@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "CAPME verification pre-task gate",
+      "trigger": "PreTaskExec",
+      "description": "Blocks a task when an earlier Tier 2 task is FAILED/ARBITRATING or the pipeline is misconfigured (Req 24.11)",
+      "action": {
+        "type": "command",
+        "command": ".venv/bin/python -m capme_verification.hook pre",
+        "timeout": 900
+      }
+    }
+  ]
+}

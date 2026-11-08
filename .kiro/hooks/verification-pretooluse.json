@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "CAPME deny writes to tests/properties",
+      "trigger": "PreToolUse",
+      "description": "Denies writes under tests/properties/ unless the in-progress task is tagged locked-tests (Req 24.40)",
+      "matcher": "^(fs_write|fs_append|str_replace|delete_file|smart_relocate|semantic_rename|execute_bash|control_bash_process)$",
+      "action": {
+        "type": "command",
+        "command": ".venv/bin/python verification/pretooluse_guard.py",
+        "timeout": 30
+      }
+    }
+  ]
+}

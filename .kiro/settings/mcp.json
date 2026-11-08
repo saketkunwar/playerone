@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "capme-verification": {
+      "command": ".venv/bin/python",
+      "args": ["-m", "capme_verification"],
+      "env": {
+        "PYTHONPATH": "src",
+        "VERIFICATION_PROJECT_ID": "capme",
+        "VERIFICATION_LOG_PATH": "verification/log/verification_log.jsonl",
+        "VERIFICATION_BUILDER_MODEL": "${VERIFICATION_BUILDER_MODEL}",
+        "VERIFICATION_VERIFIER_MODEL": "${VERIFICATION_VERIFIER_MODEL}",
+        "VERIFICATION_ARBITER_MODEL": "${VERIFICATION_ARBITER_MODEL}",
+        "LANGFUSE_PUBLIC_KEY": "${LANGFUSE_PUBLIC_KEY}",
+        "LANGFUSE_SECRET_KEY": "${LANGFUSE_SECRET_KEY}",
+        "LANGFUSE_HOST": "${LANGFUSE_HOST}"
+      },
+      "disabled": false,
+      "autoApprove": ["log_oracle_event", "run_stage0_consistency", "generate_showcase_report"]
+    }
+  }
+}
