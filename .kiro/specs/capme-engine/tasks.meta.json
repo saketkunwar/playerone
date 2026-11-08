@@ -1,0 +1,60 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Create the Python packaging and directory layout": [
+      {
+        "executionId": "83ed25d5-1c58-49a9-8117-39fdb6121809",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794118424950
+      },
+      {
+        "executionId": "83ed25d5-1c58-49a9-8117-39fdb6121809",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794119142628
+      }
+    ],
+    "1.2 Create the empty Desktop_Client project in `src/desktop`": [
+      {
+        "executionId": "83ed25d5-1c58-49a9-8117-39fdb6121809",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794119147450
+      },
+      {
+        "executionId": "83ed25d5-1c58-49a9-8117-39fdb6121809",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794119358951
+      }
+    ],
+    "1.3 Create the empty Android_App project in `src/android`": [
+      {
+        "executionId": "83ed25d5-1c58-49a9-8117-39fdb6121809",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794119363884
+      },
+      {
+        "executionId": "83ed25d5-1c58-49a9-8117-39fdb6121809",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794119447267
+      }
+    ],
+    "1.4 Implement configuration, secrets loading, and redaction": [
+      {
+        "executionId": "83ed25d5-1c58-49a9-8117-39fdb6121809",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794119452084
+      },
+      {
+        "executionId": "83ed25d5-1c58-49a9-8117-39fdb6121809",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794119969838
+      }
+    ],
+    "1. Scaffold the repository under `src/`": [
+      {
+        "executionId": "83ed25d5-1c58-49a9-8117-39fdb6121809",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794119969967
+      }
+    ]
+  }
+}
