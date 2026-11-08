@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "capme-verification": {
+      "type": "stdio",
+      "command": ".venv/bin/python",
+      "args": ["-m", "capme_verification"],
+      "env": {
+        "LANGFUSE_PUBLIC_KEY": "${LANGFUSE_PUBLIC_KEY}",
+        "LANGFUSE_SECRET_KEY": "${LANGFUSE_SECRET_KEY}",
+        "LANGFUSE_HOST": "${LANGFUSE_HOST}",
+        "VERIFICATION_LOG_PATH": "${VERIFICATION_LOG_PATH}",
+        "VERIFICATION_PROJECT_ID": "${VERIFICATION_PROJECT_ID}",
+        "VERIFICATION_BUILDER_MODEL": "${VERIFICATION_BUILDER_MODEL}",
+        "VERIFICATION_VERIFIER_MODEL": "${VERIFICATION_VERIFIER_MODEL}",
+        "VERIFICATION_ARBITER_MODEL": "${VERIFICATION_ARBITER_MODEL}"
+      }
+    }
+  }
+}

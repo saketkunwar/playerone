@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "capme-verification",
+  "version": "0.1.0",
+  "description": "Hardened verification pipeline for spec tasks: locked property-test harness, mutation gate, vanilla baseline comparison, arbiter resolution and a showcase report, served by the capme-verification MCP server. Hooks and the server make no LLM calls.",
+  "author": {
+    "name": "CAPME project"
+  },
+  "keywords": [
+    "verification",
+    "mutation gate",
+    "locked harness",
+    "property test",
+    "showcase report",
+    "arbiter",
+    "vanilla baseline",
+    "capme-verification"
+  ]
+}
