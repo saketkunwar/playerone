@@ -27,6 +27,14 @@ _HERMETIC_GITCONFIG = """\
 """
 
 
+def pytest_configure(config: pytest.Config) -> None:
+    """Register the ``tev1`` marker (no ini file at the repository root)."""
+    config.addinivalue_line(
+        "markers",
+        "tev1: calls the real tev1 model through local Ollama (Req 24.42); never mocked or skipped",
+    )
+
+
 @pytest.fixture(scope="session")
 def _hermetic_gitconfig(tmp_path_factory: pytest.TempPathFactory) -> Path:
     path = tmp_path_factory.mktemp("gitconfig") / "gitconfig"

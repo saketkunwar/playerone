@@ -196,39 +196,39 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 3.4, 3.5, 3.13_
 
-- [ ] 9. CAPME_Bridge server and security (components 3, 5, 20)
+- [x] 9. CAPME_Bridge server and security (components 3, 5, 20)
   - _Tier: 1_
   - _Requirements: 3.2, 5.1, 23.1_
 
-  - [ ] 9.1 Implement auth, bind resolution, TLS, and startup checks
+  - [x] 9.1 Implement auth, bind resolution, TLS, and startup checks
     - `capme/security/auth.py`, `bind.py`, `startup.py`; `capme/main.py`
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 22.1, 22.2, 23.1, 23.2, 23.3, 23.4, 23.5, 23.6, 23.7_
 
-  - [ ] 9.2 Implement the WebSocket server, sessions, REST handlers, and backend Mode_Detector
+  - [x] 9.2 Implement the WebSocket server, sessions, REST handlers, and backend Mode_Detector
     - `capme/app.py`, `bridge/server.py`, `sessions.py`, `rest.py`; manual override, desktop focus rule, Device_Class, `mode.state`
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 2.13, 2.14, 2.15, 3.2, 3.4, 3.7, 5.1, 5.2, 5.3, 5.4, 5.9, 5.10, 5.11, 5.12, 5.13, 6.2, 6.3_
 
-  - [ ] 9.3 Write unit and integration tests for the bridge server
+  - [x] 9.3 Write unit and integration tests for the bridge server
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 3.7, 5.12, 23.2, 23.3_
 
-- [ ] 10. Jev_Classifier (component 18)
+- [x] 10. Jev_Classifier (component 18)
   - _Tier: 2_
   - _Requirements: 21.1, 21.6, 21.7, 21.15_
 
-  - [ ] 10.1 (a) Write locked tests for Jev response mapping and call-site safe defaults
+  - [x] 10.1 (a) Write locked tests for Jev response mapping and call-site safe defaults
     - Harness for task 10.2; Properties 42, 43; classifier results injected through `JevClient`
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.6, 21.10, 21.13, 21.17, 24.43_
 
-  - [ ] 10.2 (b) Implement the JevClient protocol, response mapping, and call-site registry
+  - [x] 10.2 (b) Implement the JevClient protocol, response mapping, and call-site registry
     - `capme/jev/client.py`, `callsites.py`, `calibrated.py`; every call site declares a timeout and safe default
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
@@ -240,13 +240,13 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 21.6, 21.10_
 
-  - [ ] 10.4 Implement OllamaJevClient for `tev1`
+  - [x] 10.4 Implement OllamaJevClient for `tev1`
     - `capme/jev/ollama.py`: `/v1/systemone` requests, warm-up and readiness, model digest, L4 decision logging off the hot path
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 21.7, 21.8, 21.9, 21.11, 21.12, 21.14, 21.18, 21.19_
 
-  - [ ]* 10.5 Write `tev1` integration tests
+  - [x] 10.5 Write `tev1` integration tests
     - Real `tev1` through local Ollama, warmed once per session; no mocks
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
@@ -269,7 +269,7 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 11.9, 11.10, 11.11, 11.12, 11.13, 11.14, 11.15, 21.20_
 
-  - [ ]* 11.3 (c) Write vanilla tests for claim derivation and Belnap aggregation
+  - [ ] 11.3 (c) Write vanilla tests for claim derivation and Belnap aggregation
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_

@@ -1,0 +1,7 @@
+[2026-11-09T08:20:02.461553+00:00] gate worker start: task 9.1 attempt 1 pid 408184
+PASS mypy --strict
+FAIL pytest tests/unit/python: exit 1: o the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+task 9.1: FAILED (checks failed: pytest tests/unit/python)
+[2026-11-09T08:20:46.251070+00:00] gate worker end

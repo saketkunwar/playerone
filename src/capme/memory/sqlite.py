@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import asyncio
 import sqlite3
+import threading
 import time
-from collections.abc import AsyncIterator, Iterable, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from importlib import resources
 from importlib.resources.abc import Traversable
@@ -22,6 +23,7 @@ import aiosqlite
 
 BUSY_TIMEOUT_MS = 2000
 DEFAULT_READERS = 2
+WORKER_JOIN_TIMEOUT_S = 5.0
 
 SqlParams = Sequence[Any] | Mapping[str, Any]
 Row = tuple[Any, ...]
@@ -61,6 +63,44 @@ def _migration_files(directory: Traversable) -> list[tuple[int, str, str]]:
     return found
 
 
+def _join_worker(conn: aiosqlite.Connection) -> None:
+    """Wait (bounded) until the connection's worker thread has exited.
+
+    aiosqlite resolves the future of its stop request before the worker leaves its loop, and on
+    a failed connect it does not wait for the stop at all. The exit follows within microseconds,
+    so a blocking join with a timeout is enough and avoids leaving a thread behind.
+    """
+    thread = getattr(conn, "_thread", None)  # private to aiosqlite; absent means nothing to join
+    if isinstance(thread, threading.Thread) and thread is not threading.current_thread():
+        if thread.ident is not None:  # started
+            thread.join(WORKER_JOIN_TIMEOUT_S)
+
+
+async def _close_connection(conn: aiosqlite.Connection) -> None:
+    try:
+        await conn.close()
+    finally:
+        _join_worker(conn)
+
+
+async def _run_to_completion(coro: Awaitable[None]) -> None:
+    """Run ``coro`` as its own task and wait for it even if the caller is cancelled meanwhile.
+
+    A cancel that arrives while waiting is remembered and re-raised once the task is done.
+    """
+    task = asyncio.ensure_future(coro)
+    cancelled = False
+    while not task.done():
+        try:
+            await asyncio.wait({task})
+        except asyncio.CancelledError:
+            cancelled = True
+    if not task.cancelled() and task.exception() is not None:
+        task.result()  # raises the task's own error
+    if cancelled:
+        raise asyncio.CancelledError
+
+
 class SqliteStore:
     """Async SQLite database: one serialized writer, pooled readers, migrations on open."""
 
@@ -72,6 +112,7 @@ class SqliteStore:
         self._readers: asyncio.Queue[aiosqlite.Connection] = asyncio.Queue()
         self._reader_conns: list[aiosqlite.Connection] = []
         self._write_lock = asyncio.Lock()
+        self._tx_maybe_open = False  # set while a write transaction may be open on the writer
         self._closed = False
 
     @classmethod
@@ -102,7 +143,13 @@ class SqliteStore:
 
     async def _connect(self, *, read_only: bool = False) -> aiosqlite.Connection:
         # isolation_level=None: no implicit transactions; write() issues BEGIN/COMMIT itself.
-        conn = await aiosqlite.connect(self.path, isolation_level=None)
+        conn = aiosqlite.connect(self.path, isolation_level=None)
+        try:
+            await conn  # starts the worker thread, then opens the database on it
+        except BaseException:
+            # aiosqlite only queues a stop request here; wait until the worker has really exited.
+            _join_worker(conn)
+            raise
         try:
             async with conn.execute("PRAGMA journal_mode=WAL") as cur:
                 row = await cur.fetchone()
@@ -113,12 +160,12 @@ class SqliteStore:
             if read_only:
                 await conn.execute("PRAGMA query_only=ON")
         except BaseException:
-            await conn.close()
+            await _close_connection(conn)
             raise
         return conn
 
     async def close(self) -> None:
-        """Close every connection. Safe to call twice."""
+        """Close every connection and join its worker thread. Safe to call twice."""
         self._closed = True
         conns = [*self._reader_conns]
         if self._writer is not None:
@@ -126,7 +173,7 @@ class SqliteStore:
         self._reader_conns.clear()
         self._writer = None
         for conn in conns:
-            await conn.close()
+            await _close_connection(conn)
 
     def _require_open(self) -> aiosqlite.Connection:
         if self._closed or self._writer is None:
@@ -135,17 +182,44 @@ class SqliteStore:
 
     @asynccontextmanager
     async def write(self) -> AsyncIterator[aiosqlite.Connection]:
-        """Exclusive write transaction: commit on success, roll back on any exception."""
+        """Exclusive write transaction: commit on success, roll back on any exception.
+
+        Cancellation safe. aiosqlite runs a statement on its worker thread even when the awaiting
+        task is cancelled, so a cancel during ``BEGIN`` or ``COMMIT`` would otherwise leave a
+        transaction open. Every failure path (including cancellation) therefore issues a
+        ``ROLLBACK`` that cannot be interrupted, and it runs on the worker after any statement
+        already queued. If that cleanup itself fails, ``_tx_maybe_open`` stays set and the next
+        write rolls back first, so it always starts from a clean connection.
+
+        A write cancelled during ``COMMIT`` may or may not be durable, as with any interrupted
+        commit; the connection is clean either way.
+        """
         async with self._write_lock:
             conn = self._require_open()
-            await conn.execute("BEGIN IMMEDIATE")
+            if self._tx_maybe_open:
+                await self._rollback(conn)
+            self._tx_maybe_open = True
             try:
+                await conn.execute("BEGIN IMMEDIATE")
                 yield conn
-            except BaseException:
-                await conn.execute("ROLLBACK")
-                raise
-            else:
                 await conn.execute("COMMIT")
+            except BaseException:
+                await self._rollback(conn)
+                raise
+            self._tx_maybe_open = False
+
+    async def _rollback(self, conn: aiosqlite.Connection) -> None:
+        """Roll back whatever transaction is open (none is fine); not interruptible by cancel."""
+
+        async def run() -> None:
+            try:
+                await conn.execute("ROLLBACK")
+            except sqlite3.OperationalError as exc:
+                if "no transaction is active" not in str(exc):
+                    raise
+            self._tx_maybe_open = False
+
+        await _run_to_completion(run())
 
     async def execute(self, sql: str, params: SqlParams = ()) -> int:
         """Run one write statement in its own transaction; return the affected row count."""

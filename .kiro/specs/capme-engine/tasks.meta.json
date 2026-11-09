@@ -366,6 +366,11 @@
         "executionId": "031599cd-7420-422d-badc-de2ccb7dbafc",
         "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
         "timestamp": 1794211867513
+      },
+      {
+        "executionId": "9b174000-f9ba-4c4e-a1b8-0c2b40627401",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794212402007
       }
     ],
     "9.2 Implement the WebSocket server, sessions, REST handlers, and backend Mode_Detector": [
@@ -373,6 +378,16 @@
         "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
         "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
         "timestamp": 1794120233251
+      },
+      {
+        "executionId": "7e9263a0-9a4a-4d83-a61a-bf5adc4135f6",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794212890324
+      },
+      {
+        "executionId": "7e9263a0-9a4a-4d83-a61a-bf5adc4135f6",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794213967412
       }
     ],
     "10.1 (a) Write locked tests for Jev response mapping and call-site safe defaults": [
@@ -380,6 +395,26 @@
         "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
         "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
         "timestamp": 1794120233304
+      },
+      {
+        "executionId": "7e9263a0-9a4a-4d83-a61a-bf5adc4135f6",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794215333396
+      },
+      {
+        "executionId": "7e9263a0-9a4a-4d83-a61a-bf5adc4135f6",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794215579305
+      },
+      {
+        "executionId": "7e9263a0-9a4a-4d83-a61a-bf5adc4135f6",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794216209596
+      },
+      {
+        "executionId": "7e9263a0-9a4a-4d83-a61a-bf5adc4135f6",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794216351662
       }
     ],
     "10.2 (b) Implement the JevClient protocol, response mapping, and call-site registry": [
@@ -387,6 +422,26 @@
         "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
         "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
         "timestamp": 1794120233367
+      },
+      {
+        "executionId": "7e9263a0-9a4a-4d83-a61a-bf5adc4135f6",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794215588537
+      },
+      {
+        "executionId": "7e9263a0-9a4a-4d83-a61a-bf5adc4135f6",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794216202805
+      },
+      {
+        "executionId": "7e9263a0-9a4a-4d83-a61a-bf5adc4135f6",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794216359497
+      },
+      {
+        "executionId": "7e9263a0-9a4a-4d83-a61a-bf5adc4135f6",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794216387004
       }
     ],
     "10.4 Implement OllamaJevClient for `tev1`": [
@@ -394,6 +449,16 @@
         "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
         "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
         "timestamp": 1794120233422
+      },
+      {
+        "executionId": "7e9263a0-9a4a-4d83-a61a-bf5adc4135f6",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794216498909
+      },
+      {
+        "executionId": "7e9263a0-9a4a-4d83-a61a-bf5adc4135f6",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794217146234
       }
     ],
     "11.1 (a) Write locked tests for claim derivation and Belnap aggregation": [
@@ -902,6 +967,44 @@
         "executionId": "c8d3c824-35b8-4be5-a173-006f15f78a11",
         "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
         "timestamp": 1794211693931
+      }
+    ],
+    "9.3 Write unit and integration tests for the bridge server": [
+      {
+        "executionId": "7e9263a0-9a4a-4d83-a61a-bf5adc4135f6",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794214094540
+      },
+      {
+        "executionId": "7e9263a0-9a4a-4d83-a61a-bf5adc4135f6",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794215248472
+      }
+    ],
+    "9. CAPME_Bridge server and security (components 3, 5, 20)": [
+      {
+        "executionId": "7e9263a0-9a4a-4d83-a61a-bf5adc4135f6",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794215248480
+      }
+    ],
+    "10.5 Write `tev1` integration tests": [
+      {
+        "executionId": "7e9263a0-9a4a-4d83-a61a-bf5adc4135f6",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794217243633
+      },
+      {
+        "executionId": "7e9263a0-9a4a-4d83-a61a-bf5adc4135f6",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794217987060
+      }
+    ],
+    "10. Jev_Classifier (component 18)": [
+      {
+        "executionId": "7e9263a0-9a4a-4d83-a61a-bf5adc4135f6",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794217987067
       }
     ]
   }

@@ -58,6 +58,55 @@
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": "mutation REPORT_ONLY: run_mutation_gate error: mutmut run exited with code 124: timed out after 1800s (not blocking)"
+    },
+    "9.1": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-09T08:23:45.049640+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": "set to PASSED by user decision after review: mypy --strict PASS and 547 unit tests PASS in a clean worktree of the head snapshot and in a rerun; the single failing background run was a flaky test (not identified). Not a pipeline-produced PASSED. Previous record: waived by the assistant (not individually approved by the user; flagged for review): first background gate failed pytest (a flaky test; 547 passed in a clean worktree of the same head snapshot and again in the rerun); mypy --strict PASS both times. The rerun FAILED only on out_of_scope artifacts of the first gate run (gate_status.json, runs/9.1/post_1.log, worker lock). (was: out_of_scope: verification/gate_status.json, verification/runs/9.1/post_1.log, verification/task_state/9.1.worker.json.lock)"
+    },
+    "9.2": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-09T08:46:52.373165+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "9.3": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-09T09:08:15.118021+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "10.1": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-09T09:25:52.109108+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "10.2": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-09T09:26:29.608949+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "10.4": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-09T09:39:53.267382+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "10.5": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-09T09:54:32.385611+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
     }
   }
 }

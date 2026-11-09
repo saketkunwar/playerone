@@ -1,0 +1,80 @@
+"""Startup checks (design component 20; Req 22.1, 22.2, 23.6, 23.7).
+
+``prepare_startup`` loads settings (token, secrets file, hosted-Jev checks live in
+``capme.config``), loads the TLS material into an ``ssl.SSLContext``, resolves the
+bind address, and configures redaction. Any failure raises ``ConfigError`` naming
+the failed item and never a secret value.
+"""
+
+from __future__ import annotations
+
+import ssl
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+from capme.config import ConfigError, Settings, load_settings
+from capme.security.bind import TailscaleRunner, resolve_bind_address, run_tailscale_ip
+from capme.security.redact import configure_secrets, install_log_filter
+
+
+@dataclass(frozen=True)
+class StartupResult:
+    settings: Settings
+    bind_host: str
+    ssl_context: ssl.SSLContext
+
+
+def _readable(path: str, item: str) -> None:
+    p = Path(path)
+    if not p.is_file():
+        raise ConfigError(f"{item} file does not exist")
+    try:
+        with p.open("rb") as fh:
+            fh.read(1)
+    except OSError:
+        raise ConfigError(f"{item} file cannot be read") from None
+
+
+def load_tls_context(cert: str | None, key: str | None) -> ssl.SSLContext:
+    """Load the certificate and key (Req 22.2). Names the failing item; no plain-HTTP fallback."""
+    if not cert:
+        raise ConfigError("CAPME_TLS_CERT is not configured")
+    if not key:
+        raise ConfigError("CAPME_TLS_KEY is not configured")
+    _readable(cert, "CAPME_TLS_CERT")
+    _readable(key, "CAPME_TLS_KEY")
+
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    try:
+        # A password callback that yields nothing makes an encrypted key fail
+        # instead of prompting on the terminal.
+        ctx.load_cert_chain(cert, key, password=lambda: b"")
+    except (ssl.SSLError, OSError, ValueError):
+        # Tell the certificate apart from the key: the certificate alone must parse.
+        probe = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        try:
+            probe.load_verify_locations(cafile=cert)
+        except (ssl.SSLError, OSError, ValueError):
+            raise ConfigError("CAPME_TLS_CERT cannot be loaded") from None
+        raise ConfigError(
+            "CAPME_TLS_KEY cannot be loaded or does not match CAPME_TLS_CERT"
+        ) from None
+    return ctx
+
+
+def prepare_startup(
+    environ: Mapping[str, str] | None = None,
+    *,
+    repo_dir: Path | None = None,
+    check_git: bool = True,
+    tailscale_runner: TailscaleRunner = run_tailscale_ip,
+) -> StartupResult:
+    """Run every startup check; raise ``ConfigError`` on the first refusal."""
+    settings = load_settings(environ, repo_dir=repo_dir, check_git=check_git)
+    ctx = load_tls_context(settings.tls_cert, settings.tls_key)
+    host = resolve_bind_address(settings.bind_address, tailscale_runner)
+    configure_secrets(settings.secret_values())
+    install_log_filter()
+    return StartupResult(settings=settings, bind_host=host, ssl_context=ctx)
