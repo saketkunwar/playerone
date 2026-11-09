@@ -9,6 +9,9 @@ Full guidance is in `.kiro/steering/`. Read `info-barrier.md` first. The spec is
 4. Hooks and the `capme-verification` MCP server make no LLM calls. Verifier, Builder, Vanilla and Arbiter are separate Kiro Agent_Steps.
 5. Never put secret values in files, logs or docs. Use environment variable names only.
 
+## Save context
+Never read `requirements.md`, `design.md` or `tasks.md` whole (about 415 KB together). For a task, run `python3 scripts/spec_slice.py <task id>` once. It prints only the cited requirements, the design component and the properties.
+
 ## Do not edit
 `requirements.md`, `design.md`, `tasks.md`, `.kiro/hooks/verification-*.json`, `.kiro/settings/mcp.json`, the Tier_Registry and the Gate_Status_File, unless the task says so.
 

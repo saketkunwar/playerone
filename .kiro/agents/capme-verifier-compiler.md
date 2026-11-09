@@ -11,6 +11,7 @@ includeMcpJson: false
 resources:
   - file://.kiro/steering/testing-conventions.md
   - file://.kiro/steering/info-barrier.md
+  - file://.kiro/steering/context-budget.md
 # See docs/kiro-experiments/agents-notes.md for what each rule below really enforces.
 # TODO(verify): relative glob base directory (workspace root vs working directory) is not documented. Test it.
 permissions:
@@ -40,7 +41,9 @@ Write the property-test harness for ONE task, named in the prompt. Work in two p
 - `.kiro/specs/capme-engine/design.md`
 - The zero-logic stubs for this task (files that raise NotImplementedError).
 
-Do not read any other file under `src/`. `requirements.md` and `design.md` are large. Search for the headings you need and read only those sections.
+Do not read any other file under `src/`. `requirements.md` and `design.md` are large (about 115 KB and 256 KB). Do not read either whole.
+
+First look for a spec slice for your task at `.kiro/spec-slices/<task id>.md`. It is made by `scripts/spec_slice.py` and holds the task block, the cited requirement criteria, the design component and the correctness properties, copied verbatim. If it exists, read it and use it as your source. Open the full spec only for something the slice does not show, and then search the headings and read only that section. You have no shell, so you cannot run the script. If there is no slice, say so in your final message, then search the headings and read only the sections you need.
 
 ## What you may write
 Only `tests/properties/<lang>/<task id>/` where `<lang>` is `python`, `desktop` or `android` and `<task id>` is the id of the task's implementation (b) task.

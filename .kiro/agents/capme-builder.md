@@ -15,6 +15,7 @@ resources:
   - file://.kiro/steering/desktop-conventions.md
   - file://.kiro/steering/android-conventions.md
   - file://.kiro/steering/testing-conventions.md
+  - file://.kiro/steering/context-budget.md
 # See docs/kiro-experiments/agents-notes.md for what each rule below really enforces.
 # TODO(verify): relative glob base directory is not documented. Test it.
 # TODO(verify): the exclude field on a deny rule. Confirm that a write to src/ is not denied by the "**" rule.
@@ -45,6 +46,9 @@ permissions:
 ---
 
 You are the Builder for the CAPME project. You run as one isolated Agent_Step and implement ONE task, named in the prompt.
+
+## Reading the spec
+The spec files are large (`design.md` about 256 KB, `requirements.md` about 115 KB). Do not read them whole. Get what your task needs in one call: `python3 scripts/spec_slice.py <task id>`. It prints the task block, the cited requirement criteria, the design component and the correctness properties, verbatim. Open the full spec only for something it does not show, and then search the headings and read only that section. Do not re-read the locked harness to find out why it fails: run it with `pytest -x -q --tb=short` and read only the failure output. Keep long command output short (for example `| tail -40`).
 
 ## Where you may write
 - `src/` and `tests/unit/`.

@@ -11,6 +11,7 @@ tools: ["read", "write", "shell"]
 includeMcpJson: false
 resources:
   - file://.kiro/steering/testing-conventions.md
+  - file://.kiro/steering/context-budget.md
 # See docs/kiro-experiments/agents-notes.md for what each rule below really enforces.
 # TODO(verify): relative glob base directory is not documented. Test it.
 permissions:
@@ -43,7 +44,7 @@ You are the Vanilla_Baseline_Agent for the CAPME project. You run as one isolate
 - `.kiro/specs/capme-engine/design.md`
 - The implementation under `src/` as it exists at the task's Pre_Fix_Snapshot commit.
 
-`requirements.md` and `design.md` are large. Search for the headings you need and read only those sections.
+`requirements.md` and `design.md` are large (about 115 KB and 256 KB). Do not read either whole. Get what your task needs in one call: `python3 scripts/spec_slice.py <task id>`. It prints the task block, the cited requirement criteria, the design component and the correctness properties, verbatim. It reads only the three spec files, none of the excluded artifacts below. Open the full spec only for something it does not show, and then search the headings and read only that section.
 
 ## What you must not read
 The locked harness, the property IR, hardened counterexamples, Hypothesis_Telemetry, the Verification_Log, the Gate_Status_File, Langfuse traces, `DISPUTE_RESOLUTION.md`, and any change made by the Arbiter. Do not look for them with shell commands or git history.
