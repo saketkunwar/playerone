@@ -43,7 +43,11 @@ def build_server(settings: VerificationSettings, repo: Path | None = None) -> Fa
     def run_mutation_gate(
         task_id: str, base: str, head: str, suite: Literal["hardened", "vanilla"]
     ) -> MutationOut | ToolErrorOut:
-        """Mutation-test the changed lines of base..head against the chosen suite."""
+        """Report tool, not a gate: serial mutation test of the changed lines of base..head.
+
+        Does not decide PASSED/FAILED and can take longer than the hook budget on wide diffs;
+        `python -m capme_verification.mutation_report <task_id>` runs it sharded, with a budget.
+        """
         return pipeline.run_mutation_gate(root, task_id, base, head, suite)
 
     @mcp.tool()

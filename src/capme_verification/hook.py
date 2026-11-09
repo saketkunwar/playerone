@@ -5,17 +5,30 @@ Exit codes: ``pre`` exits 2 to block (fail closed on any unexpected error); ``po
 0 and records PASSED or FAILED in the Gate_Status_File (V-5: FAILED is written before the gate
 starts). Neither mode makes an LLM call.
 
+``post`` returns within seconds: after taking the head snapshot and writing the pessimistic FAILED
+("gate in progress") it starts a detached ``post-worker`` process that runs the gate and writes
+the final status (Kiro kills a command hook after about 60 s). ``CAPME_POST_SYNC=1`` or a custom
+``executor`` runs the gate in-process instead. The worker's marker is
+``verification/task_state/<id>.worker.json``; its log is ``verification/runs/<id>/post_<n>.log``.
+
 Dispatch (task 2.6): tasks without a decimal ID are not gated; ``vanilla-tests`` tasks leave the
 gate status unchanged; ``locked-tests`` tasks run ``lock_harness`` for the task they write the
 harness for (the next sibling, ``N.k`` -> ``N.k+1``).
+The Tier 2 gate does not run mutation testing: PASSED means the locked harness passed, was not
+tampered with, and touched no out-of-scope file. ``python -m capme_verification.mutation_report``
+produces the mutation report on demand.
 Stage 0, the red-state check and Langfuse/vanilla stages arrive in later tasks and are reported
 as NOT YET RUN in the output.
 """
 from __future__ import annotations
 
 import argparse
+import json
+import os
+import subprocess
 import sys
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -37,7 +50,8 @@ from capme_verification.harness.runner import (
     seed_for,
 )
 from capme_verification.harness.runner import _link_node_modules as link_node_modules
-from capme_verification.schemas import MutationOut, RunHarnessOut, ToolErrorOut
+from capme_verification.pipeline_config import PipelineConfigError, load_pipeline_config
+from capme_verification.schemas import RunHarnessOut, ToolErrorOut
 from capme_verification.tiers import (
     DEFAULT_TASKS_MD,
     TaskEntry,
@@ -53,6 +67,8 @@ CHECK_TIMEOUT_S = 1700
 LOCKED = "locked-tests"
 VANILLA = "vanilla-tests"
 ARBITRATION_THRESHOLD = 3
+GATE_IN_PROGRESS = "gate in progress"
+SYNC_ENV = "CAPME_POST_SYNC"
 
 
 # ---------------------------------------------------------------- helpers
@@ -95,6 +111,51 @@ def read_state(repo: Path, task_id: str) -> dict[str, Any]:
 
 def write_state(repo: Path, task_id: str, state: Mapping[str, Any]) -> None:
     write_json_atomic(_state_path(repo, task_id), dict(state))
+
+
+def _worker_path(repo: Path, task_id: str) -> Path:
+    return repo / STATE_DIR / f"{task_id}.worker.json"
+
+
+def log_path(task_id: str, attempt: int) -> str:
+    """Repo-relative log of the background gate worker."""
+    return f"verification/runs/{task_id}/post_{attempt}.log"
+
+
+def _pid_alive(pid: int) -> bool:
+    """True when ``pid`` is a live (non-zombie) ``post-worker`` process.
+
+    On Linux ``/proc`` is read to ignore zombies and recycled pids; elsewhere ``kill(pid, 0)``.
+    """
+    if pid <= 0:
+        return False
+    proc = Path(f"/proc/{pid}")
+    if proc.is_dir():
+        try:
+            stat = (proc / "stat").read_text()
+            cmd = (proc / "cmdline").read_bytes()
+        except OSError:
+            return False
+        return stat.rsplit(")", 1)[-1].split()[:1] != ["Z"] and b"post-worker" in cmd
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def live_worker(repo: Path, task_id: str) -> dict[str, Any] | None:
+    """The worker marker of ``task_id`` when its process is alive; None when absent or stale."""
+    try:
+        data = read_json(_worker_path(repo, task_id))
+    except (FileNotFoundError, StateFileError):
+        return None
+    pid = data.get("pid") if isinstance(data, dict) else None
+    if isinstance(pid, int) and not isinstance(pid, bool) and _pid_alive(pid):
+        return dict(data)
+    return None
 
 
 def _gate_records(path: Path) -> dict[str, dict[str, Any]]:
@@ -155,6 +216,18 @@ def _blockers(
     return out
 
 
+def _blocker_message(repo: Path, tid: str, st: str, rec: Mapping[str, Any]) -> str:
+    reason = rec.get("reason")
+    if not (isinstance(reason, str) and reason.startswith(GATE_IN_PROGRESS)):
+        return f"blocked by task {tid}: {st}"
+    att = read_state(repo, tid).get("attempt")
+    log = log_path(tid, att if isinstance(att, int) and not isinstance(att, bool) else 1)
+    if live_worker(repo, tid) is not None:
+        return f"blocked by task {tid}: gate still running, see {log}"
+    return (f"blocked by task {tid}: {st} ({GATE_IN_PROGRESS}, but no gate worker is running; "
+            f"it may have been killed, see {log})")
+
+
 def run_pre(repo: Path, payload: hook_payload.HookPayload, env: Mapping[str, str]) -> int:
     try:
         load_settings(env)
@@ -188,7 +261,7 @@ def run_pre(repo: Path, payload: hook_payload.HookPayload, env: Mapping[str, str
     blockers = _blockers(reg, entry, task_id, gs)
     if blockers:
         for tid, st in blockers:
-            print(f"blocked by task {tid}: {st}", file=sys.stderr)
+            print(_blocker_message(repo, tid, st, gs.get(tid, {})), file=sys.stderr)
         return 2
     state = read_state(repo, task_id)
     prev = state.get("attempt")
@@ -330,7 +403,6 @@ def _log_all(
     attempt: int,
     seed: int,
     h: RunHarnessOut | ToolErrorOut,
-    m: MutationOut | ToolErrorOut,
     notes_extra: str,
 ) -> None:
     notes = (f"model_role=BUILDER model={settings.model_for_role('BUILDER')} "
@@ -349,11 +421,6 @@ def _log_all(
                 hypothesis_examples_tried=o.hypothesis_examples_tried,
                 hypothesis_shrink_steps=o.hypothesis_shrink_steps,
                 stage_wall_clock_ms=o.wall_clock_ms, notes=notes))
-    if isinstance(m, MutationOut):
-        events.append(_event(
-            settings, entry, task_id, 4, oracle_type="MUTATION_GATE", oracle_name="mutation_gate",
-            outcome="PASSED" if m.passed else "CAUGHT_BUG", mutation_kill_rate=m.mutation_kill_rate,
-            surviving_mutants=[s.model_dump() for s in m.surviving_mutants], notes=notes))
     for ev in events:
         r = pipeline.log_oracle_event(settings, ev)
         if isinstance(r, ToolErrorOut):
@@ -377,12 +444,10 @@ def _tier2_gate(
                (settings.LANGFUSE_PUBLIC_KEY, settings.LANGFUSE_SECRET_KEY) if v is not None]
     h = pipeline.run_locked_harness(
         repo, task_id, head, attempt=attempt, seed=seed, secret_values=secrets, executor=executor)
-    m = pipeline.run_mutation_gate(repo, task_id, base, head, "hardened", seed=seed,
-                                   executor=executor)
     note = f" out_of_scope={oos}" if oos else ""
     if isinstance(h, RunHarnessOut) and h.harness_tampered:
         note += " harness_tampered"
-    _log_all(settings, entry, task_id, attempt, seed, h, m, note)
+    _log_all(settings, entry, task_id, attempt, seed, h, note)
     print("NOT YET RUN: Langfuse traces and the vanilla baseline (later tasks)")
     failing: list[str] = []
     reasons: list[str] = []
@@ -395,27 +460,43 @@ def _tier2_gate(
             reasons.append("harness tampered")
         elif not h.passed:
             reasons.append("locked harness failed")
-    if isinstance(m, ToolErrorOut):
-        failing.append("run_mutation_gate")
-        reasons.append(f"run_mutation_gate error: {m.message}")
-    elif m.mutants_total == 0:
-        failing.append("run_mutation_gate")
-        reasons.append("mutation gate generated zero mutants")
-    elif not m.passed:
-        failing.append("run_mutation_gate")
-        reasons.append(f"mutation kill rate {m.mutation_kill_rate} below threshold")
-    ok = (isinstance(h, RunHarnessOut) and h.passed and not h.harness_tampered
-          and isinstance(m, MutationOut) and m.passed and m.mutants_total > 0)
+    print(f"mutation testing is not part of the gate; run `python -m capme_verification.mutation_report "
+          f"{task_id}` for a report (see verification/pipeline.toml)")
+    ok = isinstance(h, RunHarnessOut) and h.passed and not h.harness_tampered
     return ok, failing, "; ".join(reasons) or None
 
 
 # ---------------------------------------------------------------- post
-def run_post(
-    repo: Path,
-    payload: hook_payload.HookPayload,
-    env: Mapping[str, str],
-    executor: Executor = default_executor,
-) -> int:
+@dataclass(frozen=True)
+class PostJob:
+    """What the gate needs after the head snapshot: fixed by the hook, so a worker can resume."""
+
+    task_id: str
+    attempt: int
+    base: str | None
+    head: str
+
+    def dumps(self) -> str:
+        return json.dumps({"task_id": self.task_id, "attempt": self.attempt,
+                           "base": self.base, "head": self.head})
+
+    @staticmethod
+    def loads(text: str) -> PostJob:
+        d = json.loads(text)
+        base = d["base"]
+        if not (isinstance(d["task_id"], str) and isinstance(d["attempt"], int)
+                and (base is None or isinstance(base, str)) and isinstance(d["head"], str)):
+            raise ValueError("bad post job")
+        return PostJob(d["task_id"], d["attempt"], base, d["head"])
+
+
+def _post_begin(
+    repo: Path, payload: hook_payload.HookPayload, *, background: bool
+) -> PostJob | int:
+    """Everything before the gate: take head (V-2), write the pessimistic FAILED (V-5).
+
+    Returns the exit code when there is nothing to gate, else the job.
+    """
     task_id = payload.task_id
     if task_id is None:
         print("cannot identify task; no Gate_Status_File entry written", file=sys.stderr)
@@ -428,25 +509,49 @@ def run_post(
     except StateFileError:
         reg = None
     entry = reg.lookup(task_id) if reg else None
-    tier = entry.tier if entry else 2
     tags = entry.tags if entry else []
     if VANILLA in tags:
         print(f"task {task_id} is tagged {VANILLA}; gate status is left unchanged")
         return 0
+    if background:
+        worker = live_worker(repo, task_id)
+        if worker is not None:
+            print(f"task {task_id}: a gate worker is already running (pid {worker['pid']}); "
+                  "status left as is")
+            return 0
     state = read_state(repo, task_id)
     attempt = state.get("attempt")
     attempt = attempt if isinstance(attempt, int) and not isinstance(attempt, bool) else 1
     base = snapshots.resolve(repo, snapshots.snap_ref(task_id, attempt, "base"))
     # V-2: head is taken before any post-hook write, so those writes stay out of base..head.
     head = snapshots.take_and_record(repo, task_id, attempt, "head")
+    reason = GATE_IN_PROGRESS
+    if background:
+        reason += f" (running in the background, log {log_path(task_id, attempt)})"
     try:
-        _write_status(repo, task_id, "FAILED", reason="gate in progress")  # V-5
+        _write_status(repo, task_id, "FAILED", reason=reason)  # V-5
     except StateFileError as err:
         print(str(err), file=sys.stderr)
         return 0
+    return PostJob(task_id, attempt, base, head)
+
+
+def _post_finish(
+    repo: Path, env: Mapping[str, str], job: PostJob, executor: Executor
+) -> int:
+    """Run the gate for ``job`` and overwrite the pessimistic FAILED with the real status."""
+    task_id, attempt = job.task_id, job.attempt
+    try:
+        reg: TierRegistry | None = load_registry(repo / REGISTRY_PATH)
+    except StateFileError:
+        reg = None
+    entry = reg.lookup(task_id) if reg else None
+    tier = entry.tier if entry else 2
+    tags = entry.tags if entry else []
+    state = read_state(repo, task_id)
     try:
         status, failing, reason = _post_gate(
-            repo, env, entry, tier, tags, task_id, state, attempt, base, head, executor)
+            repo, env, entry, tier, tags, task_id, state, attempt, job.base, job.head, executor)
     except Exception as exc:  # noqa: BLE001 - the hook must always record a status
         status, failing, reason = "FAILED", [], f"unexpected {type(exc).__name__}"
         print(f"gate error: {type(exc).__name__}")
@@ -460,6 +565,78 @@ def run_post(
     _write_status(repo, task_id, final, failing=failing, reason=reason, consecutive=cons)
     print(f"task {task_id}: {final}" + (f" ({reason})" if reason else ""))
     return 0
+
+
+def run_post(
+    repo: Path,
+    payload: hook_payload.HookPayload,
+    env: Mapping[str, str],
+    executor: Executor = default_executor,
+) -> int:
+    """Synchronous post hook: the whole gate runs in this process."""
+    job = _post_begin(repo, payload, background=False)
+    if isinstance(job, int):
+        return job
+    return _post_finish(repo, env, job, executor)
+
+
+WORKER_MODE = "post-worker"
+
+
+def _spawn_worker(repo: Path, env: Mapping[str, str], job: PostJob) -> int | None:
+    """Start the detached gate worker; its pid, or None when it could not be started."""
+    log = repo / log_path(job.task_id, job.attempt)
+    src_dir = str(Path(__file__).resolve().parents[1])
+    child_env = dict(env)
+    child_env["PYTHONPATH"] = os.pathsep.join(
+        [src_dir, *([child_env["PYTHONPATH"]] if child_env.get("PYTHONPATH") else [])])
+    cmd = [sys.executable, "-m", "capme_verification.hook", WORKER_MODE, "--job", job.dumps()]
+    try:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with open(log, "ab") as out:
+            proc = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
+                cmd, cwd=repo.resolve(), env=child_env, stdin=subprocess.DEVNULL,
+                stdout=out, stderr=subprocess.STDOUT, close_fds=True, start_new_session=True)
+        write_json_atomic(_worker_path(repo, job.task_id),
+                          {"pid": proc.pid, "started_utc": _now(), "attempt": job.attempt})
+    except OSError as err:
+        print(f"could not start the gate worker: {type(err).__name__}")
+        return None
+    return proc.pid
+
+
+def run_post_detached(
+    repo: Path, payload: hook_payload.HookPayload, env: Mapping[str, str]
+) -> int:
+    """Post hook that returns at once: the gate runs in a detached ``post-worker`` process.
+
+    Kiro kills a command hook after about 60 s, far less than a Tier 2 gate. The pessimistic
+    FAILED stays on disk until the worker overwrites it.
+    """
+    job = _post_begin(repo, payload, background=True)
+    if isinstance(job, int):
+        return job
+    pid = _spawn_worker(repo, env, job)
+    if pid is None:  # fall back to the old behaviour rather than leave no gate at all
+        return _post_finish(repo, env, job, default_executor)
+    print(f"task {job.task_id}: gate running in the background (pid {pid}); status stays FAILED "
+          f"({GATE_IN_PROGRESS}) until it finishes; log {log_path(job.task_id, job.attempt)}")
+    return 0
+
+
+def run_post_worker(repo: Path, env: Mapping[str, str], job: PostJob) -> int:
+    print(f"[{_now()}] gate worker start: task {job.task_id} attempt {job.attempt} pid {os.getpid()}",
+          flush=True)
+    try:
+        return _post_finish(repo, env, job, default_executor)
+    finally:
+        try:
+            data = read_json(_worker_path(repo, job.task_id))
+            if isinstance(data, dict) and data.get("pid") == os.getpid():
+                _worker_path(repo, job.task_id).unlink(missing_ok=True)
+        except (FileNotFoundError, StateFileError):
+            pass
+        print(f"[{_now()}] gate worker end", flush=True)
 
 
 def _post_gate(
@@ -494,6 +671,10 @@ def _post_gate(
         except SettingsError as err:
             return "FAILED", [], f"settings: {err}"
         settings.VERIFICATION_LOG_PATH = repo / settings.VERIFICATION_LOG_PATH  # relative to the repo, not cwd
+        try:
+            load_pipeline_config(repo)
+        except PipelineConfigError as err:  # a broken config must not weaken the gate
+            return "FAILED", [], str(err)
         ok, failing, why = _tier2_gate(
             repo, settings, entry, task_id, attempt, state, base, head, oos, executor)
         if why:
@@ -525,13 +706,19 @@ def main(
     env: Mapping[str, str] | None = None,
     executor: Executor = default_executor,
 ) -> int:
-    import os
-
     parser = argparse.ArgumentParser(prog="capme_verification.hook")
-    parser.add_argument("mode", choices=["pre", "post", "backfill"])
+    parser.add_argument("mode", choices=["pre", "post", "backfill", WORKER_MODE],
+                        metavar="{pre,post,backfill}")
+    parser.add_argument("--job", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     root = repo if repo is not None else Path.cwd()
     environment = os.environ if env is None else env
+    if args.mode == WORKER_MODE:
+        try:
+            return run_post_worker(root, environment, PostJob.loads(args.job or ""))
+        except Exception as exc:  # noqa: BLE001 - the pessimistic FAILED stays
+            print(f"gate worker error: {type(exc).__name__}", file=sys.stderr)
+            return 0
     text = stdin_text if stdin_text is not None else (
         "" if sys.stdin is None or sys.stdin.isatty() else sys.stdin.read())
     payload = hook_payload.parse(text)
@@ -545,7 +732,10 @@ def main(
             print(f"pre-task hook error: {type(exc).__name__}: {exc}", file=sys.stderr)
             return 2
     try:
-        return run_post(root, payload, environment, executor)
+        # A custom executor cannot cross a process boundary, so it implies the synchronous path.
+        if environment.get(SYNC_ENV) == "1" or executor is not default_executor:
+            return run_post(root, payload, environment, executor)
+        return run_post_detached(root, payload, environment)
     except Exception as exc:  # noqa: BLE001 - post never blocks
         print(f"post-task hook error: {type(exc).__name__}", file=sys.stderr)
         return 0

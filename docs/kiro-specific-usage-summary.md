@@ -21,7 +21,7 @@ The code is planned in three languages: Python (backend and the verification ser
 Requirements 24 to 26 make verification a first-class deliverable, not a side task. The idea in short:
 
 - Some tasks are "Tier 2", the highest risk. For these, a **separate model** (the Verifier) writes property-based tests from the specification and code stubs only, **without seeing the implementation**. The tests are then hash-locked so the Builder cannot change them.
-- A **Builder** model writes the implementation. A mutation gate then checks that the locked tests kill at least 85% of mutants on the changed lines. A task passes only if the tests pass, were not tampered with, and the kill rate is 0.85 or higher.
+- A **Builder** model writes the implementation. As written in the spec (Req 24.22, 24.23), a mutation gate then checks that the locked tests kill at least 85% of mutants on the changed lines, and a task passes only if the tests pass, were not tampered with, and the kill rate is 0.85 or higher. **Update, 2026-11-09:** after measuring tasks 6.2 and 8.2 the user decided that mutation testing no longer decides PASSED or FAILED and the post gate no longer runs it. It is an on-demand report (`python -m capme_verification.mutation_report <task_id>`). The spec text has not been updated. See `docs/mutation-testing.md`.
 - After three failures in a row, an **Arbiter** model decides whether the spec or the test is wrong.
 - A **Vanilla baseline** agent writes an ordinary, conventional test suite for the same code. The pipeline compares both arms in a generated **Showcase_Report**, so the project can say which bugs the hardened route caught that ordinary tests would have missed.
 

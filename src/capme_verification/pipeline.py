@@ -71,8 +71,10 @@ def run_mutation_gate(
     seed: int | None = None,
     executor: Executor = default_executor,
 ) -> MutationOut | ToolErrorOut:
-    """Req 24.5, 24.23. Only the Python tool exists so far; TypeScript or Kotlin source
-    changes return an error, so the gate records FAILED rather than pass unmeasured."""
+    """Req 24.5, 24.23. Manual, serial mutation report; the post gate no longer runs it.
+
+    Only the Python tool exists so far; TypeScript or Kotlin source changes return an error.
+    For a sharded run with a time budget use ``python -m capme_verification.mutation_report``."""
     try:
         lines = snapshots.changed_lines(repo, base, head)
         unsupported = sorted(

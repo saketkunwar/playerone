@@ -14,6 +14,50 @@
       "failing_oracles": [],
       "consecutive_failures": 1,
       "reason": "waived by user override: locked harness 10/10 PASSED, mutation kill rate 1.0 (logged events, project capme); only failure was out_of_scope verification/log/verification_log.jsonl(.ids), written by unit tests run during the attempt (cwd-relative log path, fixed out-of-band in hook.py + tests/unit/python/conftest.py). Rerun impossible: fix already in base, zero mutants. (was: out_of_scope: verification/log/verification_log.jsonl, verification/log/verification_log.jsonl.ids)"
+    },
+    "6.1": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-09T04:04:37.877452+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "6.2": {
+      "status": "WAIVED",
+      "ts_utc": "2026-11-09T04:35:01.230802+00:00",
+      "failing_oracles": [
+        "run_mutation_gate"
+      ],
+      "consecutive_failures": 1,
+      "reason": "waived by user decision (credit cost): locked harness 139/139 PASSED, mypy --strict clean, mutation kill rate 0.763 (105 of ~443 mutants survived) vs 0.85 threshold. Manual gate run; the Kiro post hook was killed at ~60s. out_of_scope entries in that run were artifacts of the killed hook run. (was: out_of_scope: verification/gate_status.json, verification/runs/6.2/3/junit-python.xml, verification/runs/6.2/3/telemetry.jsonl; mutation kill rate 0.76297968397)"
+    },
+    "7.1": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-09T05:27:18.328280+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "7.2": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-09T05:34:58.468502+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "8.1": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-09T05:51:39.074321+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "8.2": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-09T06:32:20.406391+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": "mutation REPORT_ONLY: run_mutation_gate error: mutmut run exited with code 124: timed out after 1800s (not blocking)"
     }
   }
 }

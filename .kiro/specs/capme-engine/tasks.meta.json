@@ -241,6 +241,36 @@
         "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
         "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
         "timestamp": 1794120232836
+      },
+      {
+        "executionId": "aa673cfe-6ca7-44c5-9083-ca7ecd1233ee",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794191665462
+      },
+      {
+        "executionId": "aa673cfe-6ca7-44c5-9083-ca7ecd1233ee",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794191927351
+      },
+      {
+        "executionId": "58b887bb-49d7-45ee-b2ca-fa77efbe53e3",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794195108738
+      },
+      {
+        "executionId": "58b887bb-49d7-45ee-b2ca-fa77efbe53e3",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794195374256
+      },
+      {
+        "executionId": "c2f1f7ef-1d5c-4864-a1a9-8a08d1eb51c4",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794196979374
+      },
+      {
+        "executionId": "c2f1f7ef-1d5c-4864-a1a9-8a08d1eb51c4",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794197077617
       }
     ],
     "6.2 (b) Implement CSP models, validator, and stream scanner": [
@@ -248,6 +278,31 @@
         "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
         "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
         "timestamp": 1794120232905
+      },
+      {
+        "executionId": "aa673cfe-6ca7-44c5-9083-ca7ecd1233ee",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794191939319
+      },
+      {
+        "executionId": "58b887bb-49d7-45ee-b2ca-fa77efbe53e3",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794194617666
+      },
+      {
+        "executionId": "58b887bb-49d7-45ee-b2ca-fa77efbe53e3",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794195382182
+      },
+      {
+        "executionId": "c2f1f7ef-1d5c-4864-a1a9-8a08d1eb51c4",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794197087474
+      },
+      {
+        "executionId": "c2f1f7ef-1d5c-4864-a1a9-8a08d1eb51c4",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794197174240
       }
     ],
     "7.1 Implement L1, L3, and L4 storage": [
@@ -255,6 +310,16 @@
         "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
         "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
         "timestamp": 1794120232965
+      },
+      {
+        "executionId": "a57d3ee7-e06c-428d-9792-1203137be56c",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794201648076
+      },
+      {
+        "executionId": "a57d3ee7-e06c-428d-9792-1203137be56c",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794202008381
       }
     ],
     "8.1 (a) Write locked tests for the Wire_Protocol": [
@@ -262,6 +327,16 @@
         "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
         "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
         "timestamp": 1794120233021
+      },
+      {
+        "executionId": "6e8f929d-8884-45d3-87c1-a0a1f72c715a",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794203190425
+      },
+      {
+        "executionId": "6e8f929d-8884-45d3-87c1-a0a1f72c715a",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794203498631
       }
     ],
     "8.2 (b) Implement the Wire_Protocol": [
@@ -269,6 +344,16 @@
         "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
         "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
         "timestamp": 1794120233080
+      },
+      {
+        "executionId": "6e8f929d-8884-45d3-87c1-a0a1f72c715a",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794203535184
+      },
+      {
+        "executionId": "6e8f929d-8884-45d3-87c1-a0a1f72c715a",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794204126469
       }
     ],
     "9.1 Implement auth, bind resolution, TLS, and startup checks": [
@@ -276,6 +361,11 @@
         "executionId": "99463715-1669-4b68-ba62-bcdccec037b1",
         "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
         "timestamp": 1794120233183
+      },
+      {
+        "executionId": "031599cd-7420-422d-badc-de2ccb7dbafc",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794211867513
       }
     ],
     "9.2 Implement the WebSocket server, sessions, REST handlers, and backend Mode_Detector": [
@@ -755,6 +845,63 @@
         "executionId": "e4608317-87ce-437a-aa30-72645c1735a9",
         "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
         "timestamp": 1794133372589
+      }
+    ],
+    "6.3 (c) Write vanilla tests for CSP models, validator, and stream scanner": [
+      {
+        "executionId": "9508054e-5b1a-4002-b642-5025ddad795c",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794200668478
+      },
+      {
+        "executionId": "9508054e-5b1a-4002-b642-5025ddad795c",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794201221374
+      }
+    ],
+    "6. CSP models, validator, and stream scanner (components 1 and 2)": [
+      {
+        "executionId": "9508054e-5b1a-4002-b642-5025ddad795c",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794201221381
+      }
+    ],
+    "7. Memory tiers (component 17)": [
+      {
+        "executionId": "a57d3ee7-e06c-428d-9792-1203137be56c",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794202008391
+      }
+    ],
+    "7.2 Write unit tests for memory tiers": [
+      {
+        "executionId": "a57d3ee7-e06c-428d-9792-1203137be56c",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794202098402
+      },
+      {
+        "executionId": "a57d3ee7-e06c-428d-9792-1203137be56c",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794202461303
+      }
+    ],
+    "8. Wire_Protocol envelope, journal, and deduplication (component 3)": [
+      {
+        "executionId": "6e8f929d-8884-45d3-87c1-a0a1f72c715a",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794204126475
+      }
+    ],
+    "8.3 (c) Write vanilla tests for the Wire_Protocol": [
+      {
+        "executionId": "c8d3c824-35b8-4be5-a173-006f15f78a11",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794210996548
+      },
+      {
+        "executionId": "c8d3c824-35b8-4be5-a173-006f15f78a11",
+        "chatSessionId": "sess_f9afb000-b9dc-4a85-96fd-77eb9b5c7a1e",
+        "timestamp": 1794211693931
       }
     ]
   }

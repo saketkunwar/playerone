@@ -74,3 +74,18 @@ Entry format:
 - **What Kiro generated:** nothing.
 - **Human edits:**
 - **What I learned:** The brief assumed these files already exist. They do not, so nothing in this log demonstrates hooks or a running MCP server.
+
+## 2026-11-09: Task hooks and mutation testing (decision and workflow problems)
+
+- **Feature:** PostTaskExec hook with a detached background worker, and mutation testing as a gate, then as an on-demand report.
+- **Repo files:** `docs/mutation-testing.md`, `docs/mutation-experiment/` (README, scripts, `A.out`, `B.out`), `docs/decisions/0001-mutation-testing-not-a-gate.md`, `docs/spec-change-proposals/mutation-gate.md`. The code they describe was already in the repo: `src/capme_verification/hook.py`, `src/capme_verification/mutation/`, `src/capme_verification/mutation_report.py`, `verification/pipeline.toml`, `verification/gate_status.json`, `verification/log/verification_log.jsonl`.
+- **What Kiro generated:** the four documentation files above (Claude Sonnet 5.5 sub-agent), plus small edits to `kiro-writeup-draft.md` and `kiro-specific-usage-summary.md`. Who wrote the code listed above is not recorded here (git history not checked).
+- **Human edits:**
+- **What I learned:**
+  - Kiro kills a command hook after about 60 s (`hook.py` docstring; the 6.2 waiver text says "the Kiro post hook was killed at ~60s"). The post gate was moved to a detached background worker; the hook returns in seconds and writes a pessimistic FAILED first.
+  - A cancelled agent call left orphaned mutmut processes and two stray git worktrees (found during the task 8.2 experiment). They were killed and removed by hand. The report command now runs each child in its own process group and kills the groups on budget expiry, Ctrl-C and SIGTERM. A `kill -9` of the command itself is not covered.
+  - Results: task 4.2 killed 3 of 3 mutants (rate 1.0). Task 6.2 went from 0.462 (first estimate) to 0.636 (after fixing mutmut 2.5.1's exit-code handling) to 0.763 on a real gate run (105 survivors of about 443 mutants, about 33 minutes). Task 8.2's serial run timed out at 1800 s and logged no kill rate. A sharded experiment on 8.2 gave 0.40 (full Hypothesis profile) and 0.33 (light profile), both partial. Details and caveats: `docs/mutation-testing.md`.
+  - Waivers by user override in `gate_status.json`: 4.1 and 4.2 (out-of-scope false positives from bookkeeping and log files) and 6.2 (credit cost, kill rate 0.763 against 0.85). Task 8.2 passed because mutation was non-blocking.
+  - Mutation testing found no production bug in tasks 1 to 8. It found a defect in our own tooling and weaknesses in the harness.
+  - Decision (2026-11-09): mutation testing is not a gate. The spec text still describes a gate; the proposed new wording is in `docs/spec-change-proposals/mutation-gate.md`. Credit cost and agent-round counts are NOT YET MEASURED.
+  - The 2026-11-08 entry "Hooks and MCP (not used)" predates the hook and MCP work and is left as written.

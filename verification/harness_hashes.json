@@ -5,5 +5,17 @@
       "sha256": "69f6eba67c47752d85c71ed9eb4a23c7a0af9b7fc52def78411515f2f12d025c"
     }
   ],
-  "_shared": []
+  "_shared": [],
+  "6.2": [
+    {
+      "path": "tests/properties/python/6.2/test_task_6_2.py",
+      "sha256": "5af8e3692cb33fed138db6fc869f2b5d8b235fa2f664aebbe8cf496a17f3541c"
+    }
+  ],
+  "8.2": [
+    {
+      "path": "tests/properties/python/8.2/test_task_8_2.py",
+      "sha256": "ec4cd43c4ec4f2928dd4016dbf6609e175410fdfb1e10afd85383892d8540d5a"
+    }
+  ]
 }

@@ -30,7 +30,7 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Requirements: 22.1, 24.30_
 
   - [x] 1.3 Create the empty Android_App project in `src/android`
-    - Namespace `com.example`, application id `ai.capme.android`, vendored `transport/audio/android` as an extra source set, stub `MainActivity` and `IncomingCallActivity`, Kotest and `pl.droidsonroids.pitest` (design "Android package constraint")
+    - Namespace `com.example`, application id `ai.capme.android`, vendored `transport/audio/android` as an extra source set, stub `MainActivity` and `IncomingCallActivity`, Kotest and `pl.droidsonroids.pitest` (design "Android package constraint"). The project now builds with Gradle 9.3.1 (wrapper in `src/android`), AGP 9.1.1, Kotlin and Compose compiler plugin 2.2.21, compileSdk/targetSdk 36 and minSdk 29, and `./gradlew :app:compileDebugKotlin` succeeds with the vendored transport sources compiled unmodified. The `io.getstream:stream-webrtc-android` 1.3.10 artifact supplies `org.webrtc`. Pitest, Kotest and the debug unit-test task are configured but no test has been run.
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 4.4, 4.10, 24.30_
@@ -135,62 +135,62 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
 
 ### Wave 1: Thin vertical slice (text, desktop)
 
-- [ ] 6. CSP models, validator, and stream scanner (components 1 and 2)
+- [x] 6. CSP models, validator, and stream scanner (components 1 and 2)
   - _Tier: 2_
   - _Requirements: 1.1, 1.22, 2.4, 2.5, 10.1_
 
-  - [ ] 6.1 (a) Write locked tests for CSP models, validator, and stream scanner
+  - [x] 6.1 (a) Write locked tests for CSP models, validator, and stream scanner
     - Harness for task 6.2; Properties 1, 3, 4, 5, 6
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 1.2, 1.3, 1.7, 1.18, 1.19, 1.20, 1.21, 1.22, 2.4, 2.5, 2.6, 2.7, 9.14, 10.1, 10.2, 10.3_
 
-  - [ ] 6.2 (b) Implement CSP models, validator, and stream scanner
+  - [x] 6.2 (b) Implement CSP models, validator, and stream scanner
     - `capme/csp/` models, validator, errors, sources, stream_scanner, headline, earcon_rule
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 1.12, 1.13, 1.14, 1.15, 1.16, 1.17, 1.18, 1.19, 1.20, 1.21, 1.22, 2.5, 2.6, 2.7, 10.1, 10.2, 10.3_
 
-  - [ ]* 6.3 (c) Write vanilla tests for CSP models, validator, and stream scanner
+  - [x] 6.3 (c) Write vanilla tests for CSP models, validator, and stream scanner
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 1.21, 1.22, 2.4, 2.5_
 
-- [ ] 7. Memory tiers (component 17)
+- [x] 7. Memory tiers (component 17)
   - _Tier: 1_
   - _Requirements: 20.1, 20.6, 20.7_
 
-  - [ ] 7.1 Implement L1, L3, and L4 storage
+  - [x] 7.1 Implement L1, L3, and L4 storage
     - `capme/memory/l1.py`, `l3.py`, `l4.py`, and SQL migrations per design "L3 DDL" and "L4 DDL" (WAL, FTS5)
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 20.1, 20.6, 20.7, 20.8, 20.9_
 
-  - [ ]* 7.2 Write unit tests for memory tiers
+  - [x] 7.2 Write unit tests for memory tiers
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 20.8, 20.9_
 
-- [ ] 8. Wire_Protocol envelope, journal, and deduplication (component 3)
+- [x] 8. Wire_Protocol envelope, journal, and deduplication (component 3)
   - _Tier: 2_
   - _Requirements: 3.1, 3.4, 3.5, 3.13_
 
-  - [ ] 8.1 (a) Write locked tests for the Wire_Protocol
+  - [x] 8.1 (a) Write locked tests for the Wire_Protocol
     - Harness for task 8.2; Properties 2, 7, 8
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 3.1, 3.4, 3.5, 3.6, 3.8, 3.13_
 
-  - [ ] 8.2 (b) Implement the Wire_Protocol
+  - [x] 8.2 (b) Implement the Wire_Protocol
     - `capme/bridge/envelope.py`, `events.py`, `journal.py` (L3-backed)
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 3.1, 3.2, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13_
 
-  - [ ]* 8.3 (c) Write vanilla tests for the Wire_Protocol
+  - [x] 8.3 (c) Write vanilla tests for the Wire_Protocol
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
@@ -212,7 +212,7 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 2.13, 2.14, 2.15, 3.2, 3.4, 3.7, 5.1, 5.2, 5.3, 5.4, 5.9, 5.10, 5.11, 5.12, 5.13, 6.2, 6.3_
 
-  - [ ]* 9.3 Write unit and integration tests for the bridge server
+  - [ ] 9.3 Write unit and integration tests for the bridge server
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 3.7, 5.12, 23.2, 23.3_
@@ -604,6 +604,7 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
 
   - [ ] 25.1 Implement the Kotlin Mutation_Gate runner
     - `capme_verification/mutation/kotlin_pit.py` using the shared normaliser; needed before the first Kotlin Tier 2 gate
+    - The pitest plugin version (0.3.0) and PIT versions in `app/build.gradle.kts` were never exercised and must be verified against AGP 9.1.1 first
     - _Tier: 1_
     - _Tags: verification-layer_
     - _Model: Builder (Claude Sonnet 5.5)_
@@ -859,6 +860,7 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
 - After bootstrap, any change under `src/capme_verification/` must carry the `verification-layer` tag (V-6).
 - Deviations from the design "Tier assignment" table: Jev response mapping (task 10) and the self-evolution bounds (task 28) are Tier 2 so that Properties 42, 43, 37, 39, 40, and 41 run in a locked harness. Change the `_Tier:_` line to 1 to save credits.
 - The TypeScript and Kotlin mutation runners (tasks 16.1 and 25.1) come before the first Tier 2 task in their language, because a Tier 2 gate with no mutation tool records FAILED (Req 24.23).
+- Android builds need these environment variables (names only): `ANDROID_ROOT`, `JAVA_HOME` (JDK 17), `ANDROID_HOME` and `ANDROID_SDK_ROOT`, `GRADLE_USER_HOME`, and `PATH` entries for the JDK, Gradle 9.3.1 and platform-tools. `src/android/local.properties` (git-ignored) holds `sdk.dir`. The Android build and the Kotlin Mutation_Gate (task 25.1) are NOT YET MEASURED beyond the debug Kotlin compile, and pitest may not mutate Kotlin classes under AGP 9.
 - Stage 0 and the red-state stub check arrive in task 33.1, so Tier 2 tasks in waves 0–4 run without them. Vanilla suites written in waves 0–4 are run by `hook backfill` in task 32.2.
 - To enable the red-state check for a task, the user can add a `_Stubs:_` line to it, then run `tiers sync`.
 - The dependency graph is strictly sequential. The PostTaskExec_Hook judges each task on the `base..head` diff (V-2), so two tasks running at once would mix their diffs.

@@ -1,14 +1,45 @@
-"""Keep every unit test away from the repository's real verification log.
+"""Keep every unit test away from the repository's real verification log and the user's git config.
 
 The default ``VERIFICATION_LOG_PATH`` is relative (``verification/log/verification_log.jsonl``).
 Running from the repository root would resolve it to the real log, so each test runs in
 its own empty working directory and without an inherited ``VERIFICATION_LOG_PATH``.
+
+Tests that build throwaway git repositories must not depend on the user's global git
+configuration (for example ``commit.gpgsign=true``, which fails without a terminal). Every
+test therefore sees a fixed global config and no system config.
 """
 from __future__ import annotations
 
 from pathlib import Path
 
 import pytest
+
+_HERMETIC_GITCONFIG = """\
+[user]
+\tname = capme-test
+\temail = capme-test@example.invalid
+[commit]
+\tgpgsign = false
+[tag]
+\tgpgsign = false
+[init]
+\tdefaultBranch = main
+"""
+
+
+@pytest.fixture(scope="session")
+def _hermetic_gitconfig(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    path = tmp_path_factory.mktemp("gitconfig") / "gitconfig"
+    path.write_text(_HERMETIC_GITCONFIG, encoding="utf-8")
+    return path
+
+
+@pytest.fixture(autouse=True)
+def _isolate_git_config(_hermetic_gitconfig: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(_hermetic_gitconfig))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    for name in ("GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "XDG_CONFIG_HOME"):
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture(autouse=True)

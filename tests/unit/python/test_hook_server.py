@@ -11,6 +11,7 @@ import pytest
 from capme_verification import hook, hook_payload, snapshots, tiers
 from capme_verification.config import load_settings
 from capme_verification.harness.runner import CommandResult
+from capme_verification.schemas import OracleResult, RunHarnessOut
 from capme_verification.server import build_server
 
 ENV = {
@@ -180,14 +181,14 @@ def test_post_unexpected_error_leaves_failed(repo: Path) -> None:
     assert rec["status"] == "FAILED" and "RuntimeError" in str(rec["reason"])
 
 
-def test_post_tier2_without_mutation_or_harness_is_failed(repo: Path) -> None:
+def test_post_tier2_with_a_harness_that_cannot_run_is_failed(repo: Path) -> None:
     d = repo / "tests" / "properties" / "python" / "1.2"
     d.mkdir(parents=True)
     (d / "test_p.py").write_text("def test_x():\n    pass\n")
     assert hook.pipeline.lock_harness(repo, "1.2")
     assert pre(repo, "1.2") == 0
     assert post(repo, "1.2") == 0
-    assert status(repo, "1.2")["status"] == "FAILED"  # no source change: zero mutants
+    assert status(repo, "1.2")["status"] == "FAILED"  # the fake executor gives no JUnit: harness error
 
 
 def test_third_consecutive_failure_sets_arbitrating(repo: Path) -> None:
@@ -220,12 +221,21 @@ def test_server_log_oracle_event_rejects_bad_event(repo: Path) -> None:
     assert not (repo / "log.jsonl").exists() or (repo / "log.jsonl").read_text() == ""
 
 
-def test_default_log_path_is_relative_to_the_repo_not_cwd(repo: Path, tmp_path: Path) -> None:
+def test_default_log_path_is_relative_to_the_repo_not_cwd(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     d = repo / "tests" / "properties" / "python" / "1.2"
     d.mkdir(parents=True)
     (d / "test_p.py").write_text("def test_x():\n    pass\n")
     hook.pipeline.lock_harness(repo, "1.2")
+    oracle = OracleResult(
+        oracle_name="python.p1", property_id=1, oracle_type="PBT_INVARIANT", mr_class=None,
+        requirement_ids=[], language="python", outcome="PASSED", counterexample=None,
+        hypothesis_examples_tried=5, hypothesis_shrink_steps=0, seed="1", wall_clock_ms=3)
+    monkeypatch.setattr(hook.pipeline, "run_locked_harness", lambda *a, **k: RunHarnessOut(
+        passed=True, harness_tampered=False, oracles=[oracle]))
     assert pre(repo, "1.2") == 0
     assert post(repo, "1.2") == 0
+    assert status(repo, "1.2")["status"] == "PASSED"
     assert (repo / "verification" / "log" / "verification_log.jsonl").stat().st_size > 0
     assert not (tmp_path / "verification").exists()  # the test's cwd (see conftest.py)

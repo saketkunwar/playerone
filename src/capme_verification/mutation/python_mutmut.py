@@ -66,10 +66,28 @@ def suite_dir(task_id: str, suite: Literal["hardened", "vanilla"]) -> str:
     return f"verification/vanilla/{task_id}/tests"
 
 
-def runner_command(wt: Path, tests: str, suite: Literal["hardened", "vanilla"], seed: int) -> str:
-    args = [sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider", "--rootdir", str(wt)]
+PYTEST_EXIT1 = Path(__file__).with_name("pytest_exit1.py")
+
+
+def runner_command(
+    wt: Path, tests: str, suite: Literal["hardened", "vanilla"], seed: int,
+    *, profile: str = "capme-gate", extra_plugins: tuple[str, ...] = (),
+) -> str:
+    """mutmut ``--runner`` string, for both suites.
+
+    pytest runs through ``pytest_exit1.py`` because mutmut 2.5.1 counts any exit code other than
+    1 as "tests passed": without it a mutant that breaks an import (pytest exit 2 at collection)
+    would be recorded as a survivor. ``-P`` keeps the wrapper's directory off ``sys.path``.
+    """
+    args = [
+        sys.executable, "-P", str(PYTEST_EXIT1),
+        "-x", "-q", "-p", "no:cacheprovider", "--rootdir", str(wt),
+    ]
     if suite == "hardened":
-        args += ["-p", PYTEST_PLUGIN, f"--hypothesis-seed={seed}", "--hypothesis-profile=capme-gate"]
+        args += ["-p", PYTEST_PLUGIN]
+        for plugin in extra_plugins:
+            args += ["-p", plugin]
+        args += [f"--hypothesis-seed={seed}", f"--hypothesis-profile={profile}"]
     args.append(tests)
     return " ".join(shlex.quote(a) for a in args)
 

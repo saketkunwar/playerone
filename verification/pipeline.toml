@@ -6,6 +6,10 @@ agent_model = "claude-sonnet-5.5-medium"
 token_budget_per_task = 200000
 mutation_threshold = 0.85
 
+# Mutation testing is NOT part of the PASSED/FAILED gate (user decision, after measuring 6.2 and 8.2).
+# Run it on demand: python -m capme_verification.mutation_report <task_id>
+# Optional: mutation_shards = 7 ; mutation_shard_budget_s = 480
+
 [hook_timeouts_s]
 pre = 900
 post = 1800

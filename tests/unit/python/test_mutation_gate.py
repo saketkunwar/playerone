@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import importlib.util
+import shlex
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
+from capme_verification.harness import hashes
 from capme_verification.harness.runner import CommandResult
 from capme_verification.mutation import normalize, python_mutmut
 from capme_verification.mutation.normalize import RawMutant
@@ -108,7 +111,9 @@ def _git(repo: Path, *args: str) -> str:
         cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
 
 
-def _repo(tmp_path: Path, source: str, test: str) -> tuple[Path, str, str]:
+def _repo(
+    tmp_path: Path, source: str, test: str, tests_dir: str = "verification/vanilla/9.9/tests"
+) -> tuple[Path, str, str]:
     repo = tmp_path / "repo"
     (repo / "src" / "pkg").mkdir(parents=True)
     _git(repo, "init", "-q")
@@ -118,7 +123,7 @@ def _repo(tmp_path: Path, source: str, test: str) -> tuple[Path, str, str]:
     base = _git(repo, "rev-parse", "HEAD")
     (repo / "src" / "pkg" / "__init__.py").write_text("")
     (repo / "src" / "pkg" / "calc.py").write_text(source)
-    tdir = repo / "verification" / "vanilla" / "9.9" / "tests"
+    tdir = repo / tests_dir
     tdir.mkdir(parents=True)
     (tdir / "test_calc.py").write_text(test)
     _git(repo, "add", "-Af")
@@ -172,3 +177,125 @@ def test_end_to_end_with_real_mutmut(tmp_path: Path) -> None:
     assert out.killed == out.mutants_total
     assert out.passed is True
     assert not (repo / ".mutmut-cache").exists()
+
+
+# ------------------------------------------------ exit codes seen by mutmut (runner wrapper)
+_REAL_MUTMUT = pytest.mark.skipif(
+    importlib.util.find_spec("mutmut") is None or importlib.util.find_spec("whatthepatch") is None,
+    reason="mutmut and whatthepatch are not installed",
+)
+_SUITES = {
+    "vanilla": "verification/vanilla/9.9/tests",
+    "hardened": hashes.task_dirs("9.9")["python"],
+}
+
+
+def _pytest_exit(tmp_path: Path, test_source: str, *, wrapped: bool, extra: tuple[str, ...] = ()) -> int:
+    (tmp_path / "test_x.py").write_text(test_source)
+    head = [sys.executable, "-P", str(python_mutmut.PYTEST_EXIT1)] if wrapped else [sys.executable, "-m", "pytest"]
+    cmd = [*head, "-q", "-p", "no:cacheprovider", "--rootdir", str(tmp_path), *extra, str(tmp_path / "test_x.py")]
+    return subprocess.run(cmd, cwd=tmp_path, capture_output=True, check=False).returncode
+
+
+def test_exit_code_mapping() -> None:
+    from capme_verification.mutation import pytest_exit1
+
+    codes = (0, 1, 2, 3, 4, 5, -9, -11, 139)
+    assert [pytest_exit1.map_exit_code(c) for c in codes] == [0, 1, 1, 1, 1, 5, 1, 1, 1]
+
+
+@pytest.mark.parametrize(
+    ("source", "expected", "raw"),
+    [
+        ("def test_a():\n    pass\n", 0, 0),
+        ("def test_a():\n    assert 0\n", 1, 1),
+        ("import module_that_does_not_exist\n\ndef test_a():\n    pass\n", 1, 2),  # collection error
+        ("x = 1\n", 5, 5),  # nothing collected is never reported as a failure
+        ("import os, signal\n\ndef test_a():\n    os.kill(os.getpid(), signal.SIGSEGV)\n", 1, -11),
+    ],
+    ids=["pass", "fail", "import-error", "no-tests", "crash"],
+)
+def test_wrapper_exit_codes(tmp_path: Path, source: str, expected: int, raw: int) -> None:
+    assert _pytest_exit(tmp_path, source, wrapped=False) == raw
+    assert _pytest_exit(tmp_path, source, wrapped=True) == expected
+
+
+def test_wrapper_usage_error_is_a_failure(tmp_path: Path) -> None:
+    src = "def test_a():\n    pass\n"
+    assert _pytest_exit(tmp_path, src, wrapped=False, extra=("--no-such-option",)) == 4
+    assert _pytest_exit(tmp_path, src, wrapped=True, extra=("--no-such-option",)) == 1
+
+
+@pytest.mark.parametrize("suite", ["hardened", "vanilla"])
+def test_runner_command_goes_through_the_wrapper(tmp_path: Path, suite: str) -> None:
+    cmd = shlex.split(python_mutmut.runner_command(tmp_path, "9.9", suite, 3))  # type: ignore[arg-type]
+    assert cmd[:3] == [sys.executable, "-P", str(python_mutmut.PYTEST_EXIT1)]
+    assert python_mutmut.PYTEST_EXIT1.is_file()
+
+
+@_REAL_MUTMUT
+@pytest.mark.parametrize("suite", ["hardened", "vanilla"])
+def test_import_breaking_mutant_is_killed(tmp_path: Path, suite: str) -> None:
+    """``int("5")`` -> ``int("XX5XX")`` raises while the module is imported (pytest exit 2).
+
+    mutmut 2.5.1 alone would record that mutant as a survivor.
+    """
+    source = 'LIMIT = int("5")\n\n\ndef limit():\n    return LIMIT\n'
+    test = "from pkg.calc import limit\n\ndef test_limit():\n    assert limit() == 5\n"
+    repo, base, head = _repo(tmp_path, source, test, _SUITES[suite])
+    out = python_mutmut.run_python_mutation(repo, "9.9", base, head, suite)  # type: ignore[arg-type]
+    assert out.mutants_total >= 1
+    assert out.surviving_mutants == []
+    assert out.killed == out.mutants_total
+    assert out.passed is True
+
+
+@_REAL_MUTMUT
+def test_surviving_mutant_is_still_survived(tmp_path: Path) -> None:
+    source = "def add(a, b):\n    return a + b\n"
+    weak = "from pkg.calc import add\n\ndef test_add():\n    assert add(0, 0) == 0\n"
+    repo, base, head = _repo(tmp_path, source, weak)
+    out = python_mutmut.run_python_mutation(repo, "9.9", base, head, "vanilla")
+    assert out.mutants_total >= 1
+    assert out.surviving_mutants
+    assert {m.status for m in out.surviving_mutants} == {"SURVIVED"}
+    assert out.killed < out.mutants_total
+    assert out.passed is False
+
+
+@_REAL_MUTMUT
+def test_import_breaking_and_surviving_mutants_are_told_apart(tmp_path: Path) -> None:
+    source = 'LIMIT = int("5")\n\n\ndef add(a, b):\n    return a + b\n'
+    test = "from pkg.calc import add\n\ndef test_add():\n    assert add(0, 0) == 0\n"
+    repo, base, head = _repo(tmp_path, source, test)
+    out = python_mutmut.run_python_mutation(repo, "9.9", base, head, "vanilla")
+    survivors = {m.line for m in out.surviving_mutants}
+    assert 1 not in survivors  # the import-breaking mutant on line 1 is killed
+    assert 5 in survivors  # a + b -> a - b survives the weak test
+    assert out.killed >= 1
+
+
+@_REAL_MUTMUT
+def test_failing_baseline_raises_tool_error(tmp_path: Path) -> None:
+    repo, base, head = _repo(
+        tmp_path, "def f():\n    return 1\n",
+        "from pkg.calc import f\n\ndef test_f():\n    assert f() == 2\n")
+    with pytest.raises(python_mutmut.MutationToolError, match="mutmut run exited with code"):
+        python_mutmut.run_python_mutation(repo, "9.9", base, head, "vanilla")
+
+
+@_REAL_MUTMUT
+def test_baseline_that_cannot_import_raises_tool_error(tmp_path: Path) -> None:
+    repo, base, head = _repo(
+        tmp_path, "def f():\n    return 1\n",
+        "import module_that_does_not_exist\n\ndef test_f():\n    pass\n")
+    with pytest.raises(python_mutmut.MutationToolError, match="mutmut run exited with code"):
+        python_mutmut.run_python_mutation(repo, "9.9", base, head, "vanilla")
+
+
+@_REAL_MUTMUT
+def test_baseline_collecting_no_tests_raises_tool_error(tmp_path: Path) -> None:
+    """Exit code 5 is passed through, so an empty suite is a tool error and never 'all killed'."""
+    repo, base, head = _repo(tmp_path, "def f():\n    return 1\n", "VALUE = 1\n")
+    with pytest.raises(python_mutmut.MutationToolError, match="mutmut run exited with code"):
+        python_mutmut.run_python_mutation(repo, "9.9", base, head, "vanilla")

@@ -138,16 +138,19 @@ Status: scaffolding. Every "Draft notes" bullet describes what was set up. **No 
 - `.kiro/steering/testing-conventions.md`
 - `.kiro/agents/capme-verifier-compiler.md`
 - `powers/capme-verification/skills/run-the-gate/SKILL.md`
+- `docs/mutation-testing.md`
+- `docs/mutation-experiment/README.md`
+- `docs/decisions/0001-mutation-testing-not-a-gate.md`
 
 **Draft notes (DRAFT)**
 - The spec calls for Hypothesis, fast-check and Kotest harnesses written by a separate Verifier model from the spec and stubs only, then hash-locked.
 - The Verifier agent is configured for this and limited to writing under `tests/properties/`. No harness exists yet.
-- The mutation gate and a vanilla baseline suite are the planned measures of whether this finds more than ordinary tests.
+- A vanilla baseline suite and mutation kill rates on the same diff are the planned measures of whether this finds more than ordinary tests. Mutation testing was built as a gate (Req 24.22, 24.23), then moved to an on-demand report by a user decision dated 2026-11-09, because of run time and agent-round cost. The spec text still describes the gate. See `docs/mutation-testing.md` and `docs/decisions/0001-mutation-testing-not-a-gate.md`.
 
 **Still to prove**
 - Produce one real locked harness and run it against an implementation.
-- Record its mutation kill rate, the vanilla kill rate on the same diff, and any bugs caught. All are NOT YET MEASURED.
-- Do not quote any kill rate or bug count from this draft.
+- Hardened kill rates exist for task 4.2 (1.0 on 3 mutants), task 6.2 (0.763, one run, about 443 mutants) and a partial experiment on task 8.2 (0.40 and 0.33 of 245 mutants). The vanilla kill rate on the same diff is NOT YET MEASURED (task 32.2 not done). Bugs in production code caught by mutation testing in tasks 1 to 8: none. See `docs/mutation-testing.md` for the conventions and caveats.
+- Do not quote a kill rate from this draft. Quote `docs/mutation-testing.md`, with its caveats, and do not claim that the 0.85 threshold was met by any real task.
 
 ---
 

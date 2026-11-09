@@ -30,6 +30,17 @@ def repo(tmp_path: Path) -> Path:
     return r
 
 
+def test_take_does_not_depend_on_commit_signing(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``commit-tree`` signs only with ``-S``, so a global ``commit.gpgsign=true`` must not matter."""
+    cfg = tmp_path / "signing.gitconfig"
+    cfg.write_text("[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = /bin/false\n")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(cfg))
+    snap = snapshots.take(repo, "signed")
+    assert "gpgsig" not in _run(repo, "cat-file", "commit", snap)
+
+
 def test_take_does_not_touch_index_or_branch(repo: Path) -> None:
     (repo / "src" / "new.py").write_text("x\n")
     (repo / "verification").mkdir()

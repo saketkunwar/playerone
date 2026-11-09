@@ -1,0 +1,11 @@
+chunks [['src/capme/bridge/envelope.py', 1, 1000000000, 33], ['src/capme/bridge/events.py', 1, 61, 36], ['src/capme/bridge/events.py', 62, 183, 35], ['src/capme/bridge/events.py', 184, 1000000000, 32], ['src/capme/bridge/journal.py', 1, 67, 32], ['src/capme/bridge/journal.py', 68, 1000000000, 31], ['src/capme/bridge/server.py', 1, 1000000000, 46]]
+TOTAL wall 510.6s; raw mutants 245 statuses {'ok_killed': 81, 'bad_survived': 105, 'ok_suspicious': 56, 'untested': 3}
+  shard 0 src/capme/bridge/envelope.py:1-1000000000 expected 33 got 33 wall 286.4s timeout=False rc=0
+  shard 1 src/capme/bridge/events.py:1-61 expected 36 got 36 wall 133.8s timeout=False rc=0
+  shard 2 src/capme/bridge/events.py:62-183 expected 35 got 35 wall 156.3s timeout=False rc=0
+  shard 3 src/capme/bridge/events.py:184-1000000000 expected 32 got 32 wall 211.5s timeout=False rc=0
+  shard 4 src/capme/bridge/journal.py:1-67 expected 32 got 32 wall 281.5s timeout=False rc=0
+  shard 5 src/capme/bridge/journal.py:68-1000000000 expected 31 got 31 wall 510.0s timeout=True rc=-9
+  shard 6 src/capme/bridge/server.py:1-1000000000 expected 46 got 46 wall 489.0s timeout=True rc=0
+gate-style (untested counted as NO_COVERAGE): total 245 killed 81 rate 0.3306122448979592 survivors+nocov 164
+tested 242 killed 81 survived 161 untested 3; rate over tested 0.3347
