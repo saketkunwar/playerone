@@ -23,5 +23,11 @@
       "path": "tests/properties/python/10.2/test_task_10_2.py",
       "sha256": "7f54d745e7f8e372c3999a7893bb4eec902ee318400b305389be085fb754d098"
     }
+  ],
+  "11.2": [
+    {
+      "path": "tests/properties/python/11.2/test_task_11_2.py",
+      "sha256": "a0a9a5d5a8342f0185d655c89167dac4703ca5bf6faf6ff94d9c82723dd8351c"
+    }
   ]
 }

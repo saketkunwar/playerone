@@ -252,24 +252,24 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 21.12, 21.14, 24.42_
 
-- [ ] 11. Claim derivation and Belnap_Verifier (component 10)
+- [x] 11. Claim derivation and Belnap_Verifier (component 10)
   - _Tier: 2_
   - _Requirements: 11.1, 11.8, 11.10_
 
-  - [ ] 11.1 (a) Write locked tests for claim derivation and Belnap aggregation
+  - [x] 11.1 (a) Write locked tests for claim derivation and Belnap aggregation
     - Harness for task 11.2; Properties 9, 10, 11, 12, 14
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 11.9, 11.10, 11.11, 11.12, 11.13, 11.14, 11.15, 21.17_
 
-  - [ ] 11.2 (b) Implement propositions, derivation, and Belnap_Verifier
+  - [x] 11.2 (b) Implement propositions, derivation, and Belnap_Verifier
     - `capme/epistemic/propositions.py`, `derivation.py`, `belnap.py`
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 11.9, 11.10, 11.11, 11.12, 11.13, 11.14, 11.15, 21.20_
 
-  - [ ] 11.3 (c) Write vanilla tests for claim derivation and Belnap aggregation
+  - [x] 11.3 (c) Write vanilla tests for claim derivation and Belnap aggregation
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
@@ -292,7 +292,7 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 12.9, 12.10_
 
-  - [ ]* 12.3 (c) Write vanilla tests for Allen relations and bi-temporal conflicts
+  - [ ] 12.3 (c) Write vanilla tests for Allen relations and bi-temporal conflicts
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_

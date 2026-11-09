@@ -1,0 +1,5 @@
+[2026-11-09T10:39:47.162574+00:00] gate worker start: task 11.2 attempt 5 pid 527546
+NOT YET RUN: Langfuse traces and the vanilla baseline (later tasks)
+mutation testing is not part of the gate; run `python -m capme_verification.mutation_report 11.2` for a report (see verification/pipeline.toml)
+task 11.2: PASSED
+[2026-11-09T10:39:51.778497+00:00] gate worker end

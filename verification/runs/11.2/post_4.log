@@ -1,0 +1,17 @@
+[2026-11-09T10:36:25.795000+00:00] gate worker start: task 11.2 attempt 4 pid 527282
+NOT YET RUN: Langfuse traces and the vanilla baseline (later tasks)
+mutation testing is not part of the gate; run `python -m capme_verification.mutation_report 11.2` for a report (see verification/pipeline.toml)
+task 11.2: PASSED
+[2026-11-09T10:36:30.451861+00:00] gate worker end
+[2026-11-09T10:38:16.018287+00:00] gate worker start: task 11.2 attempt 4 pid 527404
+out-of-scope files:
+  verification/gate_status.json
+  verification/log/verification_log.jsonl
+  verification/log/verification_log.jsonl.ids
+  verification/runs/11.2/4/junit-python.xml
+  verification/runs/11.2/4/telemetry.jsonl
+  verification/runs/11.2/post_4.log
+NOT YET RUN: Langfuse traces and the vanilla baseline (later tasks)
+mutation testing is not part of the gate; run `python -m capme_verification.mutation_report 11.2` for a report (see verification/pipeline.toml)
+task 11.2: FAILED (out_of_scope: verification/gate_status.json, verification/log/verification_log.jsonl, verification/log/verification_log.jsonl.ids, verification/runs/11.2/4/junit-python.xml, verification/runs/11.2/4/telemetry.jsonl, verification/runs/11.2/post_4.log)
+[2026-11-09T10:38:20.700989+00:00] gate worker end
