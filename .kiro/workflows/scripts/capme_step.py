@@ -19,11 +19,12 @@ Rules this file follows:
 Modes (first command-line argument):
   describe   read-only lookup of the task's Tier_Registry entry
   pre        run `python -m capme_verification.hook pre`   (Req 24.12 to 24.19)
-  post       run `python -m capme_verification.hook post`, then copy the task's status to gate.json (Req 24.21 to 24.27)
-  vanilla    run `python -m capme_verification.hook backfill` only if gate.json says PASSED (Req 24.38)
+  post       run `python -m capme_verification.hook post` synchronously (CAPME_POST_SYNC=1; the hook otherwise detaches the
+             gate into a background worker and returns 'FAILED, gate in progress'), then copy the task's status to gate.json
+  vanilla    skips: `hook backfill` and run_vanilla_baseline are not built yet (tasks.md task 32.2). Mutation testing is
+             not part of the gate (docs/mutation-testing.md).
 
-TODO(verify): everything marked TODO(verify) below depends on src/capme_verification/, which does not
-exist yet (tasks.md task 3). Confirm against the real code before the first run.
+TODO(verify): confirm the remaining TODO(verify) notes below against a real workflow run.
 """
 import json
 import os
@@ -74,7 +75,36 @@ def lookup(doc, task_id):
     for container in (doc, doc.get("tasks") if isinstance(doc, dict) else None):
         if isinstance(container, dict) and task_id in container:
             return container[task_id]
+        if isinstance(container, list):  # tier_registry.json: "tasks" is a list of {"task_id": ...} entries
+            for item in container:
+                if isinstance(item, dict) and item.get("task_id") == task_id:
+                    return item
     return None
+
+
+LOCK_SNIPPET = (
+    "import sys, pathlib\n"
+    "from capme_verification.harness import hashes\n"
+    "root = pathlib.Path('.').resolve(); t = sys.argv[1]\n"
+    "if t in hashes.read_hashes(root):\n"
+    "    print('already locked'); sys.exit(0)\n"
+    "out = hashes.lock_harness(root, t)\n"
+    "print('locked %d file(s)' % len(out.harness_files))\n"
+)
+
+
+def lock_if_needed(task_id):
+    """Lock the Verifier's harness once, before the first Builder attempt (Req 24.3).
+
+    The locked-tests post hook does this on the manual route; the workflow has no such step.
+    A task already recorded is never re-locked, so a Builder edit cannot be re-hashed as valid.
+    """
+    if not os.path.exists(PYTHON):
+        raise Fail(f"{PYTHON} not found; bootstrap (tasks.md task 1.1) has not run")
+    proc = subprocess.run([PYTHON, "-c", LOCK_SNIPPET, task_id], capture_output=True, text=True, timeout=120,
+                          env={**os.environ, "PYTHONPATH": "src"})
+    if proc.returncode != 0:
+        raise Fail(f"lock_harness failed: {tail(proc.stderr) or tail(proc.stdout)}")
 
 
 def run_hook(mode, task_id):
@@ -83,8 +113,13 @@ def run_hook(mode, task_id):
     payload = json.dumps({"task_id": task_id, "tasks_file": TASKS_FILE})  # field names from design.md "CLI contract"
     hook_mode = "backfill" if mode == "vanilla" else mode
     try:
+        run_kwargs = {}
+        if hook_mode == "post":
+            # `hook post` otherwise hands the gate to a detached worker and returns at once with the
+            # pessimistic FAILED 'gate in progress'; the workflow needs the final status.
+            run_kwargs["env"] = {**os.environ, "CAPME_POST_SYNC": "1"}
         proc = subprocess.run([PYTHON, "-m", "capme_verification.hook", hook_mode], input=payload,
-                              capture_output=True, text=True, timeout=TIMEOUTS[mode])
+                              capture_output=True, text=True, timeout=TIMEOUTS[mode], **run_kwargs)
     except subprocess.TimeoutExpired:
         raise Fail(f"hook {hook_mode} exceeded {TIMEOUTS[mode]} s")
     sys.stderr.write(tail(proc.stderr) + "\n")
@@ -124,6 +159,7 @@ def main():
         emit({"ok": True, "task_id": task_id, "in_registry": entry is not None, "entry": entry,
               "warning": None if entry is not None else f"task {task_id} not in Tier_Registry; treated as Tier 2"})
     elif mode == "pre":
+        lock_if_needed(task_id)
         out = run_hook("pre", task_id)
         emit({"ok": True, "task_id": task_id, "hook": "pre", "stdout_tail": out})
     elif mode == "post":
@@ -143,11 +179,12 @@ def main():
             emit({"ok": True, "task_id": task_id, "skipped": True,
                   "reason": f"gate status is {gate.get('status', 'missing')}, not PASSED"})
             return
-        # TODO(verify): `hook backfill` is documented only as the runner for vanilla suites of earlier waves
-        # (tasks.md task 32.2). Confirm it takes this payload and runs run_vanilla_baseline, the vanilla
-        # run_mutation_gate, and log_oracle_event for the VANILLA_BASELINE event.
-        out = run_hook("vanilla", task_id)
-        emit({"ok": True, "task_id": task_id, "hook": "backfill", "stdout_tail": out})
+        # `hook backfill` and run_vanilla_baseline are not built yet (tasks.md task 32.2) and `hook backfill`
+        # exits 2 today, which would fail the whole run. Mutation testing is not part of the gate
+        # (docs/mutation-testing.md). run_hook's vanilla plumbing is kept for when 32.2 lands.
+        emit({"ok": True, "task_id": task_id, "skipped": True,
+              "reason": "run_vanilla_baseline and `hook backfill` are not built yet (tasks.md task 32.2); "
+                        f"the vanilla suite is written under verification/vanilla/{task_id}/ but not executed by the pipeline"})
 
 
 if __name__ == "__main__":

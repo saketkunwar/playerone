@@ -1,0 +1,4 @@
+{"language": "python", "oracle_name": "test_allen_relation_is_unique_and_converse_consistent", "property_id": 0, "examples_tried": 200, "shrink_steps": 0, "counterexample": null, "seed": "2143160729", "wall_clock_ms": 591, "outcome": "PASSED"}
+{"language": "python", "oracle_name": "test_pair_classification_partitions_span_pairs", "property_id": 0, "examples_tried": 200, "shrink_steps": 0, "counterexample": null, "seed": "2143160729", "wall_clock_ms": 578, "outcome": "PASSED"}
+{"language": "python", "oracle_name": "test_allen_composition_table_is_sound", "property_id": 0, "examples_tried": 200, "shrink_steps": 0, "counterexample": null, "seed": "2143160729", "wall_clock_ms": 889, "outcome": "PASSED"}
+{"language": "python", "oracle_name": "test_composition_is_sound_for_containing_third_interval", "property_id": 0, "examples_tried": 200, "shrink_steps": 0, "counterexample": null, "seed": "2143160729", "wall_clock_ms": 676, "outcome": "PASSED"}

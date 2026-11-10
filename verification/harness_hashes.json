@@ -29,5 +29,11 @@
       "path": "tests/properties/python/11.2/test_task_11_2.py",
       "sha256": "a0a9a5d5a8342f0185d655c89167dac4703ca5bf6faf6ff94d9c82723dd8351c"
     }
+  ],
+  "12.2": [
+    {
+      "path": "tests/properties/python/12.2/test_allen_verifier_properties.py",
+      "sha256": "bbba37ecad0822029257182b6a6163e506652ea79123a1f84fd72ce882b1ebfa"
+    }
   ]
 }

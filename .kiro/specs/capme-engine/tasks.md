@@ -275,24 +275,24 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 11.10, 11.13_
 
-- [ ] 12. Allen_Verifier and bi-temporal conflicts (component 11)
+- [x] 12. Allen_Verifier and bi-temporal conflicts (component 11)
   - _Tier: 2_
   - _Requirements: 12.1, 12.4, 12.7_
 
-  - [ ] 12.1 (a) Write locked tests for Allen relations and bi-temporal conflicts
+  - [x] 12.1 (a) Write locked tests for Allen relations and bi-temporal conflicts
     - Harness for task 12.2; Properties 15, 16, 17
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 7.8, 12.1, 12.2, 12.4, 12.5, 12.6, 12.7, 12.9_
 
-  - [ ] 12.2 (b) Implement Allen_Verifier and conflict classification
+  - [x] 12.2 (b) Implement Allen_Verifier and conflict classification
     - `capme/epistemic/allen.py` (relations, `COMP` table), `conflicts.py`
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 12.9, 12.10_
 
-  - [ ] 12.3 (c) Write vanilla tests for Allen relations and bi-temporal conflicts
+  - [x] 12.3 (c) Write vanilla tests for Allen relations and bi-temporal conflicts
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
@@ -338,7 +338,7 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.8, 14.9, 14.10, 14.11, 14.12, 14.13, 14.14, 14.15, 14.16, 14.17_
 
-  - [ ]* 14.3 (c) Write vanilla tests for the Continuity_Ledger
+  - [ ] 14.3 (c) Write vanilla tests for the Continuity_Ledger
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
