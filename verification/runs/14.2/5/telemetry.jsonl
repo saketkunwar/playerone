@@ -1,0 +1,3 @@
+{"language": "python", "oracle_name": "test_property_28_terminal_state_invariant", "property_id": 28, "examples_tried": 30, "shrink_steps": 0, "counterexample": null, "seed": "1011756549", "wall_clock_ms": 808, "outcome": "PASSED"}
+{"language": "python", "oracle_name": "test_property_29_pinning_is_idempotent_per_message_id", "property_id": 29, "examples_tried": 30, "shrink_steps": 0, "counterexample": null, "seed": "1011756549", "wall_clock_ms": 924, "outcome": "PASSED"}
+{"language": "python", "oracle_name": "test_property_30_hydration_filters_and_orders_entries", "property_id": 30, "examples_tried": 25, "shrink_steps": 0, "counterexample": null, "seed": "1011756549", "wall_clock_ms": 763, "outcome": "PASSED"}

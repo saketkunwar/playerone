@@ -321,24 +321,24 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 13.9, 13.10_
 
-- [ ] 14. Continuity_Ledger (component 13)
+- [x] 14. Continuity_Ledger (component 13)
   - _Tier: 2_
   - _Requirements: 14.1, 14.13, 14.15_
 
-  - [ ] 14.1 (a) Write locked tests for the Continuity_Ledger
+  - [x] 14.1 (a) Write locked tests for the Continuity_Ledger
     - Harness for task 14.2; Properties 28, 29, 30
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 14.2, 14.5, 14.6, 14.7, 14.12, 14.13, 14.14, 14.15, 14.17_
 
-  - [ ] 14.2 (b) Implement the Continuity_Ledger and desktop hydration
+  - [x] 14.2 (b) Implement the Continuity_Ledger and desktop hydration
     - `capme/ledger/ledger.py` on L3; hydration on Desktop_Client connect; `ledger.update` events
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.8, 14.9, 14.10, 14.11, 14.12, 14.13, 14.14, 14.15, 14.16, 14.17_
 
-  - [ ] 14.3 (c) Write vanilla tests for the Continuity_Ledger
+  - [x] 14.3 (c) Write vanilla tests for the Continuity_Ledger
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
@@ -397,7 +397,7 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 7.12, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 8.10, 9.10_
 
-  - [ ]* 16.5 (c) Write vanilla tests for the TypeScript Graph_Pruner, Viewport_Verifier, and earcon dedupe
+  - [ ] 16.5 (c) Write vanilla tests for the TypeScript Graph_Pruner, Viewport_Verifier, and earcon dedupe
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_

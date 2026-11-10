@@ -41,5 +41,11 @@
       "path": "tests/properties/python/13.2/test_mutation_risk_gate_properties.py",
       "sha256": "ea23e17ab527f2153cbdd99e0e0849613ed9378d2433776b8311e8d9b4ed96b9"
     }
+  ],
+  "14.2": [
+    {
+      "path": "tests/properties/python/14.2/test_continuity_ledger.py",
+      "sha256": "552513086008981affbac129a77b3210be56f66f4322ce8db32fd60e7983b3ad"
+    }
   ]
 }

@@ -85,6 +85,8 @@ class CapmeBridge:
         self._connections: dict[UUID, ClientConnection] = {}
         self._locks: dict[UUID, asyncio.Lock] = {}
         self._handlers: dict[type[Any], Handler] = {}
+        #: Awaited after a client has connected and its journal replay (for example ledger hydration).
+        self.connect_hooks: list[Callable[[ClientConnection], Awaitable[None]]] = []
 
     def register(self, payload_type: type[Any], handler: Handler) -> None:
         self._handlers[payload_type] = handler
@@ -155,6 +157,8 @@ class CapmeBridge:
                     await self._write(conn, row.envelope_json)
             if self.modes is not None:
                 await self.modes.announce(conn)
+            for hook in self.connect_hooks:
+                await hook(conn)
         except BaseException:
             # Cancelled or failed half way (for example a socket closed during connect): do not
             # leave a registered connection or a session member behind.

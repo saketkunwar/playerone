@@ -354,3 +354,180 @@ These are the agents' own reports. Kiro did not provide a log of file reads, so 
 - Decide whether the recipe's Builder prompt should require unit tests (F2).
 - Confirm Req 13.19 lands in task 15.2 (F5).
 - Cost and time per step: still NOT YET MEASURED.
+
+---
+
+# Task 14 trial: Continuity_Ledger (2026-11-10)
+
+Status: **measured once.** The recipe run failed partway, and the rest of the designed path was finished by hand and with two single-agent launches. This is the first trial where **the locked harness was defective**, the case the earlier caution named ("if the locked harness has a defect, the 3-attempt Builder loop can't repair it").
+
+Runs:
+
+| Run id | Label | Shape | Outcome |
+|---|---|---|---|
+| `wf_77f0e0104ab44edc` | `capme-tier2-task-14.2` | Recipe `capme-tier2-feature` (`task_id=14.2`, `component=Continuity_Ledger`, `language=python`) | **failed** in Builder attempt 2 |
+| `wf_0178f32b8169abec` | `arbiter-task-14.2-harness-defect` | `agent://capme-arbiter`, one step | completed: TEST_UPDATED |
+| `wf_4ee1fe5fb5ca4fad` | `vanilla-task-14.2` | `agent://capme-vanilla-baseline`, one step | completed: 82 tests |
+
+## T14.1 Summary
+
+| Item | Result |
+|---|---|
+| Final gate | 14.2 PASSED, `2026-11-10T05:24:07Z`, attempt 5, no failing oracles |
+| Gate history | attempt 1 FAILED (workflow) → attempt 2 pre only, Builder errored (workflow) → attempts 3, 4 FAILED (orchestrator, adapter commands) → ARBITRATING → Arbiter TEST_UPDATED → re-lock → attempt 5 PASSED |
+| Locked harness | 1 file, 412 lines, 3 property tests (P28, P29, P30); 3 passed in 1.03 s after the fix |
+| Builder output | `src/capme/ledger/ledger.py` (327 lines), `src/capme/ledger/wiring.py` (117), `src/capme/bridge/server.py` (+4, `connect_hooks`), 2 unit test files (155 + 125 lines) |
+| Vanilla suite | `verification/vanilla/14.2/tests/` (`conftest.py`, `test_ledger.py` 812 lines, `test_wiring.py` 508 lines): 82 passed, 0.97 s |
+| Orchestrator re-check | `pytest tests`: 1277 passed, 88.9 s (after a rename, see F7). Vanilla 14.2 alone: 82 passed. `mypy --strict`: clean, 87 files. `verify_hashes` 14.2: no problems. |
+| Pauses | 1 (Builder attempt 1 asked what to do about the harness) |
+| Spec gaps reported | 14.5, 14.8, 14.9, 14.10 second half (see T14.6) |
+| `tasks.md` | 14.1 `[x]`, 14.3 `[x]`. **14.2 and 14 left `[ ]`** pending a decision on the gaps. |
+| Committed | Not at the time of writing |
+
+## T14.2 Before launch
+
+Same as task 13: slices made for 14.1 (7,572 bytes), 14.2 (9,461) and 14.3 (5,921); 14.1 set `[-]`. The recipe was **not** changed after task 13, so the runs compare cleanly.
+
+## T14.3 Timeline
+
+| # | Where | What happened |
+|---|---|---|
+| 1 | tier-lookup | 14.2: tier 2, 17 requirement ids (14.1 to 14.17). |
+| 2 | verifier | Wrote the harness `test_continuity_ledger.py` (P28 terminal transitions, P29 per-message idempotency plus restart persistence, P30 hydration filtering and order). Read only `.kiro/spec-slices/14.1.md` and `14.2.md`. No pause. Did not run it. |
+| 3 | checks-and-lock | Locked, `hook pre` attempt 1. |
+| 4 | builder #1 | Built the ledger, then **paused (warning)**: "the locked harness cannot pass as written". Defect 1: all three tests take pytest's function-scoped `tmp_path` inside `@given`, so Hypothesis raises `FailedHealthCheck` before any ledger code runs. Defect 2: with that check suppressed (a throwaway plugin in `/tmp`), P28 and P29 pass but P30 fails, because every example reuses one database. It also listed parts of 14.2 not yet done (bridge wiring, HitlGate adapters). |
+| 5 | orchestrator → builder #1 | Told it: do not touch the harness, delete the `/tmp` plugin, finish the in-scope wiring with unit tests, then end with success and a `HARNESS DEFECT:` summary. It did: ledger, `wiring.py`, `connect_hooks` in the bridge, `defer` / `decline_or_create` / `resolve` adapters. Unit suite 1011 passed, mypy clean. |
+| 6 | gate | FAILED, "locked harness failed", 3 failing oracles. `consecutive_failures` 1. |
+| 7 | user decision | Option A: keep the designed path to the Arbiter, but tell Builders 2 and 3 to make no changes. |
+| 8 | builder #2 | Started before the orchestrator could message it. It found the same defect and **ended with `send_message` severity error**. A step error fails the run, so **the whole workflow failed**: no gate for attempt 2, Arbiter and Vanilla never ran. |
+| 9 | orchestrator | Ran `capme_step.py pre` then `post` twice by hand (deterministic, no LLM). Attempts 3 and 4 FAILED; the hook printed "third consecutive FAILED: status ARBITRATING". |
+| 10 | arbiter (single step) | TEST_UPDATED. Confirmed both claims; added that the shared database also made **P29 pass vacuously**. Implementation matches Req 14 and component 13; no spec change. Changes: a per-example `TemporaryDirectory` (`_fresh_db_path()`), `tmp_path` parameters removed, connections closed in `finally`, assertions moved unchanged into `_check_property_28/29/30`. By its report: no assertion, strategy or setting changed, no health check suppressed. Created `.kiro/specs/capme-engine/DISPUTE_RESOLUTION.md` (49 lines). No shell, so did not run the tests. |
+| 11 | orchestrator | `verify_hashes` showed `modified` (expected). Re-locked with `hashes.lock_harness` (stand-in for `record_arbiter_resolution`, see F2). Harness: 3 passed. Set 14.1 `[x]`. Adapter `pre` + `post`: attempt 5 **PASSED**. |
+| 12 | vanilla (single step) | 82 tests, all passed. Reported slice use (required line in the brief) and four spec gaps (T14.6). |
+| 13 | orchestrator | Full `pytest tests` failed collection (F7). Renamed one unit test file; 1277 passed. Ticked 14.3. |
+
+## T14.4 Slicer use
+
+| Agent | Reported reading |
+|---|---|
+| Verifier | `.kiro/spec-slices/14.1.md`, `14.2.md` only |
+| Builder | `scripts/spec_slice.py 14.2` once; no other spec sections. Code read: `bridge/journal.py`, `memory/sqlite.py`, the L3 migration, `hitl/gate.py`, `jev/callsites.py` |
+| Arbiter | Given `.kiro/spec-slices/14.1.md` and `14.2.md` in the brief; its report did not list reads |
+| Vanilla | `.kiro/spec-slices/14.3.md`, plus one ranged read of `requirements.md` Requirement 14 acceptance criteria (lines 379–397) |
+
+Making the slice line a required part of the final message worked: the task 13 Vanilla agent skipped it, the task 14 one did not. All are self-reports.
+
+## T14.5 Findings
+
+| # | Finding | Effect | Status |
+|---|---|---|---|
+| F1 | **Harness defect, caught by the Builder.** `tmp_path` under `@given` and a database shared across examples. | The harness could not pass for any implementation, and P29 would have passed vacuously had the health check been suppressed. | Fixed by the Arbiter (TEST_UPDATED). The Verifier never runs its own harness, so this class of defect is only seen at the first Builder attempt. |
+| F2 | **`record_arbiter_resolution` is not implemented.** The Arbiter profile allows only that one MCP tool, but the server provides `lock_harness`, `run_locked_harness`, `run_mutation_gate` and `log_oracle_event`. | The Arbiter cannot record its decision or re-lock. The orchestrator re-locked by calling `hashes.lock_harness` directly. | Open; needs a `verification-layer` task. |
+| F3 | **A Builder that reports "impossible" fails the whole run.** Builder #2 signalled `error`. In a workflow, a step error ends the run. The recipe's path to the Arbiter needs three gate FAILED results, so a Builder must end with success even when it cannot pass. | The designed Builder → gate → Arbiter path broke at attempt 2. | Open. Options: tell the Builder prompt to always end with success and put the failure in the text; or add a harness-defect path that routes straight to the Arbiter. |
+| F4 | **The orchestrator could not intercept Builder #2.** Watch nodes send no notifications, and the next Builder started right after the gate. | The "tell Builders 2 and 3 to make no changes" plan could not be carried out inside the run. | The two remaining failures were produced with the adapter commands instead (same effect, no LLM). |
+| F5 | **Failures are not logged.** `hook post` hit a schema error writing each oracle event: `CAUGHT_BUG requires counterexample, hypothesis_examples_tried and hypothesis_shrink_steps to be non-null`. A health-check failure has no counterexample. | `verification_log.jsonl` has no event for any of the four 14.2 FAILED attempts; `gate_status.json` does have them. | Open; pipeline bug (`hook.py`, the `CAUGHT_BUG` mapping near line 419). |
+| F6 | **Attempt counter skew.** The workflow's attempt 2 ran `hook pre` but no `hook post`, so attempts went 1, 2 (no result), 3, 4, 5. `consecutive_failures` stayed correct. | Cosmetic, but the attempt numbers in `verification/runs/14.2/` do not map one-to-one to gate results. | Noted. |
+| F7 | **Test-file basename collision broke `pytest tests`.** The Builder named its unit test `test_continuity_ledger.py`, the same basename as the harness file. pytest's default import mode refused to collect both ("import file mismatch"). The gate only runs the harness, so it passed regardless. | The full suite errored at collection. | Orchestrator renamed `tests/unit/python/test_continuity_ledger.py` → `test_ledger_core.py`; 1277 passed. Builder prompts should say unit test basenames must not match harness basenames. |
+| F8 | **Vanilla `conftest` collides with the unit `conftest` when run together.** `from conftest import new_ledger` resolves to `tests/unit/python/conftest.py` if both trees are in one pytest run. | Only affects a combined run; the vanilla suite passes alone. | Noted; run vanilla suites on their own. |
+| F9 | **Single-agent launches showed "model auto".** The Arbiter and Vanilla profiles pin models, but the `agent://` launch line did not show the model used. | Which model ran is NOT YET MEASURED. | Noted. |
+
+## T14.6 Spec gaps reported by the Vanilla agent
+
+| Criterion | What is missing | Also cited by |
+|---|---|---|
+| 14.5 | Nothing creates a USER_PIN entry from PIN_FOR_DESK or a "Pin for Desk" control, or finds the latest released CSP and its awaiting proposal. A caller must pass `message_id` and `proposal_id`. | 14.1 (harness), 21.1 (KineticRenderer, voice turns) |
+| 14.8 | Only the `memo_transcript()` helper. Nothing reads the `contains_pin_memo` score from a voice turn. | **only 14.2** |
+| 14.9 | `supersede_by_turn()` exists, but no per-turn trigger and no Jev scorer for `pin_superseded_by_turn` (the scorer is injected). | **only 14.2** |
+| 14.10, second half | No handler for the user marking an entry resolved in the Desktop_Client. | 16.8 (HITL diff modal, ledger panel) |
+
+Reading: 14.5 and the second half of 14.10 have later tasks that cite them, so their callers can land there. 14.8 and 14.9 are cited only by 14.2. That is the same pattern as Req 12.10: the gate passed, the harness does not target those criteria, and the vanilla agent found the gap.
+
+## T14.7 Comparison across the three trials
+
+| | Task 12 (run 1) | Task 13 | Task 14 |
+|---|---|---|---|
+| Recipe run outcome | completed | completed | **failed** (F3) |
+| Pauses | 1 | 0 | 1 |
+| Harness defect | no | no | **yes** (F1) |
+| Arbiter | not needed | not needed | **TEST_UPDATED** (single-agent launch) |
+| Gate results to PASS | 1 | 1 | 5 attempts (4 FAILED or no result) |
+| Builder unit tests | 6 | 0 | 2 files |
+| Spec gaps after PASS | 12.10 | none reported (see T13 F6) | 14.8, 14.9 (+ two deferred to later tasks) |
+| Manual orchestrator work | setup + 1 retry message | setup only | setup, 1 answer, 2 gate cycles, re-lock, 2 single-agent launches, 1 rename |
+
+## T14.8 Open items added by task 14
+
+- Decide on 14.8 and 14.9: a follow-up Builder run (as for 12.10), or accept and record them as deferred. Until then 14.2 and 14 stay `[ ]`.
+- F2: implement `record_arbiter_resolution` (and have it re-lock), or allow the Arbiter `lock_harness`.
+- F3: change the recipe so a Builder that cannot pass ends with success, or add a direct harness-defect path to the Arbiter.
+- F5: fix the `CAUGHT_BUG` event mapping for failures with no counterexample.
+- F7: add "unit test basenames must not match harness basenames" to the Builder prompt.
+- Have the Verifier run its own harness against the zero-logic stubs, expecting failures from assertions only, not collection or health-check errors. That would have caught F1 before any Builder ran. (The Stage 0 red-state stub check, task 33.1, is meant to do this and is NOT YET RUN.)
+- Cost and time per step: still NOT YET MEASURED.
+
+## T14.9 Follow-up: Req 14.8, 14.9 and a ledger race (2026-11-10)
+
+The user chose a follow-up run, as for 12.10, over recording the gaps as deferred.
+
+| Run id | Label | Shape | Outcome |
+|---|---|---|---|
+| `wf_9a86375ed8ae95e6` | `finish-task-14-req-14.8-14.9` | Generated from a `workflowPrompt` | completed |
+| `wf_4539376ffe3f739a` | `fix-task-14.2-ledger-open-race` | `agent://capme-builder`, one step | completed |
+
+### Lessons from earlier trials written into the brief
+
+- Models pinned in the brief (Sonnet 5.5, medium, for Builder and Vanilla). The creator kept them pinned: the plan shows `model claude-sonnet-5.5, effort medium` for both. Only the final-check step was `auto`, effort low. Fixes P6.
+- "Always finish with severity success; put problems in the text." Fixes F3.
+- Gate as deterministic command nodes (`capme_step.py pre` / `post`), not an agent. Fixes the run-2 shape from task 12.
+- Unit test basenames must not match harness basenames. Fixes F7.
+- Required "Slice used:" lines for Vanilla. Fixes F8.
+
+Generated plan:
+
+```
+build-gate-loop   repeat, max 3, then pause; stops when .kiro/workflow-output/14.2/gate.json status=PASSED
+  build           capme-builder, claude-sonnet-5.5, medium
+  pre-loop        repeat max 1 → watch pre  (command)
+  post-loop       repeat max 1 → watch post (command)
+vanilla           capme-vanilla-baseline, claude-sonnet-5.5, medium
+final-check       wf-coder, auto, low
+```
+
+### What happened
+
+| # | Where | What happened |
+|---|---|---|
+| 1 | build | New `src/capme/ledger/jev.py` (91 lines): `score_pin_memo` (call site `pin_memo`, question `contains_pin_memo`) and `score_supersession` (call site `pin_superseded_by_turn`, one question per entry). Safe defaults and missing answers count as 0.0. In `ledger.py`: `create_from_voice(...)` keeps the transcript only at a memo score of 0.70 or more (14.8). `on_user_turn(turn_text, scorer=None)` is the per-turn trigger: it supersedes at 0.90 or more, 16 entries per call (14.9). New unit file `test_ledger_voice_turn.py` (106 lines). mypy clean (88 files), unit suite 1019 passed. It did not run the harness (guard denied the command, not retried). |
+| 2 | pre / post | Attempt 6. Gate **PASSED** (`2026-11-10T05:44:13Z`). This is a new result, not the earlier PASSED left in `gate.json`. |
+| 3 | vanilla | New `verification/vanilla/14.2/tests/test_voice_and_supersession.py` (364 lines). Suite 114 passed. Required lines present: slice `.kiro/spec-slices/14.3.md`; other reads `requirements.md` lines 376–399; also read `ledger.py`, `ledger/jev.py`, part of `jev/callsites.py` and `jev/ollama.py`. Reported no 14.8 or 14.9 gap left. |
+| 4 | final-check | All 4 checks passed: `pytest tests` 1285, vanilla 114, mypy clean, gate PASSED. |
+| 5 | orchestrator re-check | `pytest tests` 1285 passed and mypy clean, but **the vanilla suite failed in 4 of 6 runs**: `test_concurrent_pins_for_one_message_make_one_entry`, `sqlite3.OperationalError: database is locked`, raised from `ledger.py` `_db()` → `L3Store.open()` (migrations). |
+| 6 | fix (single step) | Builder confirmed the cause. `ContinuityLedger._db()` checked `_store is None`, then awaited `L3Store.open()` with no lock, so concurrent first callers each opened their own store and ran migrations on the same file. Its new test showed all 8 concurrent first calls opening a store and failed 6 of 6 runs before the fix. Fix: `asyncio.Lock` with a re-check (`_open_lock`); public API unchanged. New `tests/unit/python/test_ledger_lazy_open_race.py` (3 tests, 10 of 10 runs passed). Unit suite 1022 passed. |
+| 7 | orchestrator | Vanilla 14.2 suite run 8 times: **114 passed every time**. Adapter `pre` + `post`: attempt 7 **PASSED**. `pytest tests`: 1288 passed, 94.1 s. mypy clean (88 files). Ticked 14.2 and 14. |
+
+### Who calls the new entry points (Builder's reading of the spec)
+
+- 14.8: task 19.2 (`capme/voice/intent.py`, the Voice_Intent_Resolver dispatch). The design dispatch table runs `ledger.create(... USER_PIN ...)` with the memo rule for PIN_FOR_DESK, and `contains_pin_memo` arrives in the same `voice_intent` Jev batch, so 19.2 should pass the score to `create_from_voice`. Task 21.1 wires the voice pin through.
+- 14.9: the design says "after each user turn". **The spec names no single owner.** The Builder assumes 19.2 for voice turns and 15.2 for typed turns call `await ledger.on_user_turn(text)`. A person must confirm before those tasks start.
+
+### Findings
+
+| # | Finding | Effect | Status |
+|---|---|---|---|
+| F10 | **A real concurrency bug passed the gate, the run's final check and the Vanilla agent's own run.** The race was timing-dependent and showed only in some runs. The locked harness has no concurrency property. | Without the orchestrator's repeated re-run, 14.2 would have been ticked with a bug against Req 14.6/14.7 (one entry per message under concurrent pins). | Fixed. Lesson: run vanilla suites several times. A single green run is weak evidence for async or SQLite code. |
+| F11 | **The Vanilla suite caught a bug the hardened harness could not.** Third trial in a row where the vanilla side found something the locked harness missed (task 11: Req 11.2 deviation; task 12: Req 12.10; task 14: 14.8, 14.9 and this race). | Supports keeping the vanilla baseline as a first-class check. Not yet a measured kill-rate comparison (task 32.2). | Recorded for the report. |
+| F12 | **A pre-satisfied stop condition.** The loop's stop file `.kiro/workflow-output/14.2/gate.json` already said PASSED from the earlier gate before the Builder ran. It worked here because the stop condition is checked after the iteration and `post` rewrote the file. A run whose `post` failed to write would have stopped on the stale PASSED. | Latent risk in recipe design. | Clear or rename the stop file at the start of a follow-up run. |
+| F13 | "Event loop is closed" thread warnings in the unit suite (10 to 13 warnings). | Not checked whether they predate this work. | NOT YET MEASURED. |
+
+### Task 14, final numbers
+
+| Item | Value |
+|---|---|
+| Gate | PASSED, attempt 7 |
+| Locked harness | 3 properties, passing |
+| Unit tests for the ledger | `test_ledger_core.py`, `test_ledger_wiring.py`, `test_ledger_voice_turn.py`, `test_ledger_lazy_open_race.py` |
+| Vanilla 14.2 | 114 tests, 8 of 8 runs green after the fix |
+| `pytest tests` | 1288 passed |
+| mypy --strict | clean, 88 files |
+| Workflow runs used for task 14 | 5 (recipe, Arbiter, Vanilla, follow-up, race fix) plus 3 orchestrator gate cycles |
+| Still open | 14.5 → 21.1; 14.10 desktop half → 16.8; owner of `on_user_turn` (19.2 / 15.2) to confirm; F2, F3 (recipe), F5, F12, F13 |
