@@ -141,3 +141,90 @@ Under BOTH, the playbook discards Arbiter edits under `tests/properties/` and ha
 ### Recording
 
 `record_arbiter_resolution` does not exist in the `capme-verification` server, so it was not called. The orchestrator records the resolution (BOTH), updates tasks.md, re-locks the harness and reruns the gate.
+
+---
+
+## Task 24.4: Affect combination and the privacy perimeter (design components 5, 15; Property 33)
+
+- **Date:** 2026-11-10 (gate status timestamp 2026-11-10T11:32:53Z).
+- **Gate status before arbitration:** ARBITRATING, three consecutive FAILED results, failing oracle `kotlin.runner`, reason "locked harness failed".
+- **Harness files:** `tests/properties/python/24.4/test_affect_combination.py` and `tests/properties/android/24.4/ModeStatePrivacyPropertyTest.kt`.
+- **Resolution:** BOTH.
+
+### Failure history, checked
+
+- `verification/log/verification_log.jsonl` lists the five Python oracles for attempts 1, 2 and 3 (seeds 1132401166, 601759554, 1395824401). All five PASSED in every attempt. The Python half of the harness and `capme/affect/combine.py` are not at fault.
+- `verification/gate_status.json` names only `kotlin.runner` as failing. The log has no Kotlin oracle row, so no Kotest test result was ever read. The Gradle run failed before or without running a test. No `verification/runs/24.4/` output exists, so the exact Gradle message is NOT YET MEASURED.
+
+### Cause
+
+- `src/capme_verification/harness/runner.py` (`command_for`) runs `./gradlew :app:testDebugUnitTest --tests capme.properties.24_4.* -Pcapme.seed=<seed>`.
+- The Kotlin harness declares `package com.example.capme.mode`, so its class is `com.example.capme.mode.ModeStatePrivacyPropertyTest`. The filter matches no class. Gradle fails a test task whose `--tests` filter matches nothing ("No tests found for given includes"). This happens on every attempt, whatever the Builder writes. That matches three identical failures with all Python oracles passing.
+- Kotest is declared (`kotest-runner-junit5`, `kotest-assertions-core`, `kotest-property` 5.9.1), JUnit Platform is enabled, and `tests/properties/android` is a test source directory in `src/android/app/build.gradle.kts`. So the wiring is in place, and the package is the only mismatch found by reading. This is the first Kotlin harness in the repository, so the convention had not been exercised before.
+
+### Spec check
+
+- design.md "Locked harness run and Hypothesis_Telemetry", step 3, gave the Kotlin filter as `capme.properties.<task_id>.*`. With the literal task id this is `capme.properties.24.4.*`. The segments `24` and `4` are not valid Kotlin identifiers, and the runner uses `24_4` anyway. Nothing in the spec told the Verifier_Compiler which package a Kotlin harness file must declare. The Verifier reads only the spec and stubs, so it could not discover the runner's convention. It chose the package of the code under test. The spec was incomplete and the harness encoded the gap. Hence BOTH, not TEST_UPDATED: a harness fixed only by the Arbiter would follow `runner.py`, not the specification, and the next Kotlin harness (for example Property 20's Kotlin side) would repeat the fault.
+- Property 33, Req 3.3, 16.4 and 16.6 are unaffected. Reading `src/android/app/src/main/kotlin/com/example/capme/mode/ModeDetector.kt`: `modeStatePayload` emits exactly the five permitted keys, and `sanitizedAffect` returns null for null input or `confidence < 0.40`, otherwise a copy holding only the six permitted keys. That is what the harness asserts. `modeStatePayload`, `CognitiveMode` and `ActivityState` are public, so a harness in another package can import them. The Builder's Kotlin code is expected to pass once the test is selected. This is NOT YET MEASURED.
+- Design Amendment A has nothing on the Kotlin harness package, so it does not affect this dispute.
+
+### What changed
+
+- `.kiro/specs/capme-engine/design.md`, "Locked harness run and Hypothesis_Telemetry", step 3, Kotlin bullet: the filter now reads `capme.properties.<task_pkg>.*`, with `<task_pkg>` defined as the task id with `.` replaced by `_`. Every Kotlin harness file must declare `` package capme.properties.`<task_pkg>` `` (backticked because the segment starts with a digit). It must not use the package of the code under test, and it imports the public declarations it tests. No other design text changed.
+- `tests/properties/android/24.4/ModeStatePrivacyPropertyTest.kt`: the package line became `` package capme.properties.`24_4` ``, and imports were added for `com.example.capme.mode.ActivityState`, `CognitiveMode` and `modeStatePayload`. No assertion, generator or run count changed. Under BOTH this edit is discarded, and the Verifier_Compiler regenerates the harness from the updated design.md. The edit shows the intended shape.
+- No change to `src/`, `requirements.md`, `tasks.md` or the Python harness.
+
+### Weakness noted, not changed
+
+- The runner passes `-Pcapme.seed=<seed>`, but `build.gradle.kts` does not forward it to the test JVM and the harness's `checkAll(200, ...)` uses no fixed seed. So Kotest runs are not reproducible from the recorded seed. The design defines no Kotlin seed mechanism (there is no Kotlin counterpart to `_telemetry.ts`). That is a separate gap for a `verification-layer` task, not a cause of this failure.
+
+### Recording
+
+`record_arbiter_resolution` does not exist, so it was not called. The orchestrator records the resolution (BOTH), runs a Verifier_Compiler step to regenerate the 24.4 harness from the updated design.md, re-locks it and reruns the gate.
+
+---
+
+## Task 25.4: Kotlin compiler, Graph_Pruner, Viewport_Verifier and earcon dedupe (design components 6 to 9; Properties 18 to 22, 50)
+
+- **Date:** 2026-11-10 (gate status timestamp 2026-11-10T12:35:36Z).
+- **Gate status before arbitration:** ARBITRATING, three consecutive FAILED results, failing oracle `kotlin.runner` only, reason "locked harness failed".
+- **Harness files:** `tests/properties/android/25.4/RenderingPropertyTest.kt`, `RenderingReflection.kt`, `DifferentialProperty22Test.kt` (fixtures in `tests/properties/android/25.3/fixtures/render/`).
+- **Resolution:** TEST_UPDATED.
+
+### Failure history, checked
+
+- `verification/gate_status.json` names only `kotlin.runner`. `runner.py` reports `kotlin.runner` only when Gradle exits non-zero and no JUnit case from `app/build/test-results/testDebugUnitTest` reports a failure. So no Kotest test ran in any attempt. `verification/runs/25.4/{1,2,3}/` are empty and the log has no 25.4 row, so the Gradle message is NOT YET MEASURED.
+- The package is correct this time (`capme.properties.`25_4``, per the 24.4 resolution), so the runner filter is not the cause.
+
+### Cause
+
+- `RenderingReflection.kt`, `D4Reflection.classes()`: the line `if (f.name.endsWith(".class")) names += "..." }` closed the inner lambda early. The next two `}` then closed the outer lambda and the function, which left `names += ...` and `return ...` at object-body level and one unmatched `}` at the end of the file. That is a Kotlin syntax error. The file is in the shared `test` source set, so `compileDebugUnitTestKotlin` failed before any test ran, whatever the Builder wrote. That matches three identical failures. It also breaks every other Android test in the source set, including the 24.4 harness, while the file is present.
+
+### Other harness defects found by reading and fixed
+
+These would have failed correct code once the file compiled.
+
+- **Property 20 naive reference, path tie-break** (`bestPath`): `maxWithOrNull(... .thenByDescending { -size })` selected the path with the most intermediates. Req 7.7 requires fewest. It is now `.thenByDescending { size }` under `max`, which selects the fewest. The lexicographic tie-break was already correct and is unchanged.
+- **Property 20 reachability check** (`reachabilityInvariant`): `queue.removeFirst()` was called inside the `filter` lambda, once per edge rather than once per visited node. That throws `NoSuchElementException` or skips nodes. It now dequeues once per iteration.
+- **Graph generator** (`graphJson`): the chain edge `n_i→n_{i+1}` and a random edge for the same ordered pair could both be emitted with different weights. Req 7.7 identifies a path by its node `id` sequence, so the weight of such a path is undefined. `verifyBridges` and the naive reference took the first matching edge, which an implementation using ⊕ = max over parallel edges would legitimately disagree with. The generator now emits at most one edge per ordered pair. Node, status, weight and cycle generation are otherwise unchanged.
+- **Property 22 TypeScript child** (`runTypeScript`): it ran `npx --no-install tsx -e ...` from the repository root. `tsx` is installed only in `src/desktop/node_modules`, and the root has no `package.json`, so `npx --no-install` would not find it. The driver now runs from `src/desktop`, from a temporary `.mts` file that imports `src/desktop/src/compiler/index.ts` by absolute file URL. Output is read before `waitFor`, so a large result cannot block the child on a full pipe. The driver logic, the inputs and the comparison are unchanged.
+
+No assertion, property statement, run count or fixture changed. The edits fix syntax, two reference-oracle bugs that contradicted Req 7.7 and the reachability definition (Req 7.9), an input domain the spec leaves undefined, and how the child process is launched.
+
+### Spec check
+
+- Req 7.1 to 7.9, 8.1 to 8.9, 9.10 and Properties 18 to 21 and 50 are stated clearly enough. The faults were in the harness. design.md needs no change, hence TEST_UPDATED rather than BOTH.
+- I read the Builder's `pruner/Pruner.kt` and `earcon/EarconEngine.kt`. Kept-node selection and order, direct-edge copying (kind, label, k and viaIds null, which Moshi omits), and the bridge choice (widest path, then a shortest path at that bottleneck, then smallest id at each step) agree with the corrected naive reference. `EarconEngine` emits play, stop, play for a changed cue and applies gating before dedupe, as the Property 50 checks expect. Whether the implementation passes is NOT YET MEASURED. The fixtures' `expected_plan` values and the TypeScript/Kotlin agreement were not executed.
+
+### Weakness noted, not changed
+
+- **Fixture location.** Property 22 in design.md names `tests/unit/fixtures/render/`. The Verifier put the fixtures in `tests/properties/android/25.3/fixtures/render/` so the Builder cannot write expected values (see its README). `tests/unit/fixtures/render/` does not exist. That choice is sound, but it diverges from design.md. The fixtures are not hash-locked under 25.4 because `lock_harness` hashes only `tests/properties/android/25.4/`. A later spec update should name the locked path and lock the fixtures. Under TEST_UPDATED I made no design.md edit.
+- **Seed.** The Kotest checks do not use the recorded seed (same gap as in 24.4).
+
+### Re-lock
+
+I re-locked the harness with the `capme-verification` `lock_harness` tool for 25.4. `verification/harness_hashes.json` now holds the new hashes (for example `DifferentialProperty22Test.kt` `dfd80b66...`). The gate for 25.4 must be rerun.
+
+### Recording
+
+`record_arbiter_resolution` does not exist, so it was not called. The orchestrator records TEST_UPDATED, resets the failure count and reruns the 25.4 gate.

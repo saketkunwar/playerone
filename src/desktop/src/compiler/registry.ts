@@ -68,3 +68,18 @@ export function derivationColour(derivation: Derivation | string | null | undefi
       return STATUS_COLOURS.grey;
   }
 }
+
+/** Colour name used by the D-4 RenderPlan (Req 6.10): green, amber, red or grey. */
+export function statusColour(derivation: Derivation | string | null | undefined): "green" | "amber" | "red" | "grey" {
+  switch (derivation) {
+    case "DIRECT_EXTRACTION":
+      return "green";
+    case "MULTI_HOP_INFERENCE":
+    case "SPECULATIVE_EXTRAPOLATION":
+      return "amber";
+    case "CONFLICT_DETECTED":
+      return "red";
+    default:
+      return "grey";
+  }
+}

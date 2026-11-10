@@ -527,7 +527,7 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 4.1, 10.5_
 
-  - [x]* 21.3 Write the Kinetic turn end-to-end test
+  - [x] 21.3 Write the Kinetic turn end-to-end test
     - Scripted fake LLM_Provider with real `tev1`; draft earcon before validation, `say` call, retries, intent dispatch
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
@@ -541,58 +541,58 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
 
 ### Wave 3: Android_App
 
-- [ ] 23. Android transport and wire session (D-9)
+- [x] 23. Android transport and wire session (D-9)
   - _Tier: 1_
   - _Requirements: 3.4, 3.5, 3.12_
 
-  - [ ] 23.1 Apply the `transport-layer` change to `VoiceBridgeWebSocket`
+  - [x] 23.1 Apply the `transport-layer` change to `VoiceBridgeWebSocket`
     - `autoAck` flag, `incomingRaw`, no auto-ack of `ack`, `send(envelope)` overload; nothing else
     - _Tier: 1_
     - _Tags: transport-layer_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 3.4, 3.5, 3.12, 4.10_
 
-  - [ ] 23.2 Implement the Android WireSession
+  - [x] 23.2 Implement the Android WireSession
     - `com.example.capme.wire`: journal, dedupe, envelope validation, acks after validation, replay
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 3.12_
 
-  - [ ]* 23.3 Write unit tests for the WireSession
+  - [x] 23.3 Write unit tests for the WireSession
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 3.4, 3.12_
 
-- [ ] 24. Mode detection and affect (components 5, 15)
+- [x] 24. Mode detection and affect (components 5, 15)
   - _Tier: 2_
   - _Requirements: 5.5, 16.1, 16.4, 16.9_
 
-  - [ ] 24.1 Implement the Android Mode_Detector
+  - [x] 24.1 Implement the Android Mode_Detector
     - Activity Recognition Transition API, screen and headphone state, 10 s spacing, `mode.state` within 500 ms
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 5.1, 5.5, 5.6, 5.7, 5.8, 5.10, 5.11, 5.12, 5.13_
 
-  - [ ] 24.2 Implement the phone Affect_Estimator
+  - [x] 24.2 Implement the phone Affect_Estimator
     - On-device formulas per component 15; skip signals; raw telemetry stays on the phone
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 16.1, 16.2, 16.3, 16.5, 16.14_
 
-  - [ ] 24.3 (a) Write locked tests for affect combination and the privacy perimeter
+  - [x] 24.3 (a) Write locked tests for affect combination and the privacy perimeter
     - Harness for task 24.4; Properties 33 (Kotlin), 34 (Python)
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 3.3, 16.4, 16.6, 16.9, 16.10, 16.11, 16.13_
 
-  - [ ] 24.4 (b) Implement affect combination and the privacy perimeter
+  - [x] 24.4 (b) Implement affect combination and the privacy perimeter
     - `capme/affect/combine.py` with the batched text-affect Jev call; Kotlin outbound `mode.state` builder with the allowed keys only
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 3.3, 16.4, 16.6, 16.7, 16.8, 16.9, 16.10, 16.11, 16.12, 16.13, 16.15_
 
-  - [ ]* 24.5 (c) Write vanilla tests for affect combination and the privacy perimeter
+  - [x] 24.5 (c) Write vanilla tests for affect combination and the privacy perimeter
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
@@ -602,7 +602,7 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
   - _Tier: 2_
   - _Requirements: 6.1, 7.1, 8.7, 9.1_
 
-  - [ ] 25.1 Implement the Kotlin Mutation_Gate runner
+  - [ ]* 25.1 Implement the Kotlin Mutation_Gate runner
     - `capme_verification/mutation/kotlin_pit.py` using the shared normaliser; needed before the first Kotlin Tier 2 gate
     - The pitest plugin version (0.3.0) and PIT versions in `app/build.gradle.kts` were never exercised and must be verified against AGP 9.1.1 first
     - _Tier: 1_
@@ -610,40 +610,40 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 24.5, 24.23_
 
-  - [ ] 25.2 Implement the Android Earcon_Engine
+  - [x] 25.2 Implement the Android Earcon_Engine
     - AudioTrack 32-bit float PCM at 44,100 Hz, earpiece or speaker routing, mute, DND
     - _Tier: 0_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 9.1, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.11, 9.12, 9.13_
 
-  - [ ] 25.3 (a) Write locked tests for the Kotlin compiler, Graph_Pruner, Viewport_Verifier, and earcon dedupe
+  - [x] 25.3 (a) Write locked tests for the Kotlin compiler, Graph_Pruner, Viewport_Verifier, and earcon dedupe
     - Harness for task 25.4; Properties 18, 19, 20, 21, 50 (Kotlin) and 22 (cross-port differential on `tests/unit/fixtures/render/`)
     - _Tier: 2_
     - _Tags: locked-tests, ui-layout_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 1.5, 6.1, 6.6, 6.7, 6.8, 6.9, 6.10, 6.11, 6.12, 6.13, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.9, 7.10, 7.11, 8.1, 8.2, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 9.10_
 
-  - [ ] 25.4 (b) Implement the Kotlin compiler, Graph_Pruner, Viewport_Verifier, and earcon dedupe
+  - [x] 25.4 (b) Implement the Kotlin compiler, Graph_Pruner, Viewport_Verifier, and earcon dedupe
     - `com.example.capme.compiler`, `pruner`, `viewport`; same rendering spec and fixtures as the TypeScript port (D-4)
     - _Tier: 2_
     - _Tags: ui-layout_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 6.1, 6.6, 6.8, 6.10, 6.11, 6.12, 6.13, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 7.12, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 8.10, 9.10_
 
-  - [ ]* 25.5 (c) Write vanilla tests for the Kotlin ports
+  - [x] 25.5 (c) Write vanilla tests for the Kotlin ports
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 7.11, 8.7, 9.10_
 
-  - [ ] 25.6 Implement the Compose Render_Cells
+  - [x] 25.6 Implement the Compose Render_Cells
     - GLANCEABLE_MOBILE, DEEP_AUDIT_MOBILE (50% bottom sheet), Kinetic screen, Pin for Desk, Thumb_Zone approvals, primary-node pulse
     - _Tier: 0_
     - _Tags: ui-layout_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 6.2, 6.4, 6.6, 6.8, 8.3, 8.7, 8.8, 8.9, 10.4, 10.5, 14.5_
 
-  - [ ] 25.7 Wire the Android_App voice and session flow
+  - [x] 25.7 Wire the Android_App voice and session flow
     - `BridgeRtcClient.join` against the backend `/api/offer` routes; WireSession, Mode_Detector, and Affect_Estimator started with the call service
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_

@@ -56,7 +56,7 @@ export interface MatrixCell {
 export interface ComparativeMatrix {
   entities: MatrixEntity[];
   attributes: MatrixAttribute[];
-  cells: MatrixCell[];
+  cells?: MatrixCell[];
 }
 
 export interface HitlProposal {
@@ -73,6 +73,7 @@ export interface CspView {
   spoken_projection: SpokenProjection;
   message_id: string;
   provenance_ledger: ProvenanceSpan[];
+  audit_claims?: Array<{ cited_span_ids: string[] }>;
   visual_topology?: VisualTopology | null;
   comparative_matrix?: ComparativeMatrix | null;
   hitl_proposal?: HitlProposal | null;

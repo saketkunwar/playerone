@@ -74,7 +74,11 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     // Provides the org.webrtc package imported by BridgeRtcClient.kt.
     implementation("io.getstream:stream-webrtc-android:1.3.10")
+    // Activity Recognition Transition API (task 24.1).
+    implementation("com.google.android.gms:play-services-location:21.3.0")
     testImplementation("io.kotest:kotest-runner-junit5:5.9.1")
     testImplementation("io.kotest:kotest-assertions-core:5.9.1")
     testImplementation("io.kotest:kotest-property:5.9.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

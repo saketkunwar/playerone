@@ -75,7 +75,7 @@ export function buildKpiCards(matrix: ComparativeMatrix): KpiCard[] {
     .slice(0, 2)
     .map((x) => x.a);
   const value = (entityId: string, attributeId: string): string | number | null =>
-    matrix.cells.find((c) => c.entity_id === entityId && c.attribute_id === attributeId)?.value ?? null;
+    (matrix.cells ?? []).find((c) => c.entity_id === entityId && c.attribute_id === attributeId)?.value ?? null;
   return entities.map((e, idx) => {
     const other = entities[1 - idx];
     return {

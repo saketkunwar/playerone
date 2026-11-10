@@ -33,7 +33,9 @@ enum class ConnectionStatus {
 }
 
 class VoiceBridgeWebSocket(
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    /** When false the caller acks (CAPME WireSession acks after validation, Req 3.4, 3.12). */
+    private val autoAck: Boolean = true
 ) {
     private val tag = "VoiceBridgeWS"
 
@@ -68,6 +70,10 @@ class VoiceBridgeWebSocket(
 
     private val _incomingMessages = MutableSharedFlow<Envelope>(extraBufferCapacity = 64)
     val incomingMessages: SharedFlow<Envelope> = _incomingMessages.asSharedFlow()
+
+    private val _incomingRaw = MutableSharedFlow<String>(extraBufferCapacity = 256)
+    /** Every received text frame, before Moshi parsing (Req 3.12). */
+    val incomingRaw: SharedFlow<String> = _incomingRaw.asSharedFlow()
 
     fun connect(baseUrl: String, token: String, device: String = "", name: String = "") {
         val newDevice = device.ifBlank { "android" }
@@ -156,11 +162,13 @@ class VoiceBridgeWebSocket(
     }
 
     private fun handleIncomingRaw(text: String) {
+        _incomingRaw.tryEmit(text)
         try {
             val envelope = envelopeAdapter.fromJson(text)
             if (envelope != null) {
-                // Send immediate ACK for received envelope as required by contract
-                sendAck(envelope.id)
+                // Send immediate ACK for received envelope as required by contract.
+                // Never ack an ack (Req 3.4).
+                if (autoAck && envelope.type != "ack") sendAck(envelope.id)
                 scope.launch {
                     _incomingMessages.emit(envelope)
                 }
@@ -197,6 +205,19 @@ class VoiceBridgeWebSocket(
             sent
         } catch (e: Exception) {
             Log.e(tag, "Error encoding envelope: $type", e)
+            false
+        }
+    }
+
+    /**
+     * Sends [envelope] with the caller's `id`. Unlike [sendEnvelope] it does not queue on
+     * failure: the caller journals and replays (Req 3.5).
+     */
+    fun send(envelope: Envelope): Boolean {
+        return try {
+            webSocket?.send(envelopeAdapter.toJson(envelope)) ?: false
+        } catch (e: Exception) {
+            Log.e(tag, "Error encoding envelope: ${envelope.type}", e)
             false
         }
     }

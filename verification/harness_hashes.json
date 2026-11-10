@@ -77,5 +77,29 @@
       "path": "tests/properties/python/20.2/test_double_confirmation.py",
       "sha256": "bb5ee28390f11b4a8541d10612f147327ffa7dabb4d179575814120a04d3d038"
     }
+  ],
+  "24.4": [
+    {
+      "path": "tests/properties/android/24.4/ModeStatePrivacyPropertyTest.kt",
+      "sha256": "f0ba25d9519be75ca3c32856e334ede7f6335612e64f656180974285e615a129"
+    },
+    {
+      "path": "tests/properties/python/24.4/test_affect_combination.py",
+      "sha256": "737911ca764ea922d78326e07aa1321854c55a7ca071cf7087a2f093c156a87f"
+    }
+  ],
+  "25.4": [
+    {
+      "path": "tests/properties/android/25.4/DifferentialProperty22Test.kt",
+      "sha256": "dfd80b6633c9ea48ad7eef84db8f20d47f58b938f84b5553aa0ecbd6950dd82d"
+    },
+    {
+      "path": "tests/properties/android/25.4/RenderingPropertyTest.kt",
+      "sha256": "cf00db7b0868bdf3024a7ddbfb01eb3dce0468eca104c697cb84eb6e5c9ec24d"
+    },
+    {
+      "path": "tests/properties/android/25.4/RenderingReflection.kt",
+      "sha256": "01d0465a943b5e714bae3db31d2d8e12357ca7529745db63d9977bf971fe8d82"
+    }
   ]
 }

@@ -36,7 +36,7 @@ function Matrix({ matrix }: { matrix: ComparativeMatrix }): ReactElement {
   const [sortBy, setSortBy] = useState<string | null>(null);
   const attrs = [...matrix.attributes].sort((a, b) => a.priority_rank - b.priority_rank);
   const cell = (e: string, a: string): string | number | null =>
-    matrix.cells.find((c) => c.entity_id === e && c.attribute_id === a)?.value ?? null;
+    (matrix.cells ?? []).find((c) => c.entity_id === e && c.attribute_id === a)?.value ?? null;
   const rows = [...matrix.entities];
   if (sortBy !== null) {
     rows.sort((x, y) => {
