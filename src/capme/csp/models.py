@@ -85,6 +85,21 @@ class RiskTier(IntEnum):
     HIGH_CRITICAL = auto()
 
 
+class Surface(StrEnum):
+    VOICE = "VOICE"
+    TAP = "TAP"
+    DESKTOP_DIFF = "DESKTOP_DIFF"
+
+
+class RenderCell(StrEnum):
+    KINETIC_MOBILE = "KINETIC_MOBILE"
+    KINETIC_DESKTOP = "KINETIC_DESKTOP"
+    GLANCEABLE_MOBILE = "GLANCEABLE_MOBILE"
+    GLANCEABLE_DESKTOP = "GLANCEABLE_DESKTOP"
+    DEEP_AUDIT_MOBILE = "DEEP_AUDIT_MOBILE"
+    DEEP_AUDIT_DESKTOP = "DEEP_AUDIT_DESKTOP"
+
+
 def _risk_from_name(value: object) -> object:
     """RiskTier is serialized by name; map a known name back to the member."""
     return RiskTier.__members__.get(value, value) if isinstance(value, str) else value

@@ -27,8 +27,8 @@ from capme.bridge.events import (
     DeviceClass,
     ModeState,
     Notice,
-    RenderCell,
 )
+from capme.csp.models import RenderCell
 from capme.sessions import ModeRecord, SessionManager
 
 if TYPE_CHECKING:

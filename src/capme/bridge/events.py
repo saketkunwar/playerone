@@ -24,14 +24,15 @@ from pydantic import (
     model_validator,
 )
 
-from capme.csp.models import CSP, AffectEstimate, Earcon, RiskTierName
+from capme.csp.models import (
+    CSP,
+    AffectEstimate,
+    Earcon,
+    RenderCell,
+    RiskTierName,
+    Surface,
+)
 from capme.memory.l1 import AlwaysRule, PkmDocument
-
-
-class Surface(StrEnum):
-    VOICE = "VOICE"
-    TAP = "TAP"
-    DESKTOP_DIFF = "DESKTOP_DIFF"
 
 
 class CognitiveMode(StrEnum):
@@ -43,15 +44,6 @@ class CognitiveMode(StrEnum):
 class DeviceClass(StrEnum):
     MOBILE_PORTRAIT_TOUCH = "MOBILE_PORTRAIT_TOUCH"
     DESKTOP_LANDSCAPE = "DESKTOP_LANDSCAPE"
-
-
-class RenderCell(StrEnum):
-    KINETIC_MOBILE = "KINETIC_MOBILE"
-    KINETIC_DESKTOP = "KINETIC_DESKTOP"
-    GLANCEABLE_MOBILE = "GLANCEABLE_MOBILE"
-    GLANCEABLE_DESKTOP = "GLANCEABLE_DESKTOP"
-    DEEP_AUDIT_MOBILE = "DEEP_AUDIT_MOBILE"
-    DEEP_AUDIT_DESKTOP = "DEEP_AUDIT_DESKTOP"
 
 
 class ActivityState(StrEnum):

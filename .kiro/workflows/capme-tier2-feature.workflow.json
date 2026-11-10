@@ -24,7 +24,7 @@
       "id": "verifier",
       "agent": "capme-verifier-compiler",
       "modelId": "gpt-5.6-luna",
-      "prompt": "Write the locked property-test harness for task {{task_id}} ({{component}}), language directory `{{language}}`. Write only under tests/properties/{{language}}/{{task_id}}/. Read only requirements.md, design.md and this task's zero-logic stubs. Do not read other implementation files under src/. The tier lookup found: {{tier-lookup.output}}. When the harness is written, list the files and finish with send_message severity success."
+      "prompt": "Write the locked property-test harness for task {{task_id}} ({{component}}), language directory `{{language}}`. Write only under tests/properties/{{language}}/{{task_id}}/. Read only requirements.md, design.md and this task's zero-logic stubs. Do not read other implementation files under src/. The tier lookup found: {{tier-lookup.output}}. When the harness is written, list the files and finish with send_message severity success. CONTEXT: do not read requirements.md, design.md or tasks.md whole. Start from the pre-made spec slices in .kiro/spec-slices/ (the slice of this task's locked-tests (a) task and of {{task_id}}). Read more spec only by searching for a heading and doing a ranged read. In your final message, state which slice files you read and any other spec sections you read."
     },
     {
       "type": "repeat",
@@ -57,7 +57,7 @@
           "agent": "capme-builder",
           "modelId": "claude-sonnet-5.5",
           "effortLevel": "medium",
-          "prompt": "Implement task {{task_id}} ({{component}}). Write only under src/ and tests/unit/ (plus transport/ only if the task is tagged transport-layer, and src/capme_verification/ only if tagged verification-layer). Never write tests/properties/, verification/ or .kiro/. The locked harness is in tests/properties/{{language}}/{{task_id}}/; you may read and run it but not change it. If the file .kiro/workflow-output/{{task_id}}/gate.json exists, this is a retry: read it and verification/gate_status.json for the reason the last attempt failed. Run the type check for the language you touched. Finish with send_message severity success and list the files you changed."
+          "prompt": "Implement task {{task_id}} ({{component}}). Write only under src/ and tests/unit/ (plus transport/ only if the task is tagged transport-layer, and src/capme_verification/ only if tagged verification-layer). Never write tests/properties/, verification/ or .kiro/. The locked harness is in tests/properties/{{language}}/{{task_id}}/; you may read and run it but not change it. If the file .kiro/workflow-output/{{task_id}}/gate.json exists, this is a retry: read it and verification/gate_status.json for the reason the last attempt failed. Run the type check for the language you touched. Finish with send_message severity success and list the files you changed. CONTEXT: at the start run `python3 scripts/spec_slice.py {{task_id}}` once and work from its output. Do not read requirements.md, design.md or tasks.md whole; for anything else use a heading search and a ranged read. In your final message, state whether you used the slicer and any other spec sections you read."
         },
         {
           "type": "watch",
@@ -86,7 +86,7 @@
       "agent": "capme-vanilla-baseline",
       "modelId": "claude-sonnet-5.5",
       "effortLevel": "medium",
-      "prompt": "GUARD FIRST. Read .kiro/workflow-output/{{task_id}}/gate.json. If its status is not PASSED (for example the Arbiter ran and the task is waiting for a rerun), write nothing and finish immediately with send_message severity success and the text 'vanilla skipped'. Otherwise write a conventional test suite for task {{task_id}} ({{component}}) under verification/vanilla/{{task_id}}/ and nowhere else. Work from requirements.md, design.md and the implementation as it was at the task's Pre_Fix_Snapshot. Do not read the locked harness, the property IR, hardened counterexamples, the Verification_Log, the Gate_Status_File, DISPUTE_RESOLUTION.md or any Arbiter change. Run your suite once to confirm it runs. Finish with send_message severity success and the run command."
+      "prompt": "GUARD FIRST. Read .kiro/workflow-output/{{task_id}}/gate.json. If its status is not PASSED (for example the Arbiter ran and the task is waiting for a rerun), write nothing and finish immediately with send_message severity success and the text 'vanilla skipped'. Otherwise write a conventional test suite for task {{task_id}} ({{component}}) under verification/vanilla/{{task_id}}/ and nowhere else. Work from requirements.md, design.md and the implementation as it was at the task's Pre_Fix_Snapshot. Do not read the locked harness, the property IR, hardened counterexamples, the Verification_Log, the Gate_Status_File, DISPUTE_RESOLUTION.md or any Arbiter change. Run your suite once to confirm it runs. Finish with send_message severity success and the run command. CONTEXT: do not read requirements.md, design.md or tasks.md whole. Use the slice for this task's vanilla-tests (c) task in .kiro/spec-slices/ if present, otherwise run `python3 scripts/spec_slice.py` for that (c) task once. In your final message, state which slice you used and any other spec sections you read."
     },
     {
       "type": "watch",

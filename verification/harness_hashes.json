@@ -35,5 +35,11 @@
       "path": "tests/properties/python/12.2/test_allen_verifier_properties.py",
       "sha256": "bbba37ecad0822029257182b6a6163e506652ea79123a1f84fd72ce882b1ebfa"
     }
+  ],
+  "13.2": [
+    {
+      "path": "tests/properties/python/13.2/test_mutation_risk_gate_properties.py",
+      "sha256": "ea23e17ab527f2153cbdd99e0e0849613ed9378d2433776b8311e8d9b4ed96b9"
+    }
   ]
 }

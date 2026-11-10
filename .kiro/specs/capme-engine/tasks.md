@@ -298,24 +298,24 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 12.1, 12.7_
 
-- [ ] 13. Mutation_Risk_Gate (component 12)
+- [x] 13. Mutation_Risk_Gate (component 12)
   - _Tier: 2_
   - _Requirements: 13.1, 13.6, 13.10_
 
-  - [ ] 13.1 (a) Write locked tests for the Mutation_Risk_Gate
+  - [x] 13.1 (a) Write locked tests for the Mutation_Risk_Gate
     - Harness for task 13.2; Properties 23, 24, 25, 27
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.9, 13.10, 13.17, 13.18, 16.15, 21.13, 21.17, 24.43_
 
-  - [ ] 13.2 (b) Implement the Mutation_Risk_Gate
+  - [x] 13.2 (b) Implement the Mutation_Risk_Gate
     - `capme/hitl/scopes.py`, `risk.py`, `gate.py`, `executor.py` (D-7: pure function, no affect input)
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.9, 13.10, 13.14, 13.15, 13.16, 13.17, 13.18, 13.19, 16.15_
 
-  - [ ]* 13.3 (c) Write vanilla tests for the Mutation_Risk_Gate
+  - [x] 13.3 (c) Write vanilla tests for the Mutation_Risk_Gate
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_

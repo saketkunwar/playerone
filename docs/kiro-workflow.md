@@ -255,3 +255,102 @@ Orchestrator edits:
 # harness integrity for 12.2 (prints [] when intact)
 .venv/bin/python -c "from pathlib import Path; from capme_verification.harness import hashes as h; print(h.verify_hashes(Path('.'), '12.2', h.read_hashes(Path('.'))))"
 ```
+
+---
+
+# Task 13 trial: Mutation_Risk_Gate (2026-11-10)
+
+Status: **measured once.** One run of the recipe, `wf_98562461dadc9b6c` (run label `capme-tier2-task-13.2`). Inputs: `task_id=13.2`, `component=Mutation_Risk_Gate`, `language=python`.
+
+Naming note for the report: the "Mutation_Risk_Gate" (Requirement 13, design component 12) is a product feature. It is the deterministic risk gate that holds high-risk changes for the desk, so that "a misheard 'yes' can never execute a dangerous change". It has nothing to do with mutation testing (`docs/decisions/0001-mutation-testing-not-a-gate.md`).
+
+## T13.1 Summary
+
+| Item | Result |
+|---|---|
+| Builder attempts | 1 (no retry) |
+| Gate | 13.2 PASSED, `2026-11-10T04:51:19Z`, no failing oracles, 0 consecutive failures |
+| Arbiter | Not needed (guard step exited) |
+| Locked harness | 1 file, 398 lines, 7 tests (6 Hypothesis `@given` properties + 1 other) |
+| Vanilla suite | `verification/vanilla/13.2/tests/test_mutation_risk_gate.py`, 466 lines, 77 tests |
+| Orchestrator re-check | harness + vanilla: 84 passed, 1.51 s. All of `tests/`: 1258 passed, 88.0 s. `mypy --strict`: clean, 85 files. `verify_hashes` 13.2: no problems. |
+| Pauses during the run | **0** (task 12 run 1 had 1) |
+| Manual interventions | 3, all outside the run: slices made, recipe prompts edited and 13.1 set `[-]` before launch; 13.1 set `[x]` and 13, 13.2, 13.3 ticked after |
+| Committed | Not at the time of writing |
+
+## T13.2 Changes made before launch (from the task 12 lessons)
+
+1. **Pre-made spec slices.** `python3 scripts/spec_slice.py <id> --out .kiro/spec-slices/<id>.md` for 13.1 (16,459 bytes), 13.2 (15,197) and 13.3 (12,169). The three spec files total 413,603 characters. The directory `.kiro/spec-slices/` did not exist during task 12, so the shell-less Verifier had no slice then.
+2. **Recipe prompts.** A `CONTEXT:` paragraph was appended to the `verifier`, `builder` and `vanilla` prompts in `.kiro/workflows/capme-tier2-feature.workflow.json`. Each says to work from the slice or the slicer, not to read the spec files whole, and to list in the final message what spec text was read. That last part makes slicer use observable.
+3. **Write-guard workaround** as in task 12 (B2): 13.1 set to `[-]` before launch.
+4. **The lock fix (B1)** from task 12 was already in the adapter. It worked again: `hook pre` started attempt 1 with base `5be986e098a7`.
+
+## T13.3 Timeline
+
+| # | Node | What happened |
+|---|---|---|
+| 1 | tier-lookup | 13.2 found: tier 2, no tags, 16 requirement ids (13.1 to 13.7, 13.9, 13.10, 13.14 to 13.19, 16.15). |
+| 2 | verifier | Wrote `<HARNESS>/python/13.2/test_mutation_risk_gate_properties.py`. Covers risk floors and classifier-unavailable defaults, Critical_Scope segment-prefix intersection, affect-invariant routing, HIGH_CRITICAL routed only to DESKTOP_DIFF, rejection of unsafe approvals, at-most-once execution and late answers. **No pause this time:** the first write was accepted. |
+| 3 | checks-and-lock | Locked, then `hook pre` exit 0 (tier 2, attempt 1). Same warnings as task 12: Tier_Registry stale; Stage 0 NOT YET RUN (task 33.1). |
+| 4 | builder | Created `src/capme/hitl/scopes.py` (50 lines), `risk.py` (64), `executor.py` (57), `gate.py` (224). Changed `src/capme/csp/models.py`, `src/capme/bridge/events.py`, `src/capme/bridge/mode_detector.py` (+24/−17 lines in total). Reported: harness 7 passed, full suite 1258 passed, mypy clean. |
+| 5 | gate | `hook post` → PASSED. Repeat ended after one iteration. |
+| 6 | arbiter | Guard → "arbiter not needed". No changes. |
+| 7 | vanilla | 77 tests, all passed on one run. |
+| 8 | vanilla-run | Skipped by the adapter (task 32.2 not built). |
+
+## T13.4 Slicer use (what each agent reported)
+
+| Agent | Reported reading |
+|---|---|
+| Verifier | `.kiro/spec-slices/13.2.md` and `13.1.md`, plus two ranged reads of `design.md`: lines 540–584 (`ClientConnection`) and 1430–1619 (enums and models). Read no `src/` implementation. |
+| Builder | Ran `python3 scripts/spec_slice.py 13.2` once. Read no other spec sections. |
+| Vanilla | Its final message did not state which slice it used, despite the prompt. NOT YET MEASURED. |
+
+These are the agents' own reports. Kiro did not provide a log of file reads, so they are not independently checked. Token counts per step: NOT YET MEASURED.
+
+## T13.5 Findings
+
+### What worked
+
+- **No pauses.** The Verifier wrote on the first attempt. In task 12 it was rejected twice before writing (P3). What changed is unknown: the prompt gave a relative path both times, so the root cause of P3 is still unconfirmed.
+- **The slice was used by the Verifier and the Builder** (as reported), with only two small extra ranged reads by the Verifier.
+- **Lock fix and guard steps** behaved as in task 12.
+
+### What needs attention
+
+| # | Finding | Effect | Status |
+|---|---|---|---|
+| F1 | **The harness drove a refactor.** The harness imports `Surface` and `RenderCell` from `capme.csp.models`, but they lived elsewhere (the bridge events module). The Builder moved them into `csp/models.py` and updated two bridge files to import from there. | The Verifier's guess at a module path, made without reading `src/` (as the barrier requires), changed the code layout. It is a reasonable move, but no person decided it. | Accepted; full suite and mypy pass. Worth a review. |
+| F2 | **No Builder unit tests.** No new file under `tests/unit/` for 13.2. The Builder relied on the locked harness and the existing suite. | Coverage of 13.2 comes only from the 7 harness tests and the 77 vanilla tests. | Open. The recipe's Builder prompt does not require unit tests. |
+| F3 | **Double_Confirmation_Dialogue not built.** A MEDIUM approval by VOICE is rejected until it exists (`gate.py`, Req 13.11 comment). | Correct deferral: the dialogue is task 20 (`capme/hitl/dialogue.py`), not part of 13.2. | No action; task 20. |
+| F4 | **Builder assumption:** `renders_visual` treats only KINETIC render cells as non-visual. | Affects Req 13.14 (execute LOW/MEDIUM on TAP or DESKTOP_DIFF from a cell that renders visual components). | Unverified against design.md. Review. |
+| F5 | **Req 13.19 has no code reference in `src/capme/hitl/`.** 13.19 is the CAPME_Bridge's job (defer with GATE_UNAVAILABLE when the gate is down). | Task 15.2 also cites 13.19, so it is probably meant to land in the pipeline wiring. | Not checked further; confirm during task 15. |
+| F6 | **Harness scope vs implementation scope.** 13.1 (harness) cites 13.2 to 13.7, 13.9, 13.10, 13.17, 13.18 plus 16.15, 21.13, 21.17, 24.43. 13.2 also cites 13.1, 13.14, 13.15, 13.16, 13.19, which the harness does not target. | Same pattern as Req 12.10: the gate's PASS does not cover those criteria. `gate.py` has code for 13.14, 13.15 and 13.16; the vanilla suite tests some of it, but no test is mapped per criterion. | Open. |
+| F7 | **The orchestrator's own command was denied by the guard.** A setup command with a guard self-test string (the harness path), redirects and `sed -i` was blocked. It was split and rerun. | Another case of the false positives in 7.3. | No change. |
+| F8 | **Vanilla agent ignored the "state which slice" instruction.** | Slicer use for the vanilla step cannot be reported. | Make it a required line in the final message, or check with a hook. |
+
+## T13.6 Task 12 vs task 13
+
+| | Task 12, run 1 | Task 13 |
+|---|---|---|
+| Route | Recipe | Recipe |
+| Pre-made slices | No | Yes |
+| Pauses | 1 (Verifier write) | 0 |
+| Builder attempts | 1 | 1 |
+| Gate | PASSED | PASSED |
+| Second run needed | Yes (Req 12.10 missing) | No (no missing criterion was reported) |
+| Builder unit tests | 6 | 0 |
+| Harness tests / vanilla tests | 4 / 83 | 7 / 77 |
+| Code layout changed to fit the harness | No | Yes (F1) |
+
+## T13.7 Files changed (task 13)
+
+- New: `src/capme/hitl/{scopes,risk,executor,gate}.py`, `<HARNESS>/python/13.2/test_mutation_risk_gate_properties.py`, `verification/vanilla/13.2/tests/test_mutation_risk_gate.py`, `.kiro/spec-slices/13.{1,2,3}.md`, `.kiro/workflow-output/13.2/gate.json`, `verification/runs/13.2/`, `verification/task_state/13.2.json` (+ `.lock`).
+- Changed: `src/capme/csp/models.py`, `src/capme/bridge/events.py`, `src/capme/bridge/mode_detector.py`, `.kiro/workflows/capme-tier2-feature.workflow.json` (CONTEXT paragraphs), `.kiro/specs/capme-engine/tasks.md` (13.1 `[ ]` → `[-]` → `[x]`; 13, 13.2, 13.3 → `[x]`), `verification/gate_status.json`, `verification/harness_hashes.json`, `verification/log/verification_log.jsonl` and `.ids`.
+
+## T13.8 Open items added by task 13
+
+- Review F1 (types moved into `csp/models.py`) and F4 (`renders_visual` assumption).
+- Decide whether the recipe's Builder prompt should require unit tests (F2).
+- Confirm Req 13.19 lands in task 15.2 (F5).
+- Cost and time per step: still NOT YET MEASURED.
