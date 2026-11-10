@@ -149,6 +149,20 @@
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null
+    },
+    "19.2": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-10T09:42:26.950179+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "20.2": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-10T09:52:45.983698+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
     }
   }
 }

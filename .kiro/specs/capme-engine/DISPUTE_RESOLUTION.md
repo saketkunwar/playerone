@@ -101,3 +101,43 @@ Property 20 also targets Kotlin. A one-line clarification in design.md Property 
 ### Recording
 
 `record_arbiter_resolution` does not exist, so it was not called. The orchestrator records the resolution, re-locks the harness and reruns the gate.
+
+---
+
+## Task 19.2: Voice_Intent_Resolver dispatch (design component 14; Properties 31, 32)
+
+- **Date:** 2026-11-10 (gate status timestamp 2026-11-10T09:32:17Z).
+- **Gate status before arbitration:** ARBITRATING, three consecutive FAILED results, reason "locked harness failed".
+- **Failing test:** Property 32, `test_tev1_voice_intent_evaluation_set_meets_accuracy_and_normalization`.
+- **Harness file:** `tests/properties/python/19.2/test_voice_intent_resolver.py`.
+- **Resolution:** BOTH (chosen by the user from the options the Arbiter presented).
+
+### Failure history, checked
+
+All three attempts (`verification/runs/19.2/{1,2,3}/junit-python.xml`) ran 7 tests with 1 failure. The six Property 31 tests (injected classifier) passed against `src/capme/voice/intent.py` every time. The single failure was always the Property 32 test, at its first step: `required locked evaluation set is missing: .../verification/jev_eval/kinetic_voice_intent.jsonl`. No `verification/jev_eval/` directory exists in the repository. No `tev1` call was made, so the Builder's implementation was not at fault in any attempt.
+
+### Spec check
+
+- Property 32 asks `tev1` about the labelled examples in `verification/jev_eval/kinetic_voice_intent.jsonl`. That file is the evaluation set of Req 21.21. In tasks.md the only task that produces evaluation sets is 30.1 (Jev evaluation runner), which comes long after task 19.
+- tasks.md 19.1 put Property 32 into the 19.2 harness. So the 19.2 gate depended on an artifact that no earlier task makes and that the Builder may not write (`verification/` is outside its scope).
+- design.md "Classifier testing rule" turns any skip of a `tev1` test into a failure, so the test could not be skipped while the file is absent.
+- The Property 32 text itself is correct and matches Req 15.1 and 21.21 to 21.23. Only the point where it is checked was wrong. That is a spec ordering fault plus a harness that encoded it, hence BOTH.
+
+### What changed
+
+- `.kiro/specs/capme-engine/design.md`:
+  - "Property 32: tev1 voice-intent accuracy meets its minimum": added one line, `**Checked with:** task 30.1 ...`, after the Oracle line. The property statement, the Validates line and the Oracle line are unchanged.
+  - "Testing Strategy > Classifier testing rule" table, `tev1` (real model) row: "Property 32" now reads "Property 32 (checked with task 30.1, which produces its evaluation set, not with the task 19.2 harness)".
+- `tests/properties/python/19.2/test_voice_intent_resolver.py`: removed the Property 32 test and the helpers only it used (`_evaluation_path`, `_ollama_host`, `_choice_probabilities`, `_top_choice`, `_tev1_request`), the now-unused imports `json`, `os`, `pathlib.Path` and `httpx`, and the Property 32 bullet in the module docstring. The docstring now says Property 32 is checked with task 30.1. The six Property 31 tests, their strategies, settings and assertions are unchanged.
+- No change to `src/`, `requirements.md` or `tasks.md`.
+
+Under BOTH, the playbook discards Arbiter edits under `tests/properties/` and has a Verifier_Compiler regenerate the harness from the updated design.md. The user directed the harness edit above. Either way the result should be the same: a 19.2 harness with Property 31 only. The updated harness is NOT YET MEASURED (the Arbiter has no shell).
+
+### Follow-ups for the orchestrator (not done here)
+
+- Update tasks.md 19.1 so it lists Property 31 only and drops 21.1, 21.21, 21.22 and 21.23 from its requirements. Update 30.1 so it checks Property 32 once `kinetic_voice_intent.jsonl` exists.
+- Task 30.1 is Tier 1, so Property 32 will not be checked by a locked harness or the Mutation_Gate there. If that is not wanted, 30.1's tier or a separate Property 32 task needs a decision.
+
+### Recording
+
+`record_arbiter_resolution` does not exist in the `capme-verification` server, so it was not called. The orchestrator records the resolution (BOTH), updates tasks.md, re-locks the harness and reruns the gate.

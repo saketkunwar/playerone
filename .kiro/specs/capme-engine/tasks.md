@@ -443,68 +443,68 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
 
 ### Wave 2: Voice and Kinetic
 
-- [ ] 18. Audio integration (component 4)
+- [x] 18. Audio integration (component 4)
   - _Tier: 1_
   - _Requirements: 4.1, 4.4, 4.5_
 
-  - [ ] 18.1 Implement the vendor loader shim and voice configuration
+  - [x] 18.1 Implement the vendor loader shim and voice configuration
     - `capme/audio/vendor_loader.py` registers `voice_bridge` in `sys.modules` (D-11); `voice_config.py`; no edits under `transport/`
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 4.4, 4.10_
 
-  - [ ] 18.2 Implement the VoiceGateway adapter
+  - [x] 18.2 Implement the VoiceGateway adapter
     - `capme/audio/adapter.py`: `say(bluf_headline, key=message_id)`, interrupt, transcripts, stop and digest phrases, pause, no-audio fallback, D-12 notices
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9_
 
-  - [ ]* 18.3 Write unit tests for the audio adapter
+  - [x]* 18.3 Write unit tests for the audio adapter
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 4.3, 4.6, 4.7, 4.9_
 
-- [ ] 19. Voice_Intent_Resolver dispatch (component 14)
+- [x] 19. Voice_Intent_Resolver dispatch (component 14)
   - _Tier: 2_
   - _Requirements: 15.1, 15.2, 15.3_
 
-  - [ ] 19.1 (a) Write locked tests for Voice_Intent_Resolver dispatch
-    - Harness for task 19.2; Properties 31 (injected classifier), 32 (real `tev1`)
+  - [x] 19.1 (a) Write locked tests for Voice_Intent_Resolver dispatch
+    - Harness for task 19.2; Property 31 (injected classifier). Property 32 (real `tev1`) is checked with task 30.1 (DISPUTE_RESOLUTION.md, task 19.2)
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.10, 15.11, 15.16, 21.1, 21.21, 21.22, 21.23_
 
-  - [ ] 19.2 (b) Implement Voice_Intent_Resolver dispatch
+  - [x] 19.2 (b) Implement Voice_Intent_Resolver dispatch
     - `capme/voice/intent.py`: thresholds, single clarification, bot-time discard, intent handlers
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.8, 15.9, 15.10, 15.11, 15.12, 15.13, 15.14, 15.15, 15.16_
 
-  - [ ]* 19.3 (c) Write vanilla tests for Voice_Intent_Resolver dispatch
+  - [x] 19.3 (c) Write vanilla tests for Voice_Intent_Resolver dispatch
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 15.2, 15.3_
 
-- [ ] 20. Double_Confirmation_Dialogue (component 12)
+- [x] 20. Double_Confirmation_Dialogue (component 12)
   - _Tier: 2_
   - _Requirements: 13.11, 13.12_
 
-  - [ ] 20.1 (a) Write locked tests for the Double_Confirmation_Dialogue
+  - [x] 20.1 (a) Write locked tests for the Double_Confirmation_Dialogue
     - Harness for task 20.2; Property 26
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 13.11, 13.12, 13.16_
 
-  - [ ] 20.2 (b) Implement the Double_Confirmation_Dialogue
+  - [x] 20.2 (b) Implement the Double_Confirmation_Dialogue
     - `capme/hitl/dialogue.py` per design "State diagram: Double_Confirmation_Dialogue"
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 13.11, 13.12, 13.13, 13.16_
 
-  - [ ]* 20.3 (c) Write vanilla tests for the Double_Confirmation_Dialogue
+  - [x] 20.3 (c) Write vanilla tests for the Double_Confirmation_Dialogue
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
@@ -748,6 +748,7 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
 
   - [ ] 30.1 Implement the Jev evaluation runner
     - `capme_verification/jev_eval/`: eval sets, metrics, `jev_degraded.json`, one JEV_EVAL event per question
+    - Also checks Property 32 (real `tev1` voice-intent accuracy) against `verification/jev_eval/kinetic_voice_intent.jsonl`, moved here from the task 19.2 harness (DISPUTE_RESOLUTION.md, task 19.2)
     - _Tier: 1_
     - _Tags: verification-layer_
     - _Model: Builder (Claude Sonnet 5.5)_

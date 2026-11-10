@@ -65,5 +65,17 @@
       "path": "tests/properties/desktop/16.4/viewport_verifier.property.test.ts",
       "sha256": "08a16631dc566bdfeb9cb6e7d10f10b9bd35efb06edb4374b329b2fa889f8692"
     }
+  ],
+  "19.2": [
+    {
+      "path": "tests/properties/python/19.2/test_voice_intent_resolver.py",
+      "sha256": "ed7d73ce2c0b30572524bbeaabb2d7a49abeec4c6ff46d0eadf0c60a4c5baf7f"
+    }
+  ],
+  "20.2": [
+    {
+      "path": "tests/properties/python/20.2/test_double_confirmation.py",
+      "sha256": "bb5ee28390f11b4a8541d10612f147327ffa7dabb4d179575814120a04d3d038"
+    }
   ]
 }

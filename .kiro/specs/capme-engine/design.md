@@ -2941,6 +2941,7 @@ The earcon half of item 7 in the property brief is written as Property 50, so th
 
 **Validates: Requirements 15.1, 21.1, 21.21, 21.22, 21.23**
 **Oracle:** PBT_INVARIANT · **Language:** Python · **Classifier:** tev1
+**Checked with:** task 30.1 (Jev evaluation runner), which produces `verification/jev_eval/kinetic_voice_intent.jsonl`. Property 32 is not part of the task 19.2 locked harness, which checks Property 31 only (DISPUTE_RESOLUTION.md, task 19.2).
 
 **Affect, feedback, evolution**
 
@@ -3161,7 +3162,7 @@ Two kinds of test work together. Example-based unit and integration tests, writt
 
 | Mode | Properties and tests | How |
 |---|---|---|
-| `tev1` (real model) | Property 32; Jev-behaviour integration tests (warm-up and readiness, response mapping against live answers, the eval runner) | `OllamaJevClient` against local Ollama. A session-scoped fixture warms `tev1` once, before the first classifier test. No mocks or recorded responses (Req 24.34) |
+| `tev1` (real model) | Property 32 (checked with task 30.1, which produces its evaluation set, not with the task 19.2 harness); Jev-behaviour integration tests (warm-up and readiness, response mapping against live answers, the eval runner) | `OllamaJevClient` against local Ollama. A session-scoped fixture warms `tev1` once, before the first classifier test. No mocks or recorded responses (Req 24.34) |
 | Injected through `JevClient` | Properties 13, 14, 23, 24, 25, 31, 34, 35, 42, 43 | A `JevClient` test double returns generated answers, errors, timeouts, and the not-ready state (Req 24.35) |
 | None | Every other property | No classifier involved |
 
