@@ -12,6 +12,7 @@ includeMcpJson: false
 resources:
   - file://.kiro/steering/testing-conventions.md
   - file://.kiro/steering/context-budget.md
+  - file://.kiro/steering/memory-budget.md
 # See docs/kiro-experiments/agents-notes.md for what each rule below really enforces.
 # TODO(verify): relative glob base directory is not documented. Test it.
 permissions:

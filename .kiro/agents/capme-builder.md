@@ -16,6 +16,7 @@ resources:
   - file://.kiro/steering/android-conventions.md
   - file://.kiro/steering/testing-conventions.md
   - file://.kiro/steering/context-budget.md
+  - file://.kiro/steering/memory-budget.md
 # See docs/kiro-experiments/agents-notes.md for what each rule below really enforces.
 # TODO(verify): relative glob base directory is not documented. Test it.
 # TODO(verify): the exclude field on a deny rule. Confirm that a write to src/ is not denied by the "**" rule.
