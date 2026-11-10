@@ -510,24 +510,24 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 13.11, 13.12_
 
-- [ ] 21. Kinetic rendering and voice wiring (D-5)
+- [x] 21. Kinetic rendering and voice wiring (D-5)
   - _Tier: 1_
   - _Requirements: 6.4, 6.5, 13.8_
 
-  - [ ] 21.1 Implement KineticRenderer and wire voice turns
+  - [x] 21.1 Implement KineticRenderer and wire voice turns
     - `capme/bridge/kinetic_renderer.py`; Kinetic deferral of HIGH_CRITICAL to desk; voice pin, set-mode, and feedback intents reach their targets
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 6.4, 6.5, 10.2, 10.3, 13.8, 14.5, 15.9, 15.12, 15.13, 15.14_
 
-  - [ ] 21.2 Implement primary-node pulsing on the desktop
+  - [x] 21.2 Implement primary-node pulsing on the desktop
     - Start and stop pulse on `SPEECH_STARTED` and `SPEECH_ENDED` notices within 100 ms
     - _Tier: 0_
     - _Tags: ui-layout_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 4.1, 10.5_
 
-  - [ ]* 21.3 Write the Kinetic turn end-to-end test
+  - [x]* 21.3 Write the Kinetic turn end-to-end test
     - Scripted fake LLM_Provider with real `tev1`; draft earcon before validation, `say` call, retries, intent dispatch
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_

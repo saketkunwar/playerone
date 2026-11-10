@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CAPME</title>
+    <style>
+      @keyframes capme-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+      @media (prefers-reduced-motion: reduce) { .node-badge[data-pulse="true"] { animation: none !important; outline: 2px solid currentColor; } }
+    </style>
   </head>
   <body>
     <div id="root"></div>

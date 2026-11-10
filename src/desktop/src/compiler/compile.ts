@@ -1,5 +1,5 @@
 // Presentation_Compiler: a pure projection of one CSP onto one Render_Cell (Req 6, 10.4).
-import { prune } from "../pruner";
+import { nodeOrder, prune } from "../pruner";
 import type { PrunedGraph, VisualTopology } from "../pruner";
 import type { ComparativeMatrix, CspView, Derivation, HitlProposal, ProvenanceSpan, Surface } from "./csp";
 import { DERIVATIONS } from "./csp";
@@ -27,7 +27,7 @@ export interface ActionBar {
 export type Component =
   | { kind: "STATUS_BADGE"; label: string; colour: string }
   | { kind: "CAPTION"; text: string }
-  | { kind: "PRUNED_FLOW"; graph: PrunedGraph }
+  | { kind: "PRUNED_FLOW"; graph: PrunedGraph; pulseNodeId: string | null }
   | { kind: "KPI_CARDS"; cards: KpiCard[] }
   | { kind: "SOURCE_BADGE"; sourceTitle: string }
   | { kind: "ACTION_BAR"; bar: ActionBar }
@@ -49,6 +49,12 @@ export interface RenderPlan {
 }
 
 const ZERO_VISUAL: ReadonlySet<RenderCell> = new Set<RenderCell>(["KINETIC_MOBILE", "KINETIC_DESKTOP"]);
+
+/** The node to pulse while the headline is spoken: first kept node in CONFLICT-first, weight, id order (Req 10.5). */
+export function primaryNodeId(graph: PrunedGraph): string | null {
+  const first = [...graph.nodes].sort(nodeOrder)[0];
+  return first === undefined ? null : first.id;
+}
 
 function statusLabel(csp: CspView): string {
   if (csp.system_error) return "SYSTEM ERROR";
@@ -95,7 +101,10 @@ function glanceableDesktop(csp: CspView, approve: Surface | null): Component[] {
   const out: Component[] = [];
   out.push({ kind: "STATUS_BADGE", label: statusLabel(csp), colour: derivationColour(csp.epistemic_summary.dominant_derivation) });
   out.push({ kind: "CAPTION", text: csp.spoken_projection.bluf_headline });
-  if (csp.visual_topology) out.push({ kind: "PRUNED_FLOW", graph: { ...prune(csp.visual_topology, "DESKTOP_LANDSCAPE"), layout: "LR" } });
+  if (csp.visual_topology) {
+    const graph: PrunedGraph = { ...prune(csp.visual_topology, "DESKTOP_LANDSCAPE"), layout: "LR" };
+    out.push({ kind: "PRUNED_FLOW", graph, pulseNodeId: primaryNodeId(graph) });
+  }
   if (csp.comparative_matrix) out.push({ kind: "KPI_CARDS", cards: buildKpiCards(csp.comparative_matrix) });
   const primary = csp.provenance_ledger[0];
   if (primary) out.push({ kind: "SOURCE_BADGE", sourceTitle: primary.source_title });

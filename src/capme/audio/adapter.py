@@ -195,7 +195,7 @@ class AudioAdapter:
 
     async def on_control(self, session_id: UUID, action: str) -> None:
         if action == "stop":
-            await self._stop(self.current_turn_seq())
+            await self._stop(self.current_turn_seq(), session_id)
         elif action == "pause":
             if session_id not in self._paused:
                 self._paused.add(session_id)
@@ -203,10 +203,10 @@ class AudioAdapter:
         elif action == "resume":
             self._paused.discard(session_id)
 
-    async def _stop(self, turn_seq: int) -> None:
+    async def _stop(self, turn_seq: int, session_id: UUID | None = None) -> None:
         self._closed_turns.add(turn_seq)
         await self.interrupt()
-        sid = self._session_id()
+        sid = session_id if session_id is not None else self._session_id()
         if self._cancel_turn is not None and sid is not None:
             await self._cancel_turn(sid)
 

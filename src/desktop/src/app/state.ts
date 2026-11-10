@@ -13,6 +13,8 @@ export interface AppState {
   awaiting: AwaitingProposal | null;
   ledger: LedgerEntryView[];
   notice: string | null;
+  /** `message_id` whose speech is playing (between SPEECH_STARTED and SPEECH_ENDED), else null. */
+  speakingMessageId: string | null;
 }
 
 export const INITIAL_STATE: AppState = {
@@ -22,6 +24,7 @@ export const INITIAL_STATE: AppState = {
   awaiting: null,
   ledger: [],
   notice: null,
+  speakingMessageId: null,
 };
 
 const CELLS = new Map<string, { mode: CognitiveMode; device: DeviceClassName }>();
@@ -45,7 +48,25 @@ function isCspView(v: unknown): v is CspView {
 }
 
 export function setConnected(state: AppState, connected: boolean): AppState {
-  return { ...state, connected };
+  return connected ? { ...state, connected } : { ...state, connected, speakingMessageId: null };
+}
+
+/** D-12 timing notices: they drive the pulse and are not shown as alerts. */
+const TIMING_CODES: ReadonlySet<string> = new Set(["SPEECH_STARTED", "SPEECH_ENDED", "USER_TURN_STARTED"]);
+
+/** Stop pulsing at once: local barge-in or a `control` stop (design, Glanceable constraints). */
+export function stopSpeaking(state: AppState): AppState {
+  return state.speakingMessageId === null ? state : { ...state, speakingMessageId: null };
+}
+
+function timing(state: AppState, code: string, text: unknown): AppState {
+  if (code === "SPEECH_STARTED") {
+    return typeof text === "string" && text !== "" ? { ...state, speakingMessageId: text } : state;
+  }
+  if (code === "SPEECH_ENDED") {
+    return state.speakingMessageId === text ? { ...state, speakingMessageId: null } : state;
+  }
+  return stopSpeaking(state); // USER_TURN_STARTED while speaking is a barge-in
 }
 
 /** Fold one inbound envelope into the state. Unknown or malformed payloads leave it unchanged. */
@@ -57,7 +78,7 @@ export function reduce(state: AppState, env: Envelope): AppState {
       const csp = p["csp"];
       if (parts === null || !isCspView(csp)) return state;
       const plan = compile(csp, parts.mode, parts.device);
-      return { ...state, csp, plan, awaiting: null, notice: null };
+      return { ...state, csp, plan, awaiting: null, notice: null, speakingMessageId: null };
     }
     case "hitl.request": {
       const id = p["proposal_id"];
@@ -75,7 +96,8 @@ export function reduce(state: AppState, env: Envelope): AppState {
       return { ...state, ledger: applyLedgerUpdate(state.ledger, p["entry"]) };
     case "notice": {
       const code = p["code"];
-      return typeof code === "string" ? { ...state, notice: code } : state;
+      if (typeof code !== "string") return state;
+      return TIMING_CODES.has(code) ? timing(state, code, p["text"]) : { ...state, notice: code };
     }
     default:
       return state;

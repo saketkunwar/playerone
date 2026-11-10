@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import type { Component, RenderPlan } from "../compiler/compile";
 import { ActionBarView, KpiCardView, NodeBadge, StatusPill } from "../components";
 
-function view(c: Component, i: number): ReactElement | null {
+function view(c: Component, i: number, speaking: boolean): ReactElement | null {
   switch (c.kind) {
     case "STATUS_BADGE":
       return (
@@ -16,7 +16,7 @@ function view(c: Component, i: number): ReactElement | null {
       return (
         <div key={i} className="pruned-flow" data-layout="LR">
           {c.graph.nodes.map((n) => (
-            <NodeBadge key={n.id} id={n.id} label={n.label} epistemicType={n.epistemic_type} status={n.status} />
+            <NodeBadge key={n.id} id={n.id} label={n.label} epistemicType={n.epistemic_type} status={n.status} pulsing={speaking && n.id === c.pulseNodeId} />
           ))}
           {c.graph.edges.map((e) => (
             <span key={`${e.source}>${e.target}`} className="edge" data-kind={e.kind ?? "DEFAULT"}>
@@ -42,6 +42,11 @@ function view(c: Component, i: number): ReactElement | null {
   }
 }
 
-export function GlanceableDesktop({ plan }: { plan: RenderPlan }): ReactElement {
-  return <div className="cell-glanceable-desktop" data-cell={plan.cell}>{plan.components.map(view)}</div>;
+/** `speaking`: the headline of this plan's CSP is being spoken, so its primary node pulses (Req 10.5). */
+export function GlanceableDesktop({ plan, speaking = false }: { plan: RenderPlan; speaking?: boolean }): ReactElement {
+  return (
+    <div className="cell-glanceable-desktop" data-cell={plan.cell}>
+      {plan.components.map((c, i) => view(c, i, speaking))}
+    </div>
+  );
 }

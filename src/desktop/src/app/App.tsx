@@ -117,7 +117,7 @@ export function App(): ReactElement {
       </form>
       {state.plan !== null && (
         <div onClick={onPinClick}>
-          <RenderCellView plan={state.plan} />
+          <RenderCellView plan={state.plan} speaking={state.speakingMessageId === state.plan.messageId} />
         </div>
       )}
       {state.plan?.cell === "DEEP_AUDIT_DESKTOP" && proposal !== null && (
