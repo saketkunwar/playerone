@@ -17,7 +17,7 @@ from capme_verification.harness import hashes
 from capme_verification.harness.runner import Executor, default_executor
 from capme_verification.harness.runner import run_locked_harness as _run_locked_harness
 from capme_verification.log import writer
-from capme_verification.mutation import normalize, python_mutmut
+from capme_verification.mutation import normalize, python_mutmut, ts_stryker
 from capme_verification.schemas import (
     LockHarnessOut,
     LogEventOut,
@@ -26,7 +26,7 @@ from capme_verification.schemas import (
     ToolErrorOut,
 )
 
-_NON_PYTHON_SUFFIXES = (".ts", ".tsx", ".kt", ".kts")
+_UNSUPPORTED_SUFFIXES = (".kt", ".kts")
 
 
 def _err(code: str, exc: BaseException | str) -> ToolErrorOut:
@@ -61,6 +61,19 @@ def run_locked_harness(
         return _err("RUN_HARNESS", exc)
 
 
+def _merge(results: list[MutationOut], threshold: float) -> MutationOut:
+    killed = sum(r.killed for r in results)
+    total = sum(r.mutants_total for r in results)
+    rate = killed / total if total else None
+    return MutationOut(
+        mutation_kill_rate=rate,
+        mutants_total=total,
+        killed=killed,
+        surviving_mutants=[m for r in results for m in r.surviving_mutants],
+        passed=rate is not None and rate >= threshold,
+    )
+
+
 def run_mutation_gate(
     repo: Path,
     task_id: str,
@@ -73,22 +86,34 @@ def run_mutation_gate(
 ) -> MutationOut | ToolErrorOut:
     """Req 24.5, 24.23. Manual, serial mutation report; the post gate no longer runs it.
 
-    Only the Python tool exists so far; TypeScript or Kotlin source changes return an error.
+    Python (mutmut) and TypeScript (Stryker) changes are supported; Kotlin source changes
+    return an error. A change in both languages runs both tools and merges the results.
     For a sharded run with a time budget use ``python -m capme_verification.mutation_report``."""
     try:
         lines = snapshots.changed_lines(repo, base, head)
         unsupported = sorted(
-            p for p in lines if p.startswith("src/") and p.endswith(_NON_PYTHON_SUFFIXES)
+            p for p in lines if p.startswith("src/") and p.endswith(_UNSUPPORTED_SUFFIXES)
         )
         if unsupported:
             return _err(
                 "MUTATION_TOOL_MISSING",
                 "no mutation tool for: " + ", ".join(unsupported),
             )
-        return python_mutmut.run_python_mutation(
-            repo, task_id, base, head, suite,
-            threshold=normalize.MUTATION_KILL_THRESHOLD, seed=seed, executor=executor,
-        )
+        threshold = normalize.MUTATION_KILL_THRESHOLD
+        has_ts = bool(ts_stryker.ts_gate_lines(lines))
+        has_py = bool(python_mutmut.python_gate_lines(lines))
+        results: list[MutationOut] = []
+        if has_py or not has_ts:
+            results.append(python_mutmut.run_python_mutation(
+                repo, task_id, base, head, suite,
+                threshold=threshold, seed=seed, executor=executor,
+            ))
+        if has_ts:
+            results.append(ts_stryker.run_typescript_mutation(
+                repo, task_id, base, head, suite,
+                threshold=threshold, seed=seed, executor=executor,
+            ))
+        return results[0] if len(results) == 1 else _merge(results, threshold)
     except (python_mutmut.MutationToolError, snapshots.GitError, OSError) as exc:
         return _err("MUTATION_GATE", exc)
 

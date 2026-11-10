@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="8" failures="0" errors="0" time="0.516757359">
+    <testsuite name="tests/properties/desktop/16.4/earcon_dedupe.property.test.ts" timestamp="2026-11-10T06:48:55.897Z" hostname="mutex" tests="2" failures="0" errors="0" skipped="0" time="0.04847615">
+        <testcase classname="tests/properties/desktop/16.4/earcon_dedupe.property.test.ts" name="task 16.4 Earcon_Engine &gt; plays only cue changes per message and stops the still-playing predecessor first" time="0.024532865">
+        </testcase>
+        <testcase classname="tests/properties/desktop/16.4/earcon_dedupe.property.test.ts" name="task 16.4 Earcon_Engine &gt; is idempotent when each cue event is delivered twice immediately" time="0.022561453">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/properties/desktop/16.4/graph_pruner.property.test.ts" timestamp="2026-11-10T06:48:55.899Z" hostname="mutex" tests="3" failures="0" errors="0" skipped="0" time="0.314285182">
+        <testcase classname="tests/properties/desktop/16.4/graph_pruner.property.test.ts" name="task 16.4 Graph_Pruner &gt; preserves conflicts for every device class, including conflict overflow" time="0.231274876">
+        </testcase>
+        <testcase classname="tests/properties/desktop/16.4/graph_pruner.property.test.ts" name="task 16.4 Graph_Pruner &gt; is deterministic, applies the cap, and emits bottleneck-optimal bridges" time="0.040324239">
+        </testcase>
+        <testcase classname="tests/properties/desktop/16.4/graph_pruner.property.test.ts" name="task 16.4 Graph_Pruner &gt; matches the naive kept-node and bridge reference and preserves reachability" time="0.041520207">
+        </testcase>
+    </testsuite>
+    <testsuite name="tests/properties/desktop/16.4/viewport_verifier.property.test.ts" timestamp="2026-11-10T06:48:55.900Z" hostname="mutex" tests="3" failures="0" errors="0" skipped="0" time="0.153996027">
+        <testcase classname="tests/properties/desktop/16.4/viewport_verifier.property.test.ts" name="task 16.4 Viewport_Verifier &gt; uses Allen disjointness as the exact occlusion predicate" time="0.016012137">
+        </testcase>
+        <testcase classname="tests/properties/desktop/16.4/viewport_verifier.property.test.ts" name="task 16.4 Viewport_Verifier &gt; chooses the specified camera candidate and unresolved prefix" time="0.076809314">
+        </testcase>
+        <testcase classname="tests/properties/desktop/16.4/viewport_verifier.property.test.ts" name="task 16.4 Viewport_Verifier &gt; places both mobile approval targets entirely inside the thumb zone at usable size" time="0.059972565">
+        </testcase>
+    </testsuite>
+</testsuites>

@@ -27,6 +27,8 @@ from capme.bridge.envelope import (
     parse_payload,
 )
 from capme.bridge.events import (
+    LedgerPin,
+    LedgerResolve,
     EVENT_MODELS,
     INBOUND_TYPES,
     Ack,
@@ -232,6 +234,8 @@ def valid_payloads() -> dict[str, dict[str, Any]]:
             "knob": None,
         },
         "pkm.snapshot": {"pkm": {"items": []}, "always_rules": []},
+        "ledger.pin": {"message_id": str(uuid4())},
+        "ledger.resolve": {"entry_id": str(uuid4())},
         "control": {"action": "capme_disable"},
         "ack": {"id": str(uuid4())},
     }
@@ -246,6 +250,8 @@ EXPECTED_MODEL = {
     "notice": Notice,
     "text.input": TextInput,
     "hitl.answer": HitlAnswer,
+    "ledger.pin": LedgerPin,  # CAPME extension beyond Req 3.3 (desk pin)
+    "ledger.resolve": LedgerResolve,  # CAPME extension (Req 14.10, mark resolved)
     "mode.state": ModeState,
     "feedback.event": FeedbackEvent,
     "pkm.snapshot": PkmSnapshot,
@@ -259,6 +265,8 @@ def test_catalogue_is_exactly_the_requirement_3_events() -> None:
     assert INBOUND_TYPES == {
         "text.input",
         "hitl.answer",
+        "ledger.pin",
+        "ledger.resolve",
         "mode.state",
         "feedback.event",
         "pkm.snapshot",

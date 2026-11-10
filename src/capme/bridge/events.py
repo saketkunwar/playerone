@@ -113,6 +113,21 @@ class HitlAnswer(_Payload):
     confirmation_step: Annotated[StrictInt, Field(ge=1, le=2)]
 
 
+class LedgerPin(_Payload):
+    """``ledger.pin``: the "Pin for Desk" control (Req 14.5, 22.10).
+
+    Not in the Req 3.3 list; the name is a CAPME extension. ``message_id`` is the displayed CSP.
+    """
+
+    message_id: UUID4
+
+
+class LedgerResolve(_Payload):
+    """``ledger.resolve``: the user marks a ledger entry resolved (Req 14.10). CAPME extension."""
+
+    entry_id: UUID4
+
+
 class ModeState(_Payload):
     cognitive_mode: CognitiveMode
     device_class: DeviceClass
@@ -177,6 +192,8 @@ EventPayload = (
     | Notice
     | TextInput
     | HitlAnswer
+    | LedgerPin
+    | LedgerResolve
     | ModeState
     | FeedbackEvent
     | PkmSnapshot
@@ -193,6 +210,8 @@ EVENT_MODELS: dict[str, type[_Payload]] = {
     "notice": Notice,
     "text.input": TextInput,
     "hitl.answer": HitlAnswer,
+    "ledger.pin": LedgerPin,
+    "ledger.resolve": LedgerResolve,
     "mode.state": ModeState,
     "feedback.event": FeedbackEvent,
     "pkm.snapshot": PkmSnapshot,
@@ -204,6 +223,8 @@ INBOUND_TYPES: frozenset[str] = frozenset(
     {
         "text.input",
         "hitl.answer",
+        "ledger.pin",
+        "ledger.resolve",
         "mode.state",
         "feedback.event",
         "pkm.snapshot",

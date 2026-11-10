@@ -93,7 +93,7 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 24.13, 24.14, 24.24, 25.2, 25.5_
 
-- [ ] 3. Install the hooks
+- [x] 3. Install the hooks
   - _Tier: 1_
   - _Requirements: 24.1, 24.11, 24.21, 24.40_
 
@@ -366,76 +366,76 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 2.6, 2.8, 2.9, 2.10, 2.11_
 
-- [ ] 16. Desktop_Client (components 6–9, 19)
+- [x] 16. Desktop_Client (components 6–9, 19)
   - _Tier: 2_
   - _Requirements: 6.1, 7.1, 8.1, 22.3, 22.5_
 
-  - [ ] 16.1 Implement the TypeScript Mutation_Gate runner
+  - [x] 16.1 Implement the TypeScript Mutation_Gate runner
     - `capme_verification/mutation/ts_stryker.py` using the shared normaliser; needed before the first TypeScript Tier 2 gate
     - _Tier: 1_
     - _Tags: verification-layer_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 24.5, 24.23_
 
-  - [ ] 16.2 Implement the Desktop_Client wire session
+  - [x] 16.2 Implement the Desktop_Client wire session
     - `src/desktop/src/wire/`: WebSocket client, IndexedDB journal, acks, dedupe, reconnect interval
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 3.4, 3.5, 3.6, 3.8, 3.12, 22.3, 22.4_
 
-  - [ ] 16.3 (a) Write locked tests for the TypeScript Graph_Pruner, Viewport_Verifier, and earcon dedupe
+  - [x] 16.3 (a) Write locked tests for the TypeScript Graph_Pruner, Viewport_Verifier, and earcon dedupe
     - Harness for task 16.4; Properties 18, 19, 20, 21, 50 (TypeScript)
     - _Tier: 2_
     - _Tags: locked-tests, ui-layout_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 1.5, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.9, 7.10, 7.11, 8.1, 8.2, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 9.10_
 
-  - [ ] 16.4 (b) Implement the TypeScript Graph_Pruner, Viewport_Verifier, and earcon dedupe
+  - [x] 16.4 (b) Implement the TypeScript Graph_Pruner, Viewport_Verifier, and earcon dedupe
     - `src/desktop/src/pruner/`, `viewport/`, `allen/`, earcon dedupe on `(message_id, cue)`
     - _Tier: 2_
     - _Tags: ui-layout_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 7.12, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 8.10, 9.10_
 
-  - [ ] 16.5 (c) Write vanilla tests for the TypeScript Graph_Pruner, Viewport_Verifier, and earcon dedupe
+  - [x] 16.5 (c) Write vanilla tests for the TypeScript Graph_Pruner, Viewport_Verifier, and earcon dedupe
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 7.11, 8.2, 9.10_
 
-  - [ ] 16.6 Implement the Presentation_Compiler and the desktop Render_Cells
+  - [x] 16.6 Implement the Presentation_Compiler and the desktop Render_Cells
     - `src/desktop/src/compiler/`: 3 × 2 registry, DEEP_AUDIT_DESKTOP and GLANCEABLE_DESKTOP components, status colours, absent optional fields
     - _Tier: 0_
     - _Tags: ui-layout_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 6.1, 6.2, 6.7, 6.9, 6.10, 6.11, 6.12, 6.13, 8.3, 10.4, 22.5_
 
-  - [ ] 16.7 Implement the desktop Earcon_Engine
+  - [x] 16.7 Implement the desktop Earcon_Engine
     - Web Audio synthesis of the five Earcons, mute, DND, and Deep Audit setting; discard cues for SYSTEM_ERROR CSPs
     - _Tier: 0_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.12, 9.13, 9.14_
 
-  - [ ] 16.8 Implement the HITL diff modal, ledger panel, and Spacebar approval
+  - [x] 16.8 Implement the HITL diff modal, ledger panel, and Spacebar approval
     - 2 s confirm delay, single execution, hydrated PINNED_UNRESOLVED entries, GLANCEABLE_DESKTOP Spacebar rules
     - _Tier: 0_
     - _Tags: ui-layout_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 13.9, 14.10, 14.15, 22.6, 22.7, 22.8, 22.9, 22.10, 22.11_
 
-  - [ ] 16.9 Wire the text slice end to end
+  - [x] 16.9 Wire the text slice end to end
     - FastAPI serves the Vite build over HTTPS; `text.input` → CSP_Pipeline → `csp.ready` → rendered Render_Cell
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 6.3, 22.1, 22.3, 22.5_
 
-  - [ ]* 16.10 Write a Playwright test for HIGH_CRITICAL desk approval
+  - [x] 16.10 Write a Playwright test for HIGH_CRITICAL desk approval
     - Hydration order, 2 s confirm enable, single execution, VOICE and TAP approvals rejected
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 13.9, 13.10, 14.15, 22.6, 22.7_
 
-- [ ] 17. Checkpoint: Wave 1
+- [x] 17. Checkpoint: Wave 1
   - Run all gates and tests for the wave; ask the user if questions arise.
   - _Tier: 0_
   - _Model: Builder (Claude Sonnet 5.5)_

@@ -5,7 +5,8 @@ returned ASGI app is the FastAPI app wrapped in ``BearerAuthMiddleware``, so a m
 token is rejected with HTTP 401 before routing, for REST and for the WebSocket upgrade. The
 token is the browser subprotocol ``capme.bearer.<token>`` or an ``Authorization`` header.
 
-Not here yet: static Desktop_Client assets, SmallWebRTC signalling, the CSP pipeline, and the
+The Vite build in ``CAPME_STATIC_DIR`` is served at ``/`` and ``text.input`` runs the CSP
+pipeline (``capme.textslice``). Not here yet: SmallWebRTC signalling, the CSP pipeline, and the
 startup warm-ups. Later tasks add them to this factory.
 """
 
@@ -14,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import os
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -22,18 +24,24 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import FastAPI, WebSocket
+from fastapi.staticfiles import StaticFiles
 from starlette.types import ASGIApp
 
 from capme.bridge.journal import Journal
 from capme.bridge.server import CapmeBridge
-from capme.config import Settings, load_settings
+from capme.ledger.ledger import ContinuityLedger
+from capme.ledger.wiring import attach_ledger_to_bridge
+from capme.config import ConfigError, Settings, load_settings
+from capme.llm.provider import LLMProvider, get_provider
 from capme.rest import build_rest_router
 from capme.security.auth import WS_SUBPROTOCOL_PREFIX, BearerAuthMiddleware
 from capme.sessions import Clock, SessionManager
+from capme.textslice import TextSlice, attach_text_slice
 
 log = logging.getLogger(__name__)
 
 DEFAULT_L3_PATH = "data/capme_l3.db"
+DEFAULT_STATIC_DIR = "src/desktop/dist"  # override with CAPME_STATIC_DIR
 DEFAULT_TICK_INTERVAL_S = 0.25  # well inside the 500 ms budget of Req 5.3, 5.13
 
 
@@ -47,6 +55,7 @@ class AppParts:
     sessions: SessionManager
     journal: Journal
     settings: Settings
+    text_slice: TextSlice | None = None
 
 
 def _chosen_subprotocol(ws: WebSocket) -> str | None:
@@ -63,12 +72,24 @@ def build_app(
     l3_path: str | Path = DEFAULT_L3_PATH,
     clock: Clock = time.monotonic,
     tick_interval_s: float | None = DEFAULT_TICK_INTERVAL_S,
+    provider: LLMProvider | None = None,
+    static_dir: str | Path | None = None,
 ) -> AppParts:
     """Build the app. ``tick_interval_s=None`` disables the background maintenance loop."""
     cfg = settings if settings is not None else load_settings()
     sessions = SessionManager(idle_s=cfg.session_idle_s, clock=clock)
     journal = Journal(l3_path)
     bridge = CapmeBridge(journal=journal, sessions=sessions)
+    ledger = ContinuityLedger(l3_path)
+    attach_ledger_to_bridge(ledger, bridge)
+    text_slice: TextSlice | None = None
+    try:
+        llm = provider if provider is not None else get_provider(cfg)
+    except ConfigError:
+        log.warning("no LLM provider configured; text.input is not handled")
+        llm = None
+    if llm is not None:
+        text_slice = attach_text_slice(bridge, sessions, llm, ledger=ledger)
 
     async def maintenance() -> None:
         assert tick_interval_s is not None
@@ -89,6 +110,9 @@ def build_app(
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await task
+            if text_slice is not None:
+                await text_slice.aclose()
+            await ledger.close()
             await journal.close()
 
     app = FastAPI(title="CAPME", lifespan=lifespan)
@@ -116,6 +140,11 @@ def build_app(
         finally:
             await bridge.on_disconnect(conn)
 
+    # Mounted last so /api and /ws win. Only / , /index.html and /assets are auth-exempt.
+    static = Path(static_dir if static_dir is not None else os.environ.get("CAPME_STATIC_DIR", DEFAULT_STATIC_DIR))
+    if (static / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=static, html=True), name="desktop")
+
     return AppParts(
         asgi=BearerAuthMiddleware(app, cfg.bearer_token),
         fastapi=app,
@@ -123,6 +152,7 @@ def build_app(
         sessions=sessions,
         journal=journal,
         settings=cfg,
+        text_slice=text_slice,
     )
 
 
@@ -132,6 +162,15 @@ def create_app(
     l3_path: str | Path = DEFAULT_L3_PATH,
     clock: Clock = time.monotonic,
     tick_interval_s: float | None = DEFAULT_TICK_INTERVAL_S,
+    provider: LLMProvider | None = None,
+    static_dir: str | Path | None = None,
 ) -> ASGIApp:
     """uvicorn factory entry point (``capme.app:create_app``)."""
-    return build_app(settings, l3_path=l3_path, clock=clock, tick_interval_s=tick_interval_s).asgi
+    return build_app(
+        settings,
+        l3_path=l3_path,
+        clock=clock,
+        tick_interval_s=tick_interval_s,
+        provider=provider,
+        static_dir=static_dir,
+    ).asgi

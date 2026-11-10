@@ -47,3 +47,57 @@ These are existing gaps in property strength. Fixing them would go beyond the is
 ### Recording
 
 `record_arbiter_resolution` is not implemented in the `capme-verification` server yet, so it was not called. The orchestrator records the resolution, re-locks the harness and reruns the gate.
+
+---
+
+## Task 16.4: TypeScript Graph_Pruner, Viewport_Verifier, earcon dedupe (design components 7, 8; Properties 18, 19, 20, 21, 50)
+
+- **Date:** 2026-11-10 (gate status timestamp 2026-11-10T06:38:03Z).
+- **Gate status before arbitration:** ARBITRATING, three consecutive FAILED results, failing oracle `typescript.runner`, reason "locked harness failed".
+- **Failing test:** Property 20, `matches the naive kept-node and bridge reference and preserves reachability`.
+- **Harness file:** `tests/properties/desktop/16.4/graph_pruner.property.test.ts`.
+- **Resolution:** TEST_UPDATED.
+
+### Builder's claim, checked
+
+The claim is confirmed by reading the harness. The Property 20 test makes two assertions that cannot both hold for some inputs:
+1. `prune(...)` must `toEqual` `referencePrune(...)`. The reference skips `source === target` when it bridges, so it never emits a self-bridge.
+2. For every pair of kept nodes, including a node paired with itself, output reachability must equal input reachability. The local `reachability` helper is non-reflexive: it adds a node only when a path of length 1 or more reaches it.
+
+Counterexample: kept node `n2`, unkept node `n1`, edges `n2 -> n1 -> n2`. In the input, `n2` reaches `n2` through the cycle. Assertion 1 forces an output with no edges, so `n2` does not reach `n2` in the output and assertion 2 fails. Any output that satisfies assertion 2 needs a self-bridge and fails assertion 1. No implementation can pass.
+
+### Spec check
+
+- Req 7.6 bridges "every simple directed path between two kept nodes". A closed walk `u -> x -> u` is not a simple path, and "two kept nodes" means distinct ones. So the requirement defines no self-bridges.
+- Design component 7 says the same in its pseudocode (`for v in keep, v != u`). Its Req 7.9 argument splits a `u`-to-`v` path into kept-to-kept segments and does not cover `u = v`.
+- Req 7.9 ("a kept node u SHALL reach a kept node v ... iff ...") and the last clause of Property 20 do not say that u and v must differ. Under the standard reflexive meaning of reachability (every node reaches itself by a path of length 0), the `u = v` case holds trivially in both graphs. Read that way, Req 7.6 and 7.9 agree. Read non-reflexively, they would contradict each other. Reading the requirements so they agree, the invariant applies only where it can fail: distinct ordered pairs.
+- Design Amendment A (design.md lines 52 to 75) covers verification orchestration and Req 11.2 only. It has nothing on the Graph_Pruner, so it does not affect this dispute.
+- `src/desktop/src/pruner/index.ts` follows component 7: `vId === uId` is skipped, and the code uses widest-path search, a restricted reverse BFS and a greedy smallest-id walk. The harness reference also skips self-pairs, so the Builder's implementation and the reference agree on the defined behaviour.
+
+The spec is consistent, so `design.md` is unchanged. The fault is in the test. Hence TEST_UPDATED, not SPEC_UPDATED or BOTH.
+
+### What changed
+
+Only `tests/properties/desktop/16.4/graph_pruner.property.test.ts`, in the Property 20 test. Inside the inner `for (const other of actual.nodes)` loop of the reachability check, this line was added before the `expect`, with a three-line comment that cites Req 7.6, component 7 and this entry:
+
+```ts
+if (other.id === node.id) continue;
+```
+
+No other assertion, arbitrary, `numRuns` (200, from `_telemetry.ts`), seed handling or reference function was changed. fast-check has no health checks, and nothing is suppressed. `toEqual(referencePrune(...))` and the reachability check on every ordered pair of distinct kept nodes still apply. The harness hash changes, so the orchestrator must re-lock the harness and rerun the gate. The Arbiter has no shell. The updated test is NOT YET MEASURED by the Arbiter. A Builder reported that the same exclusion in a temporary copy passed 3 of 3 runs. That report is unverified here.
+
+### Review of the other seven harness tests (not changed)
+
+No other contradictory assertion was found. These weaknesses are noted for a future Verifier_Compiler pass:
+- **Property 21, tap targets:** `for (const target of output)` passes vacuously if `placeTapTargets` returns an empty array or drops a target. The test does not assert that both `approve` and `pin-for-desk` are present. The initial rectangles are also two fixed shapes per viewport, not generated ones as Property 21 says ("all initial tap-target rectangles").
+- **Property 21, camera:** `toEqual(expectedCamera(...))` fixes tie-breaks among equally good candidates that Req 8.6 and Property 21 do not define. These are smallest `|dy|` then smaller `dy` when all nodes clear, and longest prefix, then smallest `|dy|`, then larger `dy` otherwise. The two branches break ties in opposite directions. A correct implementation could fail on a tie. This is a likely future dispute but not this one.
+- **Property 50, both tests:** the adapter tries `createEarconEngine`, then `EarconEngine`, then a module-level `onCue`. If an implementation exposes only a module-level `onCue` with module state, that state is shared across fast-check runs and across the two calls in the idempotence test. The model also treats every earlier cue as "still playing" (no playback end), which is stricter than Req 9.10's "if it is still playing". The idempotence test compares the implementation with itself. It is not vacuous only because the first Property 50 test also checks the engine against the reference.
+- **Properties 18 and 19:** no flaw found. Property 19 checks only the bridges that the implementation emits. Missing bridges are caught by Property 20's `toEqual`.
+
+### Follow-up suggestion (not done here)
+
+Property 20 also targets Kotlin. A one-line clarification in design.md Property 20 / Req 7.9 text ("for distinct kept nodes u ≠ v") would stop the Kotlin harness from repeating this defect. It was not made because changing design.md would make this resolution BOTH and force a harness regeneration.
+
+### Recording
+
+`record_arbiter_resolution` does not exist, so it was not called. The orchestrator records the resolution, re-locks the harness and reruns the gate.

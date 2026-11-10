@@ -47,5 +47,23 @@
       "path": "tests/properties/python/14.2/test_continuity_ledger.py",
       "sha256": "552513086008981affbac129a77b3210be56f66f4322ce8db32fd60e7983b3ad"
     }
+  ],
+  "16.4": [
+    {
+      "path": "tests/properties/desktop/16.4/_telemetry.ts",
+      "sha256": "112035c07a86827bfc19442f66e2e71cc6a73ab048eeb9313d3f0dc07b824138"
+    },
+    {
+      "path": "tests/properties/desktop/16.4/earcon_dedupe.property.test.ts",
+      "sha256": "bedc79eff6f526daeeb145094f737c8aba3c325115960242e020a507ef367356"
+    },
+    {
+      "path": "tests/properties/desktop/16.4/graph_pruner.property.test.ts",
+      "sha256": "0b0c6a16433194831c4a65e5ed770a0f0905f31e82f1cf076055637133bcadbb"
+    },
+    {
+      "path": "tests/properties/desktop/16.4/viewport_verifier.property.test.ts",
+      "sha256": "08a16631dc566bdfeb9cb6e7d10f10b9bd35efb06edb4374b329b2fa889f8692"
+    }
   ]
 }

@@ -141,8 +141,10 @@ def command_for(
             f"--junitxml={junit}", "-q",
         ], wt)
     if language == "typescript":
+        # Positional filter relative to the root; the trailing "/" keeps 16.4 from matching 16.40.
+        flt = hashes.task_dirs(task_id)[language].rstrip("/") + "/"
         return ([
-            "npx", "--no-install", "vitest", "run", "--dir", str(d),
+            "npx", "--no-install", "vitest", "run", flt,
             "--reporter=junit", f"--outputFile={junit}",
         ], wt / "src" / "desktop")
     safe = task_id.replace(".", "_")

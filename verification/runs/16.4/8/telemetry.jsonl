@@ -1,0 +1,8 @@
+{"oracle_name":"16.4.property.50","property_id":"16.4.property.50","numRuns":200,"numShrinks":0,"counterexample":null,"seed":1030797617,"wall_clock_ms":24.85632499999997,"outcome":"PASSED"}
+{"oracle_name":"16.4.property.21.occlusion","property_id":"16.4.property.21.occlusion","numRuns":200,"numShrinks":0,"counterexample":null,"seed":1030797617,"wall_clock_ms":15.983918000000017,"outcome":"PASSED"}
+{"oracle_name":"16.4.property.50.idempotence","property_id":"16.4.property.50.idempotence","numRuns":200,"numShrinks":0,"counterexample":null,"seed":1030797617,"wall_clock_ms":20.527684000000022,"outcome":"PASSED"}
+{"oracle_name":"16.4.property.21.camera","property_id":"16.4.property.21.camera","numRuns":200,"numShrinks":0,"counterexample":null,"seed":1030797617,"wall_clock_ms":64.98440699999992,"outcome":"PASSED"}
+{"oracle_name":"16.4.property.21.tap-targets","property_id":"16.4.property.21.tap-targets","numRuns":200,"numShrinks":0,"counterexample":null,"seed":1030797617,"wall_clock_ms":41.003570999999965,"outcome":"PASSED"}
+{"oracle_name":"16.4.property.18","property_id":"16.4.property.18","numRuns":200,"numShrinks":0,"counterexample":null,"seed":1030797617,"wall_clock_ms":301.906677,"outcome":"PASSED"}
+{"oracle_name":"16.4.property.19","property_id":"16.4.property.19","numRuns":200,"numShrinks":0,"counterexample":null,"seed":1030797617,"wall_clock_ms":31.429832000000033,"outcome":"PASSED"}
+{"oracle_name":"16.4.property.20","property_id":"16.4.property.20","numRuns":200,"numShrinks":0,"counterexample":null,"seed":1030797617,"wall_clock_ms":38.043620999999916,"outcome":"PASSED"}
