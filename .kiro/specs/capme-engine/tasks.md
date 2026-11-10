@@ -344,17 +344,17 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 14.13, 14.17_
 
-- [ ] 15. LLM_Provider and CSP_Pipeline wiring (component 2)
+- [x] 15. LLM_Provider and CSP_Pipeline wiring (component 2)
   - _Tier: 1_
   - _Requirements: 2.1, 2.9, 2.10_
 
-  - [ ] 15.1 Implement the LLMProvider protocol and AnthropicProvider
+  - [x] 15.1 Implement the LLMProvider protocol and AnthropicProvider
     - `capme/llm/provider.py`, `anthropic_provider.py`, `capme/csp/prompts.py` (schema-bearing system prompt, field order)
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.11_
 
-  - [ ] 15.2 Implement CSP_Pipeline orchestration
+  - [x] 15.2 Implement CSP_Pipeline orchestration
     - `capme/csp/pipeline.py`: pre-assigned `message_id` (D-2), draft and verified earcon cues, retries, SYSTEM_ERROR, then derivation, Allen, Belnap, risk gate, ledger, and `csp.ready`
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
