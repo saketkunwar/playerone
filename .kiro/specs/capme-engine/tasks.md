@@ -603,11 +603,11 @@ needed before the first TypeScript Tier 2 gate
 
 - [x] 25. Android rendering and earcons (components 6–9)
   - _Tier: 2_
-  - _Requirements: 6.1, 7.1, 8.7, 9.1_needed before the first Kotlin Tier 2 gate
-    - Update 2026-11-09: optional report tool only; mutation testing is not part of the gate, so a Tier 2 task in this language no longer needs this runner to pass.
+  - _Requirements: 6.1, 7.1, 8.7, 9.1_
 
   - [x]* 25.1 Implement the Kotlin Mutation_Gate runner
     - `capme_verification/mutation/kotlin_pit.py` using the shared normaliser; needed before the first Kotlin Tier 2 gate
+    - Update 2026-11-09: optional report tool only; mutation testing is not part of the gate, so a Tier 2 task in this language no longer needs this runner to pass.
     - The pitest plugin version (0.3.0) and PIT versions in `app/build.gradle.kts` were never exercised and must be verified against AGP 9.1.1 first
     - _Tier: 1_
     - _Tags: verification-layer_
@@ -666,6 +666,8 @@ needed before the first TypeScript Tier 2 gate
   - _Requirements: 24.23, 24.25, 24.26_
 
 ### Wave 4: Learning layers
+
+> ON HOLD (2026-11-11, user decision). Work moves to the new spec `.kiro/specs/capme-agent-frontend/`. Do not start Wave 4 tasks until the user lifts the hold.
 
 - [ ] 27. Feedback_Router, epistemic firewall, and L5 label filter (component 16)
   - _Tier: 2_
@@ -770,6 +772,8 @@ needed before the first TypeScript Tier 2 gate
   - _Requirements: 24.23, 24.25, 24.26_
 
 ### Wave 5: Remaining verification pieces and report
+
+> ON HOLD (2026-11-11, user decision). Work moves to the new spec `.kiro/specs/capme-agent-frontend/`. Do not start Wave 5 tasks until the user lifts the hold.
 
 - [ ] 32. Vanilla baseline run
   - _Tier: 2_
