@@ -76,6 +76,7 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
 
   - [x] 2.5 Implement the Python Mutation_Gate
     - `mutation/python_mutmut.py` and `mutation/normalize.py`; runs in a temp worktree, scoped to changed lines of `base..head` (V-3, V-4)
+    - Update 2026-11-09: no longer part of the PASSED/FAILED gate; the runner is used by the on-demand report command `mutation_report` (docs/mutation-testing.md)
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 24.5, 24.23_
@@ -114,7 +115,8 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 23.8, 23.9, 23.11, 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.8, 25.11, 25.12_
-
+passes its locked harness and Mutation_Gate
+    - Update 2026-11-09: the Mutation_Gate part of this task title is superseded; mutation testing is not part of the gate (docs/decisions/0001-mutation-testing-not-a-gate.md). 4.1 and 4.2 were recorded WAIVED by user override.
   - [x] 4.2 (b) Implement fixes until the bootstrap pipeline passes its locked harness and Mutation_Gate
     - _Tier: 2_
     - _Tags: verification-layer_
@@ -369,7 +371,8 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
 - [x] 16. Desktop_Client (components 6–9, 19)
   - _Tier: 2_
   - _Requirements: 6.1, 7.1, 8.1, 22.3, 22.5_
-
+needed before the first TypeScript Tier 2 gate
+    - Update 2026-11-09: optional report tool only; mutation testing is not part of the gate, so a Tier 2 task in this language no longer needs this runner to pass.
   - [x] 16.1 Implement the TypeScript Mutation_Gate runner
     - `capme_verification/mutation/ts_stryker.py` using the shared normaliser; needed before the first TypeScript Tier 2 gate
     - _Tier: 1_
@@ -600,7 +603,8 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
 
 - [x] 25. Android rendering and earcons (components 6–9)
   - _Tier: 2_
-  - _Requirements: 6.1, 7.1, 8.7, 9.1_
+  - _Requirements: 6.1, 7.1, 8.7, 9.1_needed before the first Kotlin Tier 2 gate
+    - Update 2026-11-09: optional report tool only; mutation testing is not part of the gate, so a Tier 2 task in this language no longer needs this runner to pass.
 
   - [x]* 25.1 Implement the Kotlin Mutation_Gate runner
     - `capme_verification/mutation/kotlin_pit.py` using the shared normaliser; needed before the first Kotlin Tier 2 gate
@@ -775,7 +779,8 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - Harness for task 32.2; Properties 48, 49
     - _Tier: 2_
     - _Tags: locked-tests_
-    - _Model: Verifier (GPT-5.6 Luna)_
+    - _Model: Verifier (GPT-5.6 Luna)_for the vanilla suites written in earlier waves
+    - Update 2026-11-09: the vanilla mutation run is produced by the on-demand `mutation_report --suite vanilla`, not by the gate; Req 26.9 comparison numbers come from those reports.
     - _Requirements: 24.23, 26.4, 26.7, 26.8_
 
   - [ ] 32.2 (b) Implement `run_vanilla_baseline` and the vanilla Mutation_Gate run
@@ -855,7 +860,8 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
 ## Notes
 
 - Tasks marked with `*` are optional. Skipping a (c) vanilla task drops that task from the Showcase_Report comparison; it does not affect gate status (Req 26.7).
-- An (a) task writes its harness into `tests/properties/<lang>/<task ID of its (b) task>/`. The `locked-tests` tag is what lets the PreToolUse hook allow writes under `tests/properties/`.
+- Superseded 2026-11-09: mutation testing is not part of the gate. A Tier 2 task passes when the locked harness passes, the harness is not tampered with and there are no out-of-scope changes (Req 24.23 as superseded; see docs/spec-change-proposals/mutation-gate.md). The TypeScript and Kotlin mutation runners (tasks 16.1 and 25.1) are optional report tools.
+- Gate operation (2026-11-09): `hook post` takes the head snapshot, writes a pessimistic FAILED "gate in progress" and runs the gate in a detached worker (log: verification/runs/<task_id>/post_<attempt>.log); later tasks stay blocked until the worker finishes. Tasks 4.1, 4.2 and 6.2 are recorded WAIVED and 9.1 was set to PASSED by user decision (reasons are in verification/gate_status.json).
 - Select the model named on each task's `_Model:_` line in Kiro's model picker; hooks record the declared model (Design Amendment A).
 - Parent task `_Tier:_` lines give the highest tier among their sub-tasks. The hooks gate sub-tasks only (task 2.6).
 - After bootstrap, any change under `src/capme_verification/` must carry the `verification-layer` tag (V-6).
