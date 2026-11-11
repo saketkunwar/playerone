@@ -598,11 +598,11 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 16.4, 16.13_
 
-- [ ] 25. Android rendering and earcons (components 6–9)
+- [x] 25. Android rendering and earcons (components 6–9)
   - _Tier: 2_
   - _Requirements: 6.1, 7.1, 8.7, 9.1_
 
-  - [ ]* 25.1 Implement the Kotlin Mutation_Gate runner
+  - [x]* 25.1 Implement the Kotlin Mutation_Gate runner
     - `capme_verification/mutation/kotlin_pit.py` using the shared normaliser; needed before the first Kotlin Tier 2 gate
     - The pitest plugin version (0.3.0) and PIT versions in `app/build.gradle.kts` were never exercised and must be verified against AGP 9.1.1 first
     - _Tier: 1_
@@ -649,13 +649,13 @@ Languages: Python 3.12 (backend and `capme_verification`), TypeScript 5 (Desktop
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 4.5, 5.13, 16.5_
 
-  - [ ]* 25.8 Write Android instrumentation tests
+  - [x]* 25.8 Write Android instrumentation tests
     - Earcon first-sample time and durations; outbound `mode.state` keys
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 9.1, 9.8, 9.9, 16.4, 16.6_
 
-- [ ] 26. Checkpoint: Wave 3
+- [x] 26. Checkpoint: Wave 3
   - Run all gates and tests for the wave; ask the user if questions arise.
   - _Tier: 0_
   - _Model: Builder (Claude Sonnet 5.5)_

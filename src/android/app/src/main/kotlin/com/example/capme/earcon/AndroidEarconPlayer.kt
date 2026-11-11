@@ -17,20 +17,79 @@ enum class EarconRoute { EARPIECE, SPEAKER }
 fun routeFor(state: LiveVoiceState): EarconRoute =
     if (state.isSpeakerOn) EarconRoute.SPEAKER else EarconRoute.EARPIECE
 
-/** Plays Earcons through AudioTrack as 32-bit float PCM at 44,100 Hz (Req 9.1, 9.9). */
+/**
+ * Plays Earcons through AudioTrack as 32-bit float PCM at 44,100 Hz (Req 9.1, 9.9).
+ *
+ * Creating an AudioTrack takes 60 to 110 ms on a real phone, far over the 5 ms first-sample budget
+ * (Req 9.9). So one MODE_STATIC track per cue is built and loaded when the player is created;
+ * [play] only rewinds that track, applies the route and starts it.
+ *
+ * One track per cue means two messages cannot play the same cue at once: a new [play] of a cue
+ * that is still sounding for another message restarts it for the new message.
+ */
 class AndroidEarconPlayer(
     private val context: Context,
     private val voiceState: StateFlow<LiveVoiceState> = VoiceCallService.voiceState,
     private val onEnded: (String) -> Unit = {},
 ) : EarconSink {
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    private val tracks = HashMap<String, AudioTrack>()
-    private val rendered = HashMap<EarconCue, FloatArray>()
+    private val tracks = HashMap<EarconCue, AudioTrack>()
+    private val sampleCounts = HashMap<EarconCue, Int>()
+    /** Which message is currently sounding on each cue's track. */
+    private val playing = HashMap<EarconCue, String>()
+    private val devices = HashMap<EarconRoute, AudioDeviceInfo?>()
+
+    init {
+        prepare()
+    }
+
+    /** Build and load every cue's track. Called at construction, and again after [release]. */
+    @Synchronized
+    fun prepare() {
+        for (cue in EarconCue.values()) if (cue !in tracks) tracks[cue] = buildTrack(cue)
+        for (route in EarconRoute.values()) if (route !in devices) devices[route] = outputDevice(route)
+    }
 
     @Synchronized
     override fun play(messageId: String, cue: EarconCue) {
         stop(messageId)
-        val samples = rendered.getOrPut(cue) { EarconSynth.render(cue) }
+        val track = tracks[cue] ?: buildTrack(cue).also { tracks[cue] = it }
+        playing.remove(cue)
+        if (track.playState != AudioTrack.PLAYSTATE_STOPPED) track.stop()
+        track.reloadStaticData()
+        val route = routeFor(voiceState.value)
+        val device = if (route in devices) devices[route] else outputDevice(route).also { devices[route] = it }
+        track.preferredDevice = device
+        track.setNotificationMarkerPosition(sampleCounts.getValue(cue))
+        playing[cue] = messageId
+        track.play()
+    }
+
+    @Synchronized
+    override fun stop(messageId: String) {
+        val cue = playing.entries.firstOrNull { it.value == messageId }?.key ?: return
+        playing.remove(cue)
+        tracks[cue]?.let { stopQuietly(it) }
+    }
+
+    /** Free every track. A later [play] or [prepare] builds them again. */
+    @Synchronized
+    fun release() {
+        tracks.values.forEach { stopQuietly(it); it.release() }
+        tracks.clear()
+        playing.clear()
+    }
+
+    @Synchronized
+    private fun finish(cue: EarconCue, track: AudioTrack) {
+        if (tracks[cue] !== track) return
+        val messageId = playing.remove(cue) ?: return
+        stopQuietly(track)
+        onEnded(messageId)
+    }
+
+    private fun buildTrack(cue: EarconCue): AudioTrack {
+        val samples = EarconSynth.render(cue)
         val track = AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -49,39 +108,16 @@ class AndroidEarconPlayer(
             .setTransferMode(AudioTrack.MODE_STATIC)
             .build()
         track.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
-        outputDevice(routeFor(voiceState.value))?.let { track.preferredDevice = it }
-        track.setNotificationMarkerPosition(samples.size)
+        sampleCounts[cue] = samples.size
         track.setPlaybackPositionUpdateListener(object : AudioTrack.OnPlaybackPositionUpdateListener {
-            override fun onMarkerReached(t: AudioTrack) = finish(messageId, t)
+            override fun onMarkerReached(t: AudioTrack) = finish(cue, t)
             override fun onPeriodicNotification(t: AudioTrack) = Unit
         })
-        tracks[messageId] = track
-        track.play()
+        return track
     }
 
-    @Synchronized
-    override fun stop(messageId: String) {
-        tracks.remove(messageId)?.let { release(it) }
-    }
-
-    @Synchronized
-    fun release() {
-        tracks.values.forEach { release(it) }
-        tracks.clear()
-    }
-
-    @Synchronized
-    private fun finish(messageId: String, track: AudioTrack) {
-        if (tracks[messageId] === track) {
-            tracks.remove(messageId)
-            release(track)
-            onEnded(messageId)
-        }
-    }
-
-    private fun release(track: AudioTrack) {
+    private fun stopQuietly(track: AudioTrack) {
         try { track.stop() } catch (_: IllegalStateException) { }
-        track.release()
     }
 
     private fun outputDevice(route: EarconRoute): AudioDeviceInfo? {

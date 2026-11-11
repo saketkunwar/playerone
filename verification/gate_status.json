@@ -166,14 +166,14 @@
     },
     "24.4": {
       "status": "PASSED",
-      "ts_utc": "2026-11-10T11:41:59.989934+00:00",
+      "ts_utc": "2026-11-11T09:51:02.549644+00:00",
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null
     },
     "25.4": {
       "status": "PASSED",
-      "ts_utc": "2026-11-10T12:53:37.746053+00:00",
+      "ts_utc": "2026-11-11T09:51:25.575731+00:00",
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null

@@ -163,12 +163,13 @@ def test_pipeline_routes_typescript(tmp_path: Path) -> None:
     assert (out.killed, out.mutants_total, out.passed) == (9, 10, True)
 
 
-def test_pipeline_kotlin_still_unsupported(tmp_path: Path) -> None:
+def test_pipeline_source_without_a_tool_is_unsupported(tmp_path: Path) -> None:
+    # Kotlin has a runner since task 25.1; Java sources still have none.
     repo, base, head = _repo(tmp_path)
     (repo / "src/android").mkdir(parents=True)
-    (repo / "src/android/A.kt").write_text("class A\n")
+    (repo / "src/android/A.java").write_text("class A {}\n")
     _git(repo, "add", "-A")
-    _git(repo, "commit", "-qm", "kt")
+    _git(repo, "commit", "-qm", "java")
     out = pipeline.run_mutation_gate(repo, "9.9", base, _git(repo, "rev-parse", "HEAD"))
     assert isinstance(out, ToolErrorOut) and out.code == "MUTATION_TOOL_MISSING"
 

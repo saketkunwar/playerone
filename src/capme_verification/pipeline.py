@@ -17,7 +17,7 @@ from capme_verification.harness import hashes
 from capme_verification.harness.runner import Executor, default_executor
 from capme_verification.harness.runner import run_locked_harness as _run_locked_harness
 from capme_verification.log import writer
-from capme_verification.mutation import normalize, python_mutmut, ts_stryker
+from capme_verification.mutation import kotlin_pit, normalize, python_mutmut, ts_stryker
 from capme_verification.schemas import (
     LockHarnessOut,
     LogEventOut,
@@ -26,7 +26,7 @@ from capme_verification.schemas import (
     ToolErrorOut,
 )
 
-_UNSUPPORTED_SUFFIXES = (".kt", ".kts")
+_UNSUPPORTED_SUFFIXES = (".java",)
 
 
 def _err(code: str, exc: BaseException | str) -> ToolErrorOut:
@@ -86,8 +86,9 @@ def run_mutation_gate(
 ) -> MutationOut | ToolErrorOut:
     """Req 24.5, 24.23. Manual, serial mutation report; the post gate no longer runs it.
 
-    Python (mutmut) and TypeScript (Stryker) changes are supported; Kotlin source changes
-    return an error. A change in both languages runs both tools and merges the results.
+    Python (mutmut), TypeScript (Stryker) and Kotlin (PIT, CAPME sources under
+    ``com/example/capme`` only) changes are supported; Java source changes return an error.
+    A change in several languages runs each tool and merges the results.
     For a sharded run with a time budget use ``python -m capme_verification.mutation_report``."""
     try:
         lines = snapshots.changed_lines(repo, base, head)
@@ -102,14 +103,20 @@ def run_mutation_gate(
         threshold = normalize.MUTATION_KILL_THRESHOLD
         has_ts = bool(ts_stryker.ts_gate_lines(lines))
         has_py = bool(python_mutmut.python_gate_lines(lines))
+        has_kt = bool(kotlin_pit.kotlin_gate_lines(lines))
         results: list[MutationOut] = []
-        if has_py or not has_ts:
+        if has_py or not (has_ts or has_kt):
             results.append(python_mutmut.run_python_mutation(
                 repo, task_id, base, head, suite,
                 threshold=threshold, seed=seed, executor=executor,
             ))
         if has_ts:
             results.append(ts_stryker.run_typescript_mutation(
+                repo, task_id, base, head, suite,
+                threshold=threshold, seed=seed, executor=executor,
+            ))
+        if has_kt:
+            results.append(kotlin_pit.run_kotlin_mutation(
                 repo, task_id, base, head, suite,
                 threshold=threshold, seed=seed, executor=executor,
             ))

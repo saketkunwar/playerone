@@ -889,3 +889,84 @@ Findings:
 | F34 | **The vanilla suite finds spec gaps that the hardened harness passed.** Req 6.13: DEEP_AUDIT_MOBILE always renders the diff card and the entity deck, even when there is no `hitl_proposal` or `comparative_matrix`. It also shows a possible viewport priority bug. | Open. Fix in src/, or decide whether the vanilla reading is wrong. |
 
 Kotlin mutation: skipped by user decision. Cost: NOT YET MEASURED. Nothing committed.
+
+## T25.1 Follow-up: 25.8 on a phone, the earcon player, and the Kotlin PIT runner (2026-11-10)
+
+This work was done directly in the orchestrator session, not as a workflow (the user did not ask for one).
+
+**25.8 on a device.** Xiaomi 24090RA29G, Android 16 (SDK 36), over USB.
+- `connectedDebugAndroidTest` failed three ways. First "No space left on device" (`/` was 100% full). Then `INSTALL_FAILED_USER_RESTRICTED`, twice, from the MIUI "Install via USB" prompt. A plain `adb install -r -t` of both APKs worked, and the tests were run with `adb shell am instrument -w`.
+- Result: 7 of 8 pass. These pass: the earcon sample rate, durations within ±1 ms, the engine handing a cue to the sink within 5 ms, and the `mode.state` keys, the affect keys and the 0.40 threshold.
+- **Req 9.9 (first sample within 5 ms) failed.** `AndroidEarconPlayer.play()` took 62 to 110 ms because it built an `AudioTrack` on every call.
+- Fix: one pre-loaded `MODE_STATIC` track per cue, built when the player is created. `play()` only rewinds, routes and starts.
+- After the fix: mostly 5.3 to 8 ms, with spikes of 60 to 90 ms. The test passed 1 run in 9; the last full run gave `OK (8 tests)`.
+- Per-step timing (temporary log lines, since removed) put almost all of the time inside the platform's `AudioTrack.play()`, at 3 to 170 ms. The player's own steps took under 0.1 ms.
+- User decision: accept this for now and record **Req 9.9 as partly met**. The next option would be one always-running stream. A 5 ms acoustic latency is not reachable on Android in any case; the test measures the hand-off to the platform.
+- Side effect: two messages cannot play the same cue at once, because a new play restarts it (documented in the class).
+
+**25.1 Kotlin Mutation_Gate runner.**
+- PIT check against AGP 9.1.1 (`pl.droidsonroids.pitest` 0.3.0, PIT 1.16.1, junit5 plugin 1.2.1): `:app:pitestDebug` works with Kotest. EarconEngine against the earcon tests gave 12 mutants, 12 killed, in 26 s.
+- New `src/capme_verification/mutation/kotlin_pit.py`:
+  - Target classes are the packages of the changed CAPME Kotlin files under `com/example/capme`. Target tests are `capme.properties.<task_pkg>.*` (hardened only; vanilla raises, as in the Stryker runner).
+  - It reads `mutations.xml`, and the shared normaliser keeps only changed lines.
+  - `pipeline.run_mutation_gate` now dispatches Kotlin; only `.java` remains unsupported.
+- The plugin has no CLI options for targets, so the runner passes a Groovy **init script** (`-I`) that sets them in `afterEvaluate`. The first real run used `-P` properties read by `build.gradle.kts`. At an old snapshot head the build file has none of that, so PIT sent 107 test classes and mutated all of `com.example.capme`. `build.gradle.kts` is unchanged in the end.
+- **Memory:** with 2 PIT threads, the Gradle daemon was killed under the 6 GiB cap ("daemon disappeared unexpectedly"). The runner uses 1 thread. The peak itself is NOT YET MEASURED.
+- Unit tests: `tests/unit/python/test_kotlin_pit_runner_unit.py` has 15 tests with a fake executor. One Stryker test was renamed: it asserted that Kotlin is unsupported and now uses a `.java` file. mypy is clean.
+- **First real Kotlin numbers (24.4):** base is attempt 1 (`6bcd2b6`), head is attempt 4 (`5bcbfd4`), so the code change runs against the fixed harness. `ModeDetector.kt` had 21 changed lines. Result: **14 mutants, 10 killed, rate 0.714**, 3 min 41 s for the merged Python and Kotlin run.
+  - SURVIVED, line 25: ConditionalsBoundary on the 0.40 confidence check. The locked Property 33 does not test the exact boundary, although the 25.8 instrumentation test does.
+  - NO_COVERAGE, lines 11, 24 and 26: empty-return mutants. PIT reports these lines as uncovered although Property 33 calls the code. That may be PIT's line attribution for Kotlin without the Arcmutate Kotlin plugin; not investigated.
+- `mutation_report` (the sharded CLI) is still Python-only. Kotlin goes through `run_mutation_gate`.
+
+**Environment found broken:** `~/.local/bin/node`, `npx` and `npm` point to `~/.hermes/node`, which no longer exists. As a result, locked Property 22 (25.4) fails with "Cannot run program npx": 112 of 113 Android unit tests pass. Desktop vitest, tsc and eslint cannot run. Node must be reinstalled before any desktop work or a 25.4 gate rerun. Disk: `/` has 1.7 GB free.
+
+Ticked 25.1 and 25.8, keeping their optional `*`. Both `*` markers had been dropped again by something outside the session. Parent 25 is ticked. Nothing committed.
+
+**Node restored (2026-11-11).** Installed Node v22.23.4 (the official linux-x64 tarball from nodejs.org; SHA-256 checked against `SHASUMS256.txt`) to `/run/media/saket/manta/node/node-v22.23.4-linux-x64`, with a `current` link. `~/.local/bin/{node,npm,npx}` now point to `manta/node/current/bin/`. The re-run passed:
+- `tsc --noEmit` clean.
+- Desktop vitest: 73 of 73.
+- eslint clean.
+- Android unit suite: 113 of 113, including locked Property 22.
+
+`~/.local/bin/pnpm` and `pnpx` still point to the missing `~/.hermes`; CAPME does not use them.
+
+## T26 Checkpoint: Wave 3 (2026-11-11)
+
+This was run directly in the orchestrator session, one heavy job at a time, each under a memory cap.
+
+**Crash before the run.** kiro-cli died during the first attempt, while the `tev1` tests ran. On restart, available RAM was 3.1 GiB, with `tev1` still loaded and an idle Gradle daemon from the earlier Android builds still resident (2 GiB heap). I unloaded `tev1` and stopped the daemon; available RAM then went back up to 12 GiB. A rule to stop the daemon before the `tev1` tests is now in `.kiro/steering/memory-budget.md` (rule 5). While `tev1` was loaded for the re-run, available RAM fell from 12 to 5.9 GiB.
+
+| Check | Result |
+|---|---|
+| `mypy --strict src/capme src/capme_verification` | clean (106 files) |
+| `pytest tests -m "not tev1"` (Playwright excluded) | 1386 passed |
+| `pytest tests -m tev1` (then `tev1` unloaded) | 32 passed |
+| Playwright desk approval | 1 passed |
+| Desktop `tsc`, `eslint` | clean |
+| Desktop vitest (unit and locked tests) | 81 passed |
+| Android `compileDebugKotlin`, `testDebugUnitTest --rerun-tasks`, `assembleDebugAndroidTest` | 113 of 113 passed |
+| Android instrumentation on the phone (24090RA29G, Android 16) | `OK (8 tests)`. The Req 9.9 start-time test is flaky; it passed this run. Req 9.9 is recorded as partly met (T25.1). |
+| Vanilla 24.4, Python | 27 passed |
+| Vanilla 25.4, Kotlin (temporary copy, then removed) | 65 run, 3 failed. The same 3 as before: two Req 6.13 failures and the viewport priority test. |
+| Vanilla 24.4, Kotlin (temporary copy, then removed) | **Does not compile.** `ModeStatePrivacyVanillaTest.kt:39`: `p shouldContainKey "affect"` on a `Map<String, Any?>` fails with a receiver type mismatch. It was written in task 24 and never compiled. Only the Vanilla agent may fix it. |
+| Gate 24.4 (adapter `pre` then `post`) | PASSED, attempt 5. All 6 oracles PASSED, including Property 33. |
+| Gate 25.4 (adapter `pre` then `post`) | PASSED, attempt 5. All 6 oracles PASSED, including Property 22 (Node restored). |
+
+The `pre` step still warns that the Tier_Registry is stale. I left it: AGENTS.md lists the Tier_Registry as do-not-edit unless a task says so.
+
+Findings:
+
+| # | Finding | Status |
+|---|---|---|
+| F35 | **The Kotlin vanilla suite for 24.4 does not compile.** It had never been compiled, because no Gradle source set covers `verification/vanilla/`. | Open. Needs an `agent://capme-vanilla-baseline` fix run, or a source set (F26). |
+| F36 | **An idle Gradle daemon plus `tev1` exhausted RAM** and killed kiro-cli. | Rule added to memory-budget.md. |
+
+Open from Wave 3:
+- F26/F35: there is still no permanent way to run the Kotlin vanilla suites.
+- F30: the design text still names the old fixture path.
+- F32: nothing starts `CapmeCallSession` yet.
+- F33: the Kotest checks ignore the recorded seed.
+- F34: the vanilla failures (Req 6.13 and the viewport priority test).
+- Req 9.9 is only partly met.
+
+Ticked 25.1, 25.8 (optional `*` kept), parent 25 and 26.

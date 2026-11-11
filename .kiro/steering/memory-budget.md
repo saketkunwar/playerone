@@ -21,6 +21,8 @@ kiro-cli was killed twice on 2026-11-10 when system RAM ran out (CPU memory, not
 
 NOT YET MEASURED: mutation runs (mutmut, StrykerJS). StrykerJS defaults to one worker per core, which multiplies the vitest figure.
 
+Kotlin PIT (`:app:pitestDebug`, 2026-11-10): with 2 PIT threads the Gradle daemon was killed under a 6 GiB cap. With 1 thread (the runner's setting) a run finished under the cap. Peak NOT YET MEASURED.
+
 Each test job is small. The risk is stacking them: `tev1` resident, several agent sessions, parallel test runs and the desktop apps at the same time.
 
 ## Rules
@@ -29,7 +31,7 @@ Each test job is small. The risk is stacking them: `tev1` resident, several agen
 2. Add no parallelism unless the user asks: no `pytest -n`, no extra vitest workers, StrykerJS `concurrency` at most 2, mutmut shards one at a time.
 3. While a workflow is running, its agents run tests. The orchestrator runs at most one targeted test file, or waits.
 4. Before a heavy job, run `free -h`. If `available` is below 4 GiB, do not start: unload `tev1` (rule 5) or wait, and tell the user.
-5. Load `tev1` only for classifier tests, and run the `-m tev1` tests on their own. Afterwards unload it with `curl -s localhost:11434/api/generate -d '{"model":"tev1","keep_alive":0}'` and confirm with `curl -s localhost:11434/api/ps` (expect `"models":[]`).
+5. Load `tev1` only for classifier tests, and run the `-m tev1` tests on their own. Afterwards unload it with `curl -s localhost:11434/api/generate -d '{"model":"tev1","keep_alive":0}'` and confirm with `curl -s localhost:11434/api/ps` (expect `"models":[]`). Before the `tev1` tests, stop the Gradle daemon (`./gradlew --stop` in `src/android`). An idle daemon from earlier Android builds keeps a 2 GiB heap. kiro-cli died on 2026-11-11 while the `tev1` tests ran: available RAM was 3.1 GiB, with `tev1` and a daemon both resident.
 6. For a broad check, run these as three separate commands, in this order:
    - `pytest tests -m "not tev1" --ignore=tests/unit/python/test_desk_approval_playwright.py`
    - `pytest tests -m tev1 --ignore=tests/unit/python/test_desk_approval_playwright.py`, then unload `tev1`
