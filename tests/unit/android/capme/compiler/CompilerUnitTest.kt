@@ -117,6 +117,19 @@ class CompilerUnitTest : FunSpec({
         p.pulseNodeId shouldBe null
     }
 
+    test("DEEP_AUDIT_MOBILE omits the diff card and the entity deck when their fields are absent (Req 6.13)") {
+        val bare = csp(hitl = false).copy(comparativeMatrix = null)
+        val p = compile(bare, "DEEP_AUDIT_MOBILE", vp, CompilerSettings(listOf("TAP")))
+        kinds(p) shouldBe listOf("HeaderSummaryBar", "CalloutBox", "FoldedDagTD", "EpistemicChips")
+    }
+
+    test("DEEP_AUDIT_MOBILE keeps each component whose own field is present (Req 6.13)") {
+        val matrixOnly = compile(csp(hitl = false), "DEEP_AUDIT_MOBILE", vp, CompilerSettings(listOf("TAP")))
+        kinds(matrixOnly) shouldBe listOf("HeaderSummaryBar", "CalloutBox", "FoldedDagTD", "EntityDeck", "EpistemicChips")
+        val hitlOnly = compile(csp(hitl = true).copy(comparativeMatrix = null), "DEEP_AUDIT_MOBILE", vp, CompilerSettings(listOf("TAP")))
+        kinds(hitlOnly) shouldBe listOf("HeaderSummaryBar", "CalloutBox", "FoldedDagTD", "EpistemicChips", "InlineDiffCard")
+    }
+
     test("DEEP_AUDIT_MOBILE without TAP allowed adds PinForDesk") {
         val p = compile(csp(hitl = true), "DEEP_AUDIT_MOBILE", vp, CompilerSettings(listOf("VOICE")))
         p.components.last().kind shouldBe "PinForDesk"

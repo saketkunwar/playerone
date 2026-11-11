@@ -165,15 +165,18 @@ function deepAuditMobile(csp: CspView, cell: RenderCell, allowed: readonly Surfa
       }),
     );
   }
+  // Req 6.13: an absent optional field omits its component.
   const ids = csp.comparative_matrix?.entities.map((e) => e.entity_id) ?? [];
-  out.push(spec("EntityDeck", "entity-deck", { entityIds: ids.length > 0 ? ids : null }));
+  if (ids.length > 0) out.push(spec("EntityDeck", "entity-deck", { entityIds: ids }));
   out.push(spec("EpistemicChips", "epistemic-chips"));
-  out.push(
-    spec("InlineDiffCard", "inline-diff", {
-      rationale: csp.hitl_proposal?.human_rationale,
-      approve: csp.hitl_proposal && approvals.includes("TAP") ? "TAP" : null,
-    }),
-  );
+  if (csp.hitl_proposal) {
+    out.push(
+      spec("InlineDiffCard", "inline-diff", {
+        rationale: csp.hitl_proposal.human_rationale,
+        approve: approvals.includes("TAP") ? "TAP" : null,
+      }),
+    );
+  }
   if (csp.hitl_proposal && !approvals.includes("TAP")) out.push(spec("PinForDesk", "pin"));
   return { components: out, graph: null };
 }

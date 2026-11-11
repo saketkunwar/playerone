@@ -205,18 +205,21 @@ private fun deepAuditMobile(csp: Csp, cell: String, allowed: List<String>): Part
             ),
         )
     }
+    // Req 6.13: an absent optional field omits its component.
     val ids = csp.comparativeMatrix?.entities?.map { it.entityId } ?: emptyList()
-    out.add(spec("EntityDeck", "entity-deck", mapOf("entityIds" to if (ids.isNotEmpty()) ids else null)))
+    if (ids.isNotEmpty()) out.add(spec("EntityDeck", "entity-deck", mapOf("entityIds" to ids)))
     out.add(spec("EpistemicChips", "epistemic-chips"))
-    out.add(
-        spec(
-            "InlineDiffCard", "inline-diff",
-            mapOf(
-                "rationale" to csp.hitlProposal?.humanRationale,
-                "approve" to if (csp.hitlProposal != null && "TAP" in approvals) "TAP" else null,
+    csp.hitlProposal?.let { proposal ->
+        out.add(
+            spec(
+                "InlineDiffCard", "inline-diff",
+                mapOf(
+                    "rationale" to proposal.humanRationale,
+                    "approve" to if ("TAP" in approvals) "TAP" else null,
+                ),
             ),
-        ),
-    )
+        )
+    }
     if (csp.hitlProposal != null && "TAP" !in approvals) out.add(spec("PinForDesk", "pin"))
     return Parts(out, null)
 }

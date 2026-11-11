@@ -104,11 +104,26 @@ class ViewportVanillaTest : FunSpec({
 
     // Req 8.6 prefix
     test("when not all nodes can be cleared the higher priority node is cleared") {
-        val conflict = CheckedNode("c", r(0.0, 100.0, 700.0, 740.0), status = "CONFLICT")
-        val other = CheckedNode("o", r(0.0, 100.0, 20.0, 60.0), status = "CRITICAL", criticalityWeight = 0.1)
-        val overlays = listOf(Overlay(r(0.0, 400.0, 600.0, 800.0), "BOTTOM"), Overlay(r(0.0, 400.0, 0.0, 700.0), "TOP"))
-        val res = resolveCamera(listOf(other, conflict), overlays, VP, 8.0)
-        res.unresolved.contains("c") shouldBe false
+        // Hand arithmetic (VP 400x800, margin 8):
+        //   BOTTOM overlay B = x 0..400, y 600..800; TOP overlay T = x 0..400, y 0..100.
+        //   c (CONFLICT, first in order) = x 0..100, y 580..620: overlaps B only (620 > 600; T ends at 100).
+        //   o (lower priority)           = x 0..100, y 90..130: overlaps T only (90 < 100; B starts at 600).
+        //   Req 8.4 from c and B: dy = -(620 - 600 + 8) = -28.
+        //   Req 8.5 from o and T: dy = 100 - 90 + 8 = +18.  Candidates: {0, -28, +18}.
+        //   dy = -28: c = 552..592, inside the viewport and above B (592 < 600), so cleared.
+        //             o = 62..102, still overlaps T (62 < 100), so not cleared.
+        //   dy = +18: c = 598..638 overlaps B (598 < 600), not cleared. o = 108..148, cleared.
+        //   dy = 0: neither is cleared.
+        //   No candidate clears both, so Req 8.6 applies. Prefix lengths (c first): -28 -> 1, +18 -> 0, 0 -> 0.
+        //   The longest prefix is dy = -28 and the nodes still occluded are only "o".
+        val conflict = CheckedNode("c", r(0.0, 100.0, 580.0, 620.0), status = "CONFLICT")
+        val other = CheckedNode("o", r(0.0, 100.0, 90.0, 130.0), status = "CRITICAL", criticalityWeight = 0.1)
+        val overlays = listOf(Overlay(r(0.0, 400.0, 600.0, 800.0), "BOTTOM"), Overlay(r(0.0, 400.0, 0.0, 100.0), "TOP"))
+        var logged: List<String>? = null
+        val res = resolveCameraLogged(listOf(other, conflict), overlays, VP, 8.0) { _, un -> logged = un }
+        res.dy shouldBe -28.0
+        res.unresolved shouldBe listOf("o")
+        logged shouldBe listOf("o")
     }
 
     // Req 8.7, 8.8, 8.9

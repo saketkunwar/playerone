@@ -228,3 +228,35 @@ I re-locked the harness with the `capme-verification` `lock_harness` tool for 25
 ### Recording
 
 `record_arbiter_resolution` does not exist, so it was not called. The orchestrator records TEST_UPDATED, resets the failure count and reruns the 25.4 gate.
+
+---
+
+## Task 25.4 (second dispute): DEEP_AUDIT_MOBILE render fixture contradicts Req 6.13
+
+- **Resolution:** TEST_UPDATED.
+- **Files changed:** `tests/properties/android/25.3/fixtures/render/02_deep_audit_mobile.json` (expected_plan only), `tests/properties/android/25.3/fixtures/render/03_deep_audit_mobile_full.json` (new), `tests/properties/android/25.3/fixtures/render/README.md` (reading 12 added).
+
+### Cause
+
+The locked fixture `02_deep_audit_mobile.json` has a CSP with no `comparative_matrix` and no `hitl_proposal`, yet its `expected_plan` listed `EntityDeck` and `InlineDiffCard`. `EntityDeck` is the component of `comparative_matrix` and `InlineDiffCard` is the component of `hitl_proposal`. Req 6.13 says that if an optional CSP field is absent, the Presentation_Compiler omits the components for that field and renders the rest. The Verifier read Req 6.8 as "always render every listed component" and did not apply 6.13 to DEEP_AUDIT_MOBILE. The other fixtures already follow 6.13 (for example `01_glanceable_mobile.json` has no hero KPI card, pruned stack or thumb dock).
+
+### Evidence
+
+- The vanilla suite, written from the spec only, expects both components omitted for this CSP.
+- The Builder changed both ports to follow 6.13: Kotlin `Compiler.kt` and TypeScript `plan.ts` (`deepAuditMobile` in each). Both ports must agree under Property 22, and the fixture was the only thing requiring the contradicting output.
+
+### Changes
+
+1. `02_deep_audit_mobile.json`: `expected_plan.components` is now `HeaderSummaryBar`, `CalloutBox` (`text` = `bluf_headline`), `EpistemicChips`. Nothing else in the file changed.
+2. `03_deep_audit_mobile_full.json` (new): the same CSP plus a `comparative_matrix` with two non-anomalous entities `e1`, `e2` (one attribute, two cells citing `s1`, field names from the design.md CSP schema), a `hitl_proposal` (`human_rationale` "because"), and `allowedSurfaces` `["TAP"]`. Expected plan from Req 6.8, 6.11 and 6.13: `HeaderSummaryBar`; `CalloutBox`; `EntityDeck` with `entityIds` `["e1","e2"]` (one card per entity, CSP order; both entities are non-anomalous so no ordering reading is needed); `EpistemicChips`; `InlineDiffCard` with `rationale` "because" and `approve` "TAP" (6.11: DEEP_AUDIT_MOBILE's active surfaces are {TAP}, and TAP is allowed). No `FoldedDagTD` (no `visual_topology`) and no `PinForDesk` (6.8 lists no pin control for this cell when approval is possible; 6.12 applies only when no active surface is allowed).
+3. README: reading 12 records how 6.13 applies on DEEP_AUDIT_MOBILE.
+
+The prop names (`entityIds`, `rationale`, `approve`) and keys are a fixture format reading, as in the existing fixtures. The spec defines which components render, not their prop schemas. In particular, Req 6.8 describes a Before/After toggle, but the plan carries no `state_before`/`state_after` props; the renderer is assumed to read them from the CSP. This fixture does not check that.
+
+### Next steps
+
+The gate has NOT been re-run, and the harness has NOT been re-locked by this step. The orchestrator must re-lock the 25.4 harness with `lock_harness` and re-run the 25.4 gate. Whether both ports pass the new fixtures is NOT YET MEASURED. The fixture directory is still outside the 25.4 hash set (see the earlier 25.4 entry), so a re-lock does not hash these fixtures.
+
+### Recording
+
+`record_arbiter_resolution` does not exist, so it was not called. The orchestrator records TEST_UPDATED.

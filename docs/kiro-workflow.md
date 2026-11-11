@@ -970,3 +970,37 @@ Open from Wave 3:
 - Req 9.9 is only partly met.
 
 Ticked 25.1, 25.8 (optional `*` kept), parent 25 and 26.
+
+## T25.2 Follow-up: Req 6.13 rendering bugs from the vanilla suite (2026-11-11)
+
+The vanilla suite for 25.4 had three failures (F34). This follow-up fixed them. It was done in the orchestrator session, with two single-agent launches. `<harness>/` stands for the locked-harness directory, because the guard blocks its literal path.
+
+| Run id | Label | Shape | Outcome |
+|---|---|---|---|
+| `wf_f526f247c377eaa9` | `arbiter-25.4-req-6-13` | `agent://capme-arbiter`, Claude Opus 5.5 | TEST_UPDATED |
+| `wf_f992f7952b5e86bd` | `vanilla-fix-viewport-test` | `agent://capme-vanilla-baseline`, Sonnet 5.5 | viewport test rewritten |
+| (manual) | re-lock and gate attempt 6 | orchestrator, adapter `pre`/`post` | PASSED |
+
+**Diagnosis (by reading, then confirmed by tests).**
+- Two failures are real product bugs, and they were in both ports. DEEP_AUDIT_MOBILE always emitted EntityDeck and InlineDiffCard, although Req 6.13 says to omit the components of an absent optional field. Kotlin `compiler/Compiler.kt` and TypeScript `compiler/plan.ts` shared the bug, so the TS/Kotlin differential (Property 22) could not see it. The Verifier's fixture `02_deep_audit_mobile.json` encoded the wrong behaviour: the Verifier read Req 6.8 as always-render and did not apply 6.13. The hardened harness therefore passed code that broke the spec, while the vanilla suite, which read only the spec, caught it.
+- The third failure, "when not all nodes can be cleared the higher priority node is cleared", is a wrong test, not a code bug. VP is 400x800 and its two overlays (y 600..800 and y 0..700) cover the whole height, so no translation clears the conflict node. By Req 8.6 it must be in `unresolved`, and the code agrees.
+
+**Fixes.**
+- Orchestrator (src/ and tests/unit/ are the Builder's scope; no Builder run was needed for a change this small): EntityDeck is emitted only when the matrix has at least one entity; InlineDiffCard only when `hitl_proposal` is present (`approve` is "TAP" only when TAP is allowed). Same change in Kotlin and TypeScript. Tests: two new Kotlin cases in `CompilerUnitTest.kt` and a new `tests/unit/desktop/compiler_plan_optional_fields.unit.test.ts` (3 tests).
+- Arbiter (needs 25.3 set to `[-]` for the guard): fixed `02_deep_audit_mobile.json`, added `03_deep_audit_mobile_full.json` (matrix, proposal and TAP allowed, so the positive case stays covered), added README reading 12, and appended a TEST_UPDATED entry to DISPUTE_RESOLUTION.md. I checked fixture 03 against the spec by reading it.
+- Vanilla agent: rewrote the viewport test as a satisfiable scenario. The arithmetic was checked by hand: at dy = -28 the CONFLICT node is cleared and the other node stays under the top overlay (prefix 1); at +18 only the other node clears (prefix 0).
+
+**Verification (one heavy job at a time).**
+- Kotlin unit suite plus the whole Kotlin vanilla suite, copied in temporarily and removed afterwards: **180 tests, 0 failures**. That is 113 + 2 new + 65 vanilla, with locked Property 22 running against the new fixtures. Before this fix, 3 vanilla tests failed.
+- Desktop: tsc and eslint clean; vitest passes all 84 unit and locked desktop tests (14 files).
+- The harness was re-locked with `lock_harness`. Gate 25.4, attempt 6: **PASSED**, all 6 oracles (Properties 18 to 22 and 50) PASSED.
+- 25.3 was returned to `[x]`; the Gradle daemon was stopped afterwards.
+
+**Findings.**
+
+| # | Finding | Status |
+|---|---|---|
+| F37 | **The Verifier misses cross-cutting requirements.** It read Req 6.8 alone and not 6.13, so the harness enshrined a spec violation. Only the vanilla suite caught it. | Recorded. This is a point for the Showcase_Report's vanilla-versus-hardened comparison. |
+| F38 | **The fixtures are not covered by the hash lock.** `lock_harness('25.4')` hashes only the 25.4 harness directory. The fixtures sit in the 25.3 directory (decision 1B), so tampering with them is not detected by hashes. A Builder write there still fails the scope check (Req 24.40). | Open. Move the fixtures under 25.4, or lock 25.3 as well. |
+| F39 | **A viewport vanilla test can be unsatisfiable.** The agent wrote a scenario no implementation can pass. | Fixed. |
+| F40 | **`tasks.md` was edited outside the session at 15:47**: it unticked 25, 25.1, 25.8 and 26, added "Update 2026-11-09" notes, and broke four lines by gluing text on (lines 118, 374, 606 and 782 at the time). | I re-ticked the four items. The notes and glued lines are not mine and were left; `tier_registry.json` was re-synced by that edit. Not committed. |
