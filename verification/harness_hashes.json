@@ -119,5 +119,45 @@
       "path": "tests/properties/python/capme-agent-frontend/8.2/test_projects_properties.py",
       "sha256": "13960852b58b9295679cb32e01a0c2789692037774bcc08411b101ed465de95e"
     }
+  ],
+  "capme-agent-frontend/11.2": [
+    {
+      "path": "tests/properties/python/capme-agent-frontend/11.2/test_kiro_acp_backend.py",
+      "sha256": "0f2e75ad3cecb9a3c7b569ace092bd7d9ae4152b9fa38fbe07dff5d850817b2f"
+    }
+  ],
+  "capme-agent-frontend/12.2": [
+    {
+      "path": "tests/properties/python/capme-agent-frontend/12.2/test_turn_record_properties.py",
+      "sha256": "8e42395c8e9e675f28de40815819a17a1c6597f03cc5661b45b7f2b22ef04b79"
+    }
+  ],
+  "capme-agent-frontend/13.2": [
+    {
+      "path": "tests/properties/python/capme-agent-frontend/13.2/test_agent_gateway_exclusivity.py",
+      "sha256": "ad2051c2fa8bb7821ff4fd70b0bc46902f4ef0a479ae71a6ef86aafaa3bfac2b"
+    }
+  ],
+  "capme-agent-frontend/14.2": [
+    {
+      "path": "tests/properties/python/capme-agent-frontend/14.2/test_agent_events_properties.py",
+      "sha256": "b7e2486b0fc9fc3d8d2b9386ee8be3868990a26bacc14f5f63ce325d62a4e249"
+    }
+  ],
+  "capme-agent-frontend/14.4": [
+    {
+      "path": "tests/properties/android/capme-agent-frontend/14.4/AgentWirePropertyTest.kt",
+      "sha256": "e22fccc6b75e4bfa91d310a625bf5b42e3a67bce84df969eec75a77310e31730"
+    },
+    {
+      "path": "tests/properties/desktop/capme-agent-frontend/14.4/agent_wire.property.test.ts",
+      "sha256": "9131266ce48c21db58945dc02355fbe4b7c50c709434ad966d13d05f61b752ca"
+    }
+  ],
+  "capme-agent-frontend/16.2": [
+    {
+      "path": "tests/properties/python/capme-agent-frontend/16.2/test_span_tool_property.py",
+      "sha256": "555ff3263c2c80637c2e84a23564e7fdf6ab8fa9968e8ebc5cd139f6a592d965"
+    }
   ]
 }

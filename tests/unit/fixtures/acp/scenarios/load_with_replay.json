@@ -1,0 +1,13 @@
+{
+  "session_load": {
+    "replay": [
+      {"sessionUpdate": "user_message_chunk", "content": {"type": "text", "text": "earlier question"}},
+      {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "earlier answer"}},
+      {"sessionUpdate": "available_commands_update", "availableCommands": [], "unmarked": true}
+    ],
+    "result": {},
+    "after": [
+      {"sessionUpdate": "config_option_update", "configOptions": []}
+    ]
+  }
+}

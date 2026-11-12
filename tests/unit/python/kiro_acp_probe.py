@@ -218,7 +218,7 @@ def meta_keys(updates: list[Json]) -> dict[str, list[str]]:
 
 
 # ---------------------------------------------------------------- scenarios
-ACP = ["kiro-cli", "acp"]
+ACP = ["kiro-cli", "acp", "--agent-engine", "v3"]
 
 
 async def _with_client(
@@ -459,25 +459,6 @@ async def scenario_mcp(repo: Path, server: Json, argv: list[str] | None = None, 
     return await _with_client(argv or ACP, repo, body, policy=allow_once_policy if allow else reject_policy)
 
 
-async def scenario_trust(repo: Path, trust_arg: str, prompt: str, server: Json | None = None) -> Json:
-    """Launch with ``--trust-tools=<trust_arg>`` and see whether the prompted tool asks permission."""
-    argv = [*ACP, f"--trust-tools={trust_arg}"]
-
-    async def body(c: AcpClient) -> Json:
-        init = await c.initialize()
-        sess = await c.new_session(mcp=[server] if server else None)
-        if server:
-            await asyncio.sleep(2.0)
-        t = await c.prompt(c_sid(sess), prompt, timeout=120)
-        return {
-            "agentInfo": init.get("agentInfo"), "tool_calls": tool_calls(t["updates"]),
-            "permission_requests": len(t["permissions"]),
-            "permission_resources": [(p.get("toolCall") or {}).get("title") for p in t["permissions"]],
-            "agent_text": agent_text(t["updates"])[:200], "stop": t["response"],
-        }
-    return await _with_client(argv, repo, body, policy=reject_policy)
-
-
 def c_sid(sess: Json) -> str:
     return str(sess["sessionId"])
 
@@ -513,12 +494,6 @@ def main() -> None:
     repo = make_repo(scratch / "repo")
     if name == "mcp":
         result = asyncio.run(scenario_mcp(repo, write_mcp_server(scratch / "mcp")))
-    elif name == "trust":  # trust <--trust-tools value> read|mcp
-        kind = sys.argv[4] if len(sys.argv) > 4 else "mcp"
-        server = write_mcp_server(scratch / "mcp") if kind == "mcp" else None
-        text = ("Call the MCP tool probe_echo with text 'abc' and tell me what it returned." if kind == "mcp"
-                else "Read the file README.md with your file read tool and tell me its first line.")
-        result = asyncio.run(scenario_trust(repo, sys.argv[3], text, server))
     else:
         result = asyncio.run(globals()[f"scenario_{name}"](repo))
     result.pop("_log", None)

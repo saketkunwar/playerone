@@ -280,16 +280,23 @@ The `PermissionOutcome` type is `Selected(option_kind)` or `Cancelled`. Backends
 **Argv builder (pure function).**
 
 ```python
+KIRO_ENGINE_ARGS = ("--agent-engine", "v3")
+
 def kiro_argv(project: Project, kiro_bin: str) -> list[str]:
-    argv = [kiro_bin, "acp"]
-    if project.kiro_agent: argv += ["--agent", project.kiro_agent]
-    if project.kiro_model: argv += ["--model", project.kiro_model]
-    if project.trusted_tools: argv += ["--trust-tools", ",".join(sorted(project.trusted_tools))]
-    assert "--trust-all-tools" not in argv and "-a" not in argv
-    return argv
+    # Engine v3 only (amendment 2026-11-12). No Project field reaches the argv:
+    # --model, --agent, --effort, --trust-tools, -a/--trust-all-tools are all v2-only.
+    return [kiro_bin, "acp", *KIRO_ENGINE_ARGS]
 ```
 
-`trusted_tools` entries are validated against `tool_table.READ_ONLY_TOOLS` when the Project is saved (Req 3.4). The table is a frozenset in code: the three Span_Tool tool names as Kiro exposes MCP tools (`@capme-sources/list_sources`, `@capme-sources/search_sources`, `@capme-sources/read_span`; the exact naming is checked by the first Kiro task) plus Kiro's built-in read tool if its name is confirmed read-only by that task. Task 2.1 found: an MCP tool is trusted as `@<server>/<tool>` (`--trust-tools=@probe/probe_echo` ran without a permission request; the `mcp_<server>_<tool>` spelling hung); `--trust-tools` is documented as v2-engine-only, so `kiro_argv` pins `--agent-engine` explicitly and the `rawInput` shapes differ between engines. In-workspace reads need no trust and never ask; reads outside the workspace ask with `consent.capability: "fs_read"`.
+**Amendment 2026-11-12: engine v3 only (user-approved; Req 3.2 changed to match; decision record `.kiro/workflow-output/wave2/decisions.md`).** kiro-cli 3.2.1 marks `--model`, `--agent`, `--effort`, `-a`/`--trust-all-tools` and `--trust-tools` "v2 engine only". Without `--agent-engine`, any of them silently switches to v2, which drops `_meta.kiro.replayMarking` (Req 4.7) and the Kiro modes (Req 4.3). With `--agent-engine v3`, kiro-cli exits at once with "the following arguments are not supported with --agent-engine=v3". So the argv is constant, and the Project settings are applied over ACP after `session/new` or `session/load` (handshake step 3). `trusted_tools` became automatic `allow_once` answers in the Permission_Bridge (A6). Facts verified on v3 (kiro-cli 3.2.1, model `claude-haiku-5.5`, autopilot on):
+- `session/new` `configOptions` holds `select` options with `id`, `currentValue` and `options[].value`. They include `model` (default `auto`) and `autopilot` (`on` by default, or `off` = "Supervised"). Agents are listed as modes, in both `modes.availableModes` and the `mode` option.
+- `session/set_config_option {configId: "model", value: "claude-haiku-5.5"}` sets the model.
+- Reads do not ask permission. A file write and a shell command each send `session/request_permission` with the options `allow_once`/`accept`, `allow_always`/`always-accept`, `reject_once`/`reject` and `reject_always`/`always-reject`.
+- With autopilot `off`, an extra turn-level "Review changes" request (options `allow_once`, `reject_once` only) follows the write.
+- NOT YET MEASURED: how a permission request times out, and what `allow_always` does to later requests. CAPME never sends `allow_always`.
+- The task 2.1 `--trust-tools=@probe/probe_echo` result was measured on v2, because that run passed no `--agent-engine`. It does not apply to CAPME.
+
+`trusted_tools` entries are validated against `tool_table.READ_ONLY_TOOLS` when the Project is saved (Req 3.4). The table is a frozenset in code holding exactly the three Span_Tool tools, keyed `@<serverName>/<toolName>`: `@capme-sources/list_sources`, `@capme-sources/search_sources`, `@capme-sources/read_span`. Kiro's built-in read tool (`toolId: "read_file"`, capability `fs_read`) is NOT in the table. In-workspace reads never ask. An outside-workspace read can reach secret files such as `~/.config/muse/auth.json`, so it always goes through the gate. A permission request's trust key is `@{serverName}/{toolName}` from `_meta.kiro.mcpTool.identity`. It counts only when `_meta.kiro.consent.capability == "mcp"` and `"@" + consent.resource` equals the same key; otherwise the request has no trust key.
 
 **Process wrapper (`process.py`).**
 
@@ -311,7 +318,13 @@ proc = await asyncio.create_subprocess_exec(*cmd, cwd=project.root, env=scrubbed
 
 1. `initialize {protocolVersion: 1, clientCapabilities: {fs: {readTextFile: false, writeTextFile: false}, terminal: false}}`, timeout 30 s (Req 3.6, 3.7).
 2. `session/new {cwd: project.root, mcpServers: [span_tool_server(project, sink_path)]}`, timeout 60 s; or `session/load {sessionId, cwd, mcpServers}` for resume (Req 4.7, 13.1).
-3. If `project.kiro_mode` differs from the current mode, set it with `session/set_mode {sessionId, modeId}`; if the method is not supported, fall back to `session/set_config_option {sessionId, configId: "mode", value}`. kiro-cli 3.2.1 accepts both (task 2.1); use `session/set_mode` and confirm with the `config_option_update` that follows. The agent does not reject an unknown mode (it falls back to `vibe`), so the check against `modes.availableModes` is the only guard. A mode not in the advertised `modes.availableModes` is rejected before sending (Req 4.3).
+3. Session configuration (Req 3.2), after both `session/new` and `session/load`, in this order, each with a 30 s timeout. Whether the settings survive a `session/load` is NOT YET MEASURED, so they are always sent again; the calls are idempotent.
+   a. Model: if `project.kiro_model` is set and is not among the `options[].value` of the `model` entry of `configOptions`, do not send it. Send notice AGENT_MODEL_UNAVAILABLE naming the advertised values; the session continues on the Kiro default. Otherwise send `session/set_config_option {sessionId, configId: "model", value}` and confirm `currentValue` in the returned `configOptions`. A JSON-RPC error or a different `currentValue` gives the same notice.
+   b. Autopilot: always `session/set_config_option {sessionId, configId: "autopilot", value: "on"}`. With `on`, every write and shell command arrives as its own permission request and no turn-level "Review changes" request follows. A "Review changes" request that arrives anyway has no table `kind`, so A6 maps it to OTHER (HIGH_CRITICAL). If this call errors, log WARNING and continue, because `on` is the default.
+   c. Mode: the wanted mode is `project.kiro_agent` if set, else `project.kiro_mode` (agents are modes on v3).
+   A timeout in a, b or c sets the session FAILED with AGENT_UNAVAILABLE, the same as an `initialize` timeout.
+
+   If the wanted mode differs from the current mode, set it with `session/set_mode {sessionId, modeId}`; if the method is not supported, fall back to `session/set_config_option {sessionId, configId: "mode", value}`. kiro-cli 3.2.1 accepts both (task 2.1); use `session/set_mode` and confirm with the `config_option_update` that follows. The agent does not reject an unknown mode (it falls back to `vibe`), so the check against `modes.availableModes` is the only guard. A mode not in the advertised `modes.availableModes` is rejected before sending (Req 4.3).
 
 Auth failure detection (Req 3.8): an `initialize` or `session/new` error whose message or `data` mentions authentication, or `kiro-cli whoami` exiting non-zero (run by the Doctor and on first failure), maps to AGENT_UNAVAILABLE with the hint `kiro-cli login`.
 
@@ -470,6 +483,8 @@ def agent_floor(kind: ActionKind, scope_hit: bool, base: RiskTier) -> RiskTier:
 **Execution and answers.** `AgentPermissionExecutor` is registered as `ExecutorRegistry.register("agent:", executor)`. Its `execute(p)` looks up the open request by `proposal_id`, moves it to ALLOWED and records the decision in one L3 transaction, then calls `backend.answer_permission(..., Selected(allow_once))`, and returns `ExecutionResult(ok=True)`. If the request is no longer open (cancelled, crashed) it returns `ok=False` with detail `request closed` and sends nothing (Req 19.7). Decline is observed from the gate's DECLINED transition through a gate callback `on_declined(proposal_id)`, which sends `reject_once`.
 
 The bridge never maps to `allow_always` or `reject_always`; the option resolver only accepts the kinds `allow_once` and `reject_once` and raises otherwise (Req 9.7, Property A11).
+
+**Trusted read-only requests (Req 3.2, amendment 2026-11-12).** These replace the v2-only `--trust-tools`. When a PERMISSION_REQUEST arrives, the bridge first computes the request's trust key (A2). If the key is in `project.trusted_tools` and also in `tool_table.READ_ONLY_TOOLS` (checked again at runtime, not only at save), the bridge builds no HITL_Proposal and makes no Jev call. It answers `allow_once` with the usual ordering: (1) one L3 transaction stores the `permission_requests` row as ALLOWED with surface `trusted_tools` and no `proposal_id`, (2) a Turn_Record `decision` line with `"surface":"trusted_tools","proposal_id":null`, (3) the answer goes to stdin. The failure paths are the same as for gated answers. Every other request, including one whose key matches only one of the two sets, takes the normal gate path. This path sends only `allow_once`, so Property A11 still holds.
 
 **Holds (Req 9.8).** When the gate defers (ledger entry created with HIGH_CRITICAL_DEFERRED, APPROVAL_TIMEOUT or GATE_UNAVAILABLE), the bridge starts a hold timer for `project.max_hold_s`. On expiry: CAS HELD → EXPIRED, ledger PINNED_UNRESOLVED → DECLINED, `reject_once`, notice APPROVAL_HOLD_EXPIRED. A later desk approval of an expired proposal is rejected by the gate's "already decided" path (engine Req 13.18).
 
@@ -1104,7 +1119,7 @@ For all actions and Jev answers: OTHER or a Critical_Scope hit yields HIGH_CRITI
 For all sequences of `hitl.answer` events (any surface, connection, step, repetition) on a HIGH_CRITICAL agent proposal, `allow_once` is sent only after an APPROVE meeting engine Req 13.9 from a DEEP_AUDIT_DESKTOP connection with the confirm step. *Validates: Req 9.13.* Python.
 
 ### Property A10: One answer per request, no orphan approvals
-For all interleavings of permission requests, answers from several clients, cancels, Max_Hold expiries, child crashes, L3 write failures and backend restarts, each request receives at most one answer, and `allow_once` is sent only for a request whose HITL_Proposal reached EXECUTED with a recorded ALLOWED decision committed before the send. *Validates: Req 9.8, 9.9, 9.10, 19.1, 19.3, 19.5, 19.7.* Python.
+For all interleavings of permission requests, answers from several clients, cancels, Max_Hold expiries, child crashes, L3 write failures and backend restarts, each request receives at most one answer, and `allow_once` is sent only for a request whose HITL_Proposal reached EXECUTED with a recorded ALLOWED decision committed before the send, or for a trusted read-only request (A6) whose ALLOWED decision with surface `trusted_tools` was committed before the send. *Validates: Req 3.2, 9.8, 9.9, 9.10, 19.1, 19.3, 19.5, 19.7.* Python.
 
 ### Property A11: Never "always"
 For all requests (including ones offering only `*_always` options), the bridge never sends an option of kind `allow_always` or `reject_always`; a request without the needed `*_once` kind is answered `cancelled`. *Validates: Req 9.6, 9.7.* Python.
@@ -1161,7 +1176,7 @@ For all v1 Tier_Registry, Gate_Status_File and harness-hash documents, migration
 For all parent environments and secret sets, the child environment contains only allowed names and no value equal to a configured secret. *Validates: Req 3.5.* Python.
 
 ### Property A29: Argv never grants blanket trust
-For all Project configurations, `kiro_argv` never contains `--trust-all-tools` or `-a`, passes `--trust-tools` only with entries of the read-only tool table, and Project validation rejects any other entry. *Validates: Req 3.2, 3.3, 3.4.* Python.
+For all Project configurations, `kiro_argv` returns exactly `[kiro_bin, "acp", "--agent-engine", "v3"]`, so it never contains `--model`, `--agent`, `--effort`, `--trust-tools`, `--trust-all-tools` or `-a`. Project validation rejects every `trusted_tools` entry that is not in the read-only tool table, and the table holds only `@capme-sources/…` Span_Tool tools. *Validates: Req 3.2, 3.3, 3.4.* Python.
 
 ### Property A30: Audit verify detects any change
 For all generated bundles and any single change to a record, CSP, snapshot or manifest, `verify` exits non-zero; for unchanged bundles it exits zero. *Validates: Req 17.6.* Python.
@@ -1176,6 +1191,7 @@ For all generated bundles and any single change to a record, CSP, snapshot or ma
 | No upstream for stall timeout | stall timer | STALLED, turn continues | AGENT_STALLED | 3.14 |
 | Child exits during turn | reader EOF | turn BACKEND_CRASHED, requests CANCELLED | AGENT_CRASHED | 19.1 |
 | Mode not advertised | handshake | mode not set | AGENT_MODE_UNAVAILABLE | 4.3 |
+| Model not advertised or not applied | handshake step 3a | model not set, session continues on Kiro default | AGENT_MODEL_UNAVAILABLE | 3.2 |
 | Prompt queue full | gateway | prompt rejected | PROMPT_QUEUE_FULL | 4.5 |
 | Process limit reached | gateway | start refused | AGENT_LIMIT_REACHED | 18.4 |
 | Memory below floor | limits | start or check refused | LOW_MEMORY | 18.6 |

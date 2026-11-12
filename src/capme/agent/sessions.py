@@ -1,0 +1,84 @@
+"""Agent session records, notices and per-session runtime state (component A3; Req 4)."""
+
+from __future__ import annotations
+
+import asyncio
+from collections import deque
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import Annotated, Any, Protocol
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from capme.agent.models import AgentEvent, SessionStatus, StartedSession
+
+#: Waiting prompts, not counting the running turn (Req 4.4, 4.5).
+MAX_QUEUED_PROMPTS = 5
+TITLE_MAX_CHARS = 80
+DEFAULT_IDLE_MINUTES = 15
+MIN_IDLE_MINUTES = 1
+MAX_IDLE_MINUTES = 240
+
+
+class GatewayNotice(Exception):
+    """A refusal carried as a ``notice`` with a stable ``code`` (Req 4.5, 18.4, 18.6)."""
+
+    def __init__(self, code: str, message: str = "") -> None:
+        super().__init__(f"{code}: {message}" if message else code)
+        self.code = code
+        self.message = message
+        self.notice: dict[str, str] = {"code": code, "message": message}
+
+
+class SessionRecord(BaseModel):
+    """Session record kept in Memory_Tier L3 (Req 4.1)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    agent_session_id: str
+    backend_session_id: str
+    project_id: str
+    backend: str
+    mode: str | None = None
+    title: str = ""
+    status: SessionStatus = SessionStatus.STARTING
+    created_at: Annotated[int, Field(ge=0)]
+    last_activity_at: Annotated[int, Field(ge=0)]
+
+
+class SessionStore(Protocol):
+    """L3 adapter used for session records."""
+
+    async def save_session(self, record: SessionRecord) -> None: ...
+
+    async def delete_session(self, agent_session_id: str) -> None: ...
+
+
+Subscriber = Callable[[AgentEvent], Awaitable[None]]
+
+
+def clamp_idle_minutes(value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        return DEFAULT_IDLE_MINUTES
+    return max(MIN_IDLE_MINUTES, min(MAX_IDLE_MINUTES, value))
+
+
+@dataclass
+class SessionRuntime:
+    record: SessionRecord
+    project: Any
+    sink: Any
+    started: StartedSession | None = None
+    has_slot: bool = False  # holds one process slot (reserved or live)
+    queue: deque[str] = field(default_factory=deque)
+    drain: asyncio.Task[None] | None = None
+    idle_handle: asyncio.TimerHandle | None = None
+    subscribers: set[Subscriber] = field(default_factory=set)
+    seq: int = 0
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    cancelled: bool = False
+    pending_permissions: set[Any] = field(default_factory=set)  # request ids awaiting an answer
+
+    @property
+    def running(self) -> bool:
+        return self.drain is not None and not self.drain.done()

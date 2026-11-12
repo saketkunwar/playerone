@@ -1,0 +1,8 @@
+{
+  "prompts": [
+    {"steps": [
+      {"update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "partial"}}},
+      {"crash": 3}
+    ]}
+  ]
+}

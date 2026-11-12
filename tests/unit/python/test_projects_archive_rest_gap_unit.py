@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from capme.agent.projects import ProjectService, ProjectStore, build_projects_router
 from capme.bridge.journal import Journal
 from capme.bridge.server import CapmeBridge
-from tests.unit.python.test_projects_store_rest_unit import FakeWs, _http
+from test_projects_store_rest_unit import FakeWs, _http  # noqa: I001
 
 HDR = "X-Capme-Client-Id"
 

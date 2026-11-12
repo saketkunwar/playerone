@@ -55,3 +55,14 @@ def segment_text(text: str, *, max_chars: int = MAX_SEGMENT_CHARS) -> list[Segme
         out.append(Segment(start_byte, end_byte, text[a:b]))
         last_idx, last_byte = b, end_byte
     return out
+
+
+def line_segments(text: str) -> list[Segment]:
+    """One segment per line, newline included, with exact UTF-8 byte offsets (DA-6)."""
+    out: list[Segment] = []
+    pos = 0
+    for line in text.splitlines(keepends=True):
+        size = len(line.encode("utf-8"))
+        out.append(Segment(pos, pos + size, line))
+        pos += size
+    return out

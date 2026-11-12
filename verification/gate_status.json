@@ -166,7 +166,7 @@
     },
     "capme-engine/24.4": {
       "status": "PASSED",
-      "ts_utc": "2026-11-11T09:51:02.549644+00:00",
+      "ts_utc": "2026-11-12T11:00:43.778047+00:00",
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null
@@ -180,21 +180,63 @@
     },
     "capme-agent-frontend/5.2": {
       "status": "PASSED",
-      "ts_utc": "2026-11-12T06:44:22.702631+00:00",
+      "ts_utc": "2026-11-12T13:28:43.380322+00:00",
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null
     },
     "capme-agent-frontend/7.2": {
       "status": "PASSED",
-      "ts_utc": "2026-11-12T06:44:49.442533+00:00",
+      "ts_utc": "2026-11-12T13:29:16.244202+00:00",
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null
     },
     "capme-agent-frontend/8.2": {
       "status": "PASSED",
-      "ts_utc": "2026-11-12T07:31:23.340858+00:00",
+      "ts_utc": "2026-11-12T13:29:32.494526+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "capme-agent-frontend/11.2": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-12T13:23:14.636874+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "capme-agent-frontend/12.2": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-12T13:23:25.427536+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "capme-agent-frontend/13.2": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-12T13:23:35.421581+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "capme-agent-frontend/14.2": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-12T13:24:04.824575+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "capme-agent-frontend/14.4": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-12T13:24:52.719064+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "capme-agent-frontend/16.2": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-12T13:25:24.127853+00:00",
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null

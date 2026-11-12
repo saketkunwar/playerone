@@ -1,0 +1,3 @@
+{"language": "python", "oracle_name": "test_property_a5_session_exclusivity", "property_id": 0, "examples_tried": 200, "shrink_steps": 0, "counterexample": null, "seed": "49494244", "wall_clock_ms": 2370, "outcome": "PASSED"}
+{"language": "python", "oracle_name": "test_property_a5_process_limit_refuses_extra_start", "property_id": 0, "examples_tried": 4, "shrink_steps": 0, "counterexample": null, "seed": "49494244", "wall_clock_ms": 15, "outcome": "PASSED"}
+{"language": "python", "oracle_name": "test_property_a5_prompt_queue_is_fifo_and_has_five_waiting_slots", "property_id": 0, "examples_tried": null, "shrink_steps": null, "counterexample": null, "seed": "49494244", "wall_clock_ms": 52, "outcome": "PASSED"}

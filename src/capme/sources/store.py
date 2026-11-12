@@ -24,7 +24,7 @@ from pathlib import Path
 from capme.csp.prompts import SourceSegment
 from capme.memory.l3 import L3Store
 from capme.memory.l4 import L4Store
-from capme.sources.segments import segment_text
+from capme.sources.segments import Segment, line_segments, segment_text
 
 DEFAULT_SEARCH_LIMIT = 12
 SNAPSHOT_KINDS = frozenset(
@@ -195,8 +195,13 @@ class LocalFileSourceStore:
         *,
         kind: str = "TEXT",
         origin_path: str | None = None,
+        segments: Sequence[Segment] | None = None,
     ) -> SourceRecord:
-        """Store ``text`` as an immutable snapshot and point ``title`` at it (Req 12.1, 12.7)."""
+        """Store ``text`` as an immutable snapshot and point ``title`` at it (Req 12.1, 12.7).
+
+        ``segments`` replaces the default segmenting. A TURN_RECORD without ``segments`` is
+        segmented one line per segment (DA-6).
+        """
         kind = kind.upper()
         if kind not in SNAPSHOT_KINDS:
             raise SourceStoreError(f"unknown snapshot kind {kind!r}")
@@ -204,6 +209,8 @@ class LocalFileSourceStore:
             raise SourceStoreError("source title must not be empty")
         data = text.encode("utf-8")
         sid = source_id_of(data)
+        if segments is None:
+            segments = line_segments(text) if kind == "TURN_RECORD" else segment_text(text)
         await asyncio.to_thread(self._write_snapshot, sid, data)
         now = self._now_ms()
         async with self._db() as db:
@@ -242,7 +249,7 @@ class LocalFileSourceStore:
                             " byte_end) VALUES (?, ?, ?, ?, ?)",
                             [
                                 (s.text, sid, self.project_id, s.byte_start, s.byte_end)
-                                for s in segment_text(text)
+                                for s in segments
                             ],
                         )
         self._titles[title] = sid
@@ -292,10 +299,11 @@ class LocalFileSourceStore:
 
     async def segments(self, source_id: str, limit: int = 1000) -> list[Span]:
         data = await self.read_bytes(source_id, 0, self.view.length(source_id))
-        return [
-            Span(source_id, s.byte_start, s.byte_end, s.text)
-            for s in segment_text(data.decode("utf-8"))[:limit]
-        ]
+        async with self._db() as db:
+            row = await db.fetchone("SELECT kind FROM source_snapshots WHERE source_id = ?", (source_id,))
+        text = data.decode("utf-8")
+        segs = line_segments(text) if row is not None and str(row[0]) == "TURN_RECORD" else segment_text(text)
+        return [Span(source_id, s.byte_start, s.byte_end, s.text) for s in segs[:limit]]
 
     async def search(self, query: str, limit: int | None = None) -> list[Span]:
         """Best-matching segments of the project's current sources (Req 12.6)."""

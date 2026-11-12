@@ -32,6 +32,7 @@ from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from capme.bridge.server import CapmeBridge, ClientConnection
+from capme.agent.tool_table import validate_trusted_tools
 from capme.memory.l3 import L3Store
 
 PROJECT_LIST_EVENT = "project.list"
@@ -248,6 +249,14 @@ def validate_paths(root: str, source_folders: Iterable[SourceFolder]) -> None:
 ArchiveHook = Callable[[UUID], Awaitable[None]]
 
 
+def _check_trusted_tools(tools: Iterable[str]) -> None:
+    """Reject a trusted-tools list holding a tool outside the read-only table (Req 3.4)."""
+    try:
+        validate_trusted_tools(list(tools))
+    except ValueError as exc:
+        raise ProjectError(str(exc)) from exc
+
+
 def _now_ms() -> int:
     return int(time.time() * 1000)
 
@@ -349,6 +358,7 @@ class ProjectStore:
 
     async def create(self, spec: ProjectCreate) -> Project:
         validate_paths(spec.root, spec.source_folders)
+        _check_trusted_tools(spec.trusted_tools)
         async with self._write_lock:
             await self._check_unique(spec.name, spec.root, None)
             now = _now_ms()
@@ -368,6 +378,8 @@ class ProjectStore:
             merged = {**current.model_dump(), **changes}
             merged["updated_at"] = max(_now_ms(), current.updated_at)
             updated = Project(**merged)
+            if "trusted_tools" in changes:
+                _check_trusted_tools(updated.trusted_tools)
             if "root" in changes or "source_folders" in changes:
                 validate_paths(updated.root, updated.source_folders)
             if not updated.archived:

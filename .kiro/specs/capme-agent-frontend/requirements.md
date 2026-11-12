@@ -93,7 +93,7 @@ Subsystems by requirement:
 - **Spec_Inspector**: The read-only component that reports progress of Kiro specs found under a Project_Root.
 - **Doctor**: The `capme doctor` command and its desktop page that check every dependency and report PASS or FAIL per item.
 - **CAPME_Data_Dir**: The directory holding CAPME's databases, snapshots, Project configuration and logs (default `data/` in the CAPME install).
-- **Trusted_Tools**: The per-Project list of agent tool names passed to `kiro-cli acp --trust-tools`; only tools in CAPME's read-only tool table may appear.
+- **Trusted_Tools**: The per-Project list of agent tool names whose permission requests the Permission_Bridge answers `allow_once` automatically (Requirement 3 criterion 2); only tools in CAPME's read-only tool table may appear.
 
 ## Requirements
 
@@ -134,7 +134,7 @@ Subsystems by requirement:
 #### Acceptance Criteria
 
 1. WHEN an Agent_Session on the Kiro_ACP_Backend starts or resumes, THE Kiro_ACP_Backend SHALL spawn `kiro-cli acp` as a child process in its own process group, with working directory set to the Project_Root.
-2. THE Kiro_ACP_Backend SHALL pass `--agent` and `--model` only when the Project's `kiro_agent` or `kiro_model` is set, and SHALL pass `--trust-tools` only with the Project's `trusted_tools`.
+2. THE Kiro_ACP_Backend SHALL launch the child with exactly the argv `kiro-cli acp --agent-engine v3` and SHALL NOT pass `--model`, `--agent`, `--effort`, `--trust-tools`, `--trust-all-tools` or `-a`; after `session/new` or `session/load` and before the first prompt, THE Kiro_ACP_Backend SHALL use `session/set_config_option` to set the `model` option to the Project's `kiro_model` when it is set and the `autopilot` option to `on`, and SHALL apply the Project's `kiro_agent`, when it is set, as the session mode in place of `kiro_mode` under Requirement 4 criterion 3; WHEN the agent sends a permission request for a tool in the Project's `trusted_tools`, THE Permission_Bridge SHALL answer it with the option of kind `allow_once` without a HITL_Proposal and SHALL record the answer in the Turn_Record.
 3. THE Kiro_ACP_Backend SHALL NOT pass `--trust-all-tools` or its short form `-a` under any configuration.
 4. WHEN a Project is saved, THE Agent_Gateway SHALL reject a `trusted_tools` entry that is not in CAPME's read-only tool table; the read-only tool table SHALL be fixed in code, SHALL list the Span_Tool tools, and SHALL list no tool that writes files, deletes files, runs commands, or sends network requests.
 5. THE Kiro_ACP_Backend SHALL start the child with an environment containing only `HOME`, `PATH`, `LANG`, `LC_ALL`, `TERM`, `XDG_*` variables, and variables whose names start with `KIRO_`, and SHALL exclude every variable holding a configured secret.
@@ -241,7 +241,7 @@ Subsystems by requirement:
 1. WHEN a PERMISSION_REQUEST arrives, THE Permission_Bridge SHALL build an Agent_Action by deterministic code from the tool call `kind`, `rawInput`, `locations`, `content` and the request `_meta`, with no model call and no use of agent message text.
 2. THE Permission_Bridge SHALL set `action_kind` from the tool call: `edit` → FILE_WRITE, `delete` → FILE_DELETE, `move` → FILE_MOVE, `execute` → COMMAND_EXEC, `fetch` → NETWORK, a tool served by an MCP server → MCP_TOOL, and anything else → OTHER.
 3. THE Permission_Bridge SHALL set `target_resource` to the absolute normalized path with symlinks resolved, the full command line with working directory, the URL, or the MCP server and tool name; `target_scope` to that path relative to the Project_Root or `outside:<absolute path>`; `state_before` to the SHA-256 and content (up to 1 MiB) of the existing file, or ABSENT; and `state_after` to the proposed content or command.
-4. THE Permission_Bridge SHALL submit each Agent_Action as a HITL_Proposal with `human_rationale` generated from a fixed template of the Agent_Action fields, and the engine Mutation_Risk_Gate (engine Req 13) SHALL assign the risk tier and route it.
+4. THE Permission_Bridge SHALL submit each Agent_Action, except a request for a Trusted_Tools tool answered under Requirement 3 criterion 2, as a HITL_Proposal with `human_rationale` generated from a fixed template of the Agent_Action fields, and the engine Mutation_Risk_Gate (engine Req 13) SHALL assign the risk tier and route it.
 5. THE Permission_Bridge SHALL raise the assigned risk tier to at least MEDIUM for FILE_DELETE, FILE_MOVE, COMMAND_EXEC, NETWORK and MCP_TOOL actions, and to HIGH_CRITICAL for OTHER actions and for any action whose `target_resource` intersects a Critical_Scope of Requirement 1 criterion 5 or of the Project.
 6. WHEN the Mutation_Risk_Gate executes the HITL_Proposal under engine Req 13, THE Permission_Bridge SHALL answer the agent with the option of kind `allow_once`; WHEN it is declined, THE Permission_Bridge SHALL answer with the option of kind `reject_once`.
 7. THE Permission_Bridge SHALL NOT select an option of kind `allow_always` or `reject_always`.

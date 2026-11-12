@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="4" time="13.528" timestamp="2026-11-12T18:19:08.878178+05:45" hostname="mutex"><properties><property name="hypothesis-statistics-tests/properties/python/capme-agent-frontend/16.2/test_span_tool_property.py::test_span_tool_read_span_is_utf8_faithful_and_reports_coordinates" value="dGVzdHMvcHJvcGVydGllcy9weXRob24vY2FwbWUtYWdlbnQtZnJvbnRlbmQvMTYuMi90ZXN0X3NwYW5fdG9vbF9wcm9wZXJ0eS5weTo6dGVzdF9zcGFuX3Rvb2xfcmVhZF9zcGFuX2lzX3V0ZjhfZmFpdGhmdWxfYW5kX3JlcG9ydHNfY29vcmRpbmF0ZXM6CgogIC0gZHVyaW5nIGdlbmVyYXRlIHBoYXNlICgxMC41OCBzZWNvbmRzKToKICAgIC0gVHlwaWNhbCBydW50aW1lczogfiA0MTEtNDMyIG1zLCBvZiB3aGljaCA8IDFtcyBpbiBkYXRhIGdlbmVyYXRpb24KICAgIC0gMjUgcGFzc2luZywgMCBmYWlsaW5nLCBhbmQgMCBpbnZhbGlkIHRlc3QgY2FzZXMKCiAgLSBTdG9wcGVkIGJlY2F1c2Ugc2V0dGluZ3MubWF4X2V4YW1wbGVzPTI1" /><property name="hypothesis-statistics-tests/properties/python/capme-agent-frontend/16.2/test_span_tool_property.py::test_span_tool_scope_and_search_are_bound_to_the_project" value="dGVzdHMvcHJvcGVydGllcy9weXRob24vY2FwbWUtYWdlbnQtZnJvbnRlbmQvMTYuMi90ZXN0X3NwYW5fdG9vbF9wcm9wZXJ0eS5weTo6dGVzdF9zcGFuX3Rvb2xfc2NvcGVfYW5kX3NlYXJjaF9hcmVfYm91bmRfdG9fdGhlX3Byb2plY3Q6CgogIC0gZHVyaW5nIGdlbmVyYXRlIHBoYXNlICgwLjIwIHNlY29uZHMpOgogICAgLSBUeXBpY2FsIHJ1bnRpbWVzOiB+IDE2LTM3IG1zLCBvZiB3aGljaCA8IDFtcyBpbiBkYXRhIGdlbmVyYXRpb24KICAgIC0gMCBwYXNzaW5nLCAxMCBmYWlsaW5nLCBhbmQgMCBpbnZhbGlkIHRlc3QgY2FzZXMKICAgIC0gRm91bmQgMSBkaXN0aW5jdCBlcnJvciBpbiB0aGlzIHBoYXNlCgogIC0gZHVyaW5nIHNocmluayBwaGFzZSAoMC4wMiBzZWNvbmRzKToKICAgIC0gVHlwaWNhbCBydW50aW1lczogfiAxOG1zLCBvZiB3aGljaCA8IDFtcyBpbiBkYXRhIGdlbmVyYXRpb24KICAgIC0gMCBwYXNzaW5nLCAxIGZhaWxpbmcsIGFuZCAwIGludmFsaWQgdGVzdCBjYXNlcwogICAgLSBUcmllZCAxIHNocmlua3Mgb2Ygd2hpY2ggMCB3ZXJlIHN1Y2Nlc3NmdWwKCiAgLSBkdXJpbmcgZXhwbGFpbiBwaGFzZSAoMS42MSBzZWNvbmRzKToKICAgIC0gVHlwaWNhbCBydW50aW1lczogfiAxNy0xOSBtcywgb2Ygd2hpY2ggPCAxbXMgaW4gZGF0YSBnZW5lcmF0aW9uCiAgICAtIDAgcGFzc2luZywgODQgZmFpbGluZywgYW5kIDAgaW52YWxpZCB0ZXN0IGNhc2VzCgogIC0gU3RvcHBlZCBiZWNhdXNlIG5vdGhpbmcgbGVmdCB0byBkbw==" /></properties><testcase classname="tests.properties.python.capme-agent-frontend.16.2.test_span_tool_property" name="test_span_tool_read_span_is_utf8_faithful_and_reports_coordinates" time="10.714" /><testcase classname="tests.properties.python.capme-agent-frontend.16.2.test_span_tool_property" name="test_span_tool_scope_and_search_are_bound_to_the_project" time="1.855"><failure message="sqlite3.IntegrityError: UNIQUE constraint failed: source_snapshots.source_id&#10;Failing test case: test_span_tool_scope_and_search_are_bound_to_the_project(&#10;    text='X',  # or any other generated value&#10;)&#10;&#10;You can reproduce this test case by temporarily adding @reproduce_failure('6.170.15', b'AIFY') as a decorator on your test function">@given(TEXT)
+&gt;   @settings(max_examples=25, deadline=None)
+                   ^^^
+
+tests/properties/python/capme-agent-frontend/16.2/test_span_tool_property.py:329: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/properties/python/capme-agent-frontend/16.2/test_span_tool_property.py:342: in test_span_tool_scope_and_search_are_bound_to_the_project
+    with _span_server(entries) as (process, source_ids, listener):
+         ^^^^^^^^^^^^^^^^^^^^^
+/home/saket/.local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/contextlib.py:137: in __enter__
+    return next(self.gen)
+           ^^^^^^^^^^^^^^
+tests/properties/python/capme-agent-frontend/16.2/test_span_tool_property.py:201: in _span_server
+    source_ids = _make_database(data_dir, entries)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+data_dir = PosixPath('/tmp/tmpcsmqb8rv/data')
+entries = [('00000000-0000-4000-8000-000000000016', 'project.md', 'bound X needle'), ('00000000-0000-4000-8000-000000000016', 't...0000016', 'facts/session-1/1', 'facts'), ('00000000-0000-4000-8000-000000000017', 'other.md', 'foreign X needle'), ...]
+
+    def _make_database(data_dir: Path, entries: list[tuple[str, str, str]]) -&gt; dict[str, str]:
+        """Create the read-only L4 shape and immutable snapshot files.
+    
+        ``entries`` contains ``(project_id, source_title, text)``.  Each source is
+        one segment so the search result can be checked byte-for-byte as well as
+        through read_span.
+        """
+    
+        sources_dir = data_dir / "sources"
+        sources_dir.mkdir(parents=True)
+        db_path = data_dir / "capme_l4.db"
+        source_ids: dict[str, str] = {}
+    
+        with sqlite3.connect(db_path) as db:
+            db.executescript(
+                """
+                CREATE TABLE source_snapshots (
+                    source_id TEXT PRIMARY KEY,
+                    byte_length INTEGER NOT NULL,
+                    kind TEXT NOT NULL,
+                    created_at INTEGER NOT NULL
+                );
+                CREATE TABLE source_titles (
+                    project_id TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    source_id TEXT NOT NULL,
+                    origin_path TEXT,
+                    from_ms INTEGER NOT NULL,
+                    to_ms INTEGER
+                );
+                CREATE VIRTUAL TABLE source_segments USING fts5(
+                    text,
+                    source_id UNINDEXED,
+                    byte_start UNINDEXED,
+                    byte_end UNINDEXED
+                );
+                """
+            )
+    
+            for ordinal, (project_id, title, text) in enumerate(entries, start=1):
+                content = text.encode("utf-8")
+                source_id = _source_id(content)
+                source_ids[title] = source_id
+                (sources_dir / source_id).write_bytes(content)
+&gt;               db.execute(
+                    "INSERT INTO source_snapshots(source_id, byte_length, kind, created_at) "
+                    "VALUES (?, ?, ?, ?)",
+                    (source_id, len(content), "text", ordinal),
+                )
+E               sqlite3.IntegrityError: UNIQUE constraint failed: source_snapshots.source_id
+E               Failing test case: test_span_tool_scope_and_search_are_bound_to_the_project(
+E                   text='X',  # or any other generated value
+E               )
+E               
+E               You can reproduce this test case by temporarily adding @reproduce_failure('6.170.15', b'AIFY') as a decorator on your test function
+
+tests/properties/python/capme-agent-frontend/16.2/test_span_tool_property.py:86: IntegrityError</failure></testcase><testcase classname="tests.properties.python.capme-agent-frontend.16.2.test_span_tool_property" name="test_span_tool_rejects_ranges_over_64_kib_and_search_limits" time="0.428" /><testcase classname="tests.properties.python.capme-agent-frontend.16.2.test_span_tool_property" name="test_span_tool_rejects_non_utf8_boundaries" time="0.430" /></testsuite></testsuites>

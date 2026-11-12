@@ -1,0 +1,22 @@
+{
+  "prompts": [
+    {
+      "steps": [
+        {"update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Creating the file."}}},
+        {"update": {"sessionUpdate": "tool_call", "toolCallId": "tc-1", "title": "Write a.txt", "kind": "edit", "status": "pending", "rawInput": {"path": "a.txt", "text": "hi"}, "locations": [{"path": "a.txt"}]}},
+        {"permission": {
+           "sessionId": "fake-session-1",
+           "toolCall": {"toolCallId": "tc-1", "kind": "edit", "status": "pending", "rawInput": {"path": "a.txt", "text": "hi"}},
+           "options": [
+             {"optionId": "accept", "name": "Yes", "kind": "allow_once"},
+             {"optionId": "always-accept", "name": "Always", "kind": "allow_always"},
+             {"optionId": "reject", "name": "No", "kind": "reject_once"},
+             {"optionId": "always-reject", "name": "Never", "kind": "reject_always"}],
+           "_meta": {"kiro": {"consent": {"capability": "fs_write", "resource": "a.txt"}}}},
+         "expect": {"outcome": "selected", "optionId": "reject"}},
+        {"update": {"sessionUpdate": "tool_call_update", "toolCallId": "tc-1", "status": "failed"}}
+      ],
+      "stop_reason": "end_turn"
+    }
+  ]
+}

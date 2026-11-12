@@ -147,7 +147,7 @@ def command_for(
             "npx", "--no-install", "vitest", "run", flt,
             "--reporter=junit", f"--outputFile={junit}",
         ], wt / "src" / "desktop")
-    safe = task_id.replace(".", "_")
+    safe = task_id.rsplit("/", 1)[-1].replace(".", "_")
     return ([
         "./gradlew", ":app:testDebugUnitTest", "--tests", f"capme.properties.{safe}.*",
         f"-Pcapme.seed={seed}",

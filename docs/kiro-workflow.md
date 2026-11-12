@@ -1141,3 +1141,213 @@ Credits, tokens and wall time per step: NOT YET MEASURED. Peak memory of the gat
 - The Tier_Registry stale warning.
 - The vanilla stage of the gate (`run_vanilla_baseline`, `hook backfill`, task 32.2) is not built; vanilla suites are run by hand.
 - Wave 1 is not committed.
+
+# capme-agent-frontend Wave 2: Agent core (2026-11-12)
+
+Status: **measured once.** Second wave of the `capme-agent-frontend` spec. Wave 2 is tasks 10 to 17: the engine-flag/v3 decision (10), Kiro_ACP_Backend (11), Turn_Record (12), Agent_Gateway (13), agent wire events and client wire layers (14), Direct_Backend (15), Span_Tool (16) and the checkpoint (17). Tier 2 gates: 11.2, 12.2, 13.2, 14.2, 14.4, 16.2. `<harness>/` below stands for the locked-harness directory. Sources: `.kiro/workflow-output/wave2/` (brief, decisions, runner-fix, follow-ups, part prompts), `verification/gate_status.json`, `verification/log/verification_log.jsonl`, `.kiro/specs/capme-agent-frontend/DISPUTE_RESOLUTION.md`, and the step reports of this run.
+
+## W2.1 Summary
+
+| Item | Result |
+|---|---|
+| Ticked `[x]` | 10, 11 (11.1 to 11.3), 12, 13, 14 (14.1 to 14.5), 15, 16 (16.1 to 16.3), 17 (the task 17 close step checked: no `[-]` left, nothing ARBITRATING or FAILED) |
+| Gate 11.2 | 3 FAILED, ARBITRATING, Arbiter TEST_UPDATED, then PASSED at attempt 4; checkpoint regate attempt 8 PASSED |
+| Gate 12.2 | PASSED; checkpoint regate attempt 5 PASSED |
+| Gate 13.2 | PASSED at attempt 2, FAILED at attempt 4 (status FAILED, not ARBITRATING), Arbiter TEST_UPDATED; checkpoint regate attempt 6 PASSED |
+| Gate 14.2 | PASSED; checkpoint regate attempt 2 PASSED |
+| Gate 14.4 | 3 FAILED (attempts 1 to 3), ARBITRATING, Arbiter TEST_UPDATED; PASSED at attempt 5 (after the Node.js PATH problem, W2.7 F6) and attempt 6; checkpoint regate attempt 7 PASSED |
+| Gate 16.2 | 3 FAILED, ARBITRATING, Arbiter TEST_UPDATED; later PASSED (attempt 5 per the f16 audit); checkpoint regate attempt 7 PASSED |
+| Wave 1 gates re-run at the checkpoint | 5.2 attempt 7, 7.2 attempt 6, 8.2 attempt 4, all PASSED (4G cap) |
+| Engine gate 24.4 after the runner change | Kotlin gate attempt 6 PASSED (6 PASSED stage-3 rows in the log) |
+| Harness tests, 14.4 | 7 desktop (vitest, JUnit XML kept) and 7 Kotlin (property A2: 2, A3: 5), the Kotlin count **from the verification log only**: no Kotlin JUnit XML is kept in `verification/runs/capme-agent-frontend/14.4/` |
+| Vanilla suites | 11.2: 66 tests, 3 of 3 runs green. 12.2: 31. 13.2: 53. 14.2: 43. 14.4: TS 32 (3 runs), Kotlin 22 (1 run). 16.2: 61 (3 runs). The task 17 close step reports the 5 Python and the 2 client suites green on all 3 runs each |
+| `mypy --strict src/capme src/capme_verification` | clean (132 files at the 17 kiro-test step) |
+| Python tests (per the task 17 close step) | not-tev1: 1680 passed; tev1: 32 passed; Playwright desk test passed, no hang this time |
+| Desktop / Android (per the close step) | `tsc`, `eslint` clean; `vitest` 102 tests; Android compile and unit tests (127) passed |
+| Real `kiro` test | 1 passed in 21.77 s, model `claude-haiku-5.5`, argv `kiro-cli acp --agent-engine v3`; session started, suspended, resumed through `session/load`, "pineapple" recalled |
+| Live Muse tests | NOT RUN (Wave 2 needs no live Muse) |
+| Cost and time per step | NOT YET MEASURED |
+
+| Run id | Shape | Outcome |
+|---|---|---|
+| `wf_3ba70df48ee88879` | Wave 2 run, with `replace_remaining` handoffs (F8) | Ran to the end of task 17; this section is its `docs` step |
+| earlier runs of the same wave (ids NOT YET MEASURED) | Tasks 10 to 14.2 and parts 3 / 4a | Not reconstructed |
+
+## W2.2 Starting state
+
+- Branch `main`, clean at commit `1b032a0` at launch (brief). Wave 0 and Wave 1 were in that commit history.
+- Every `pre` still printed the stale Tier_Registry note; it was left alone (AGENTS.md).
+- Model pins from the brief: Builder and Vanilla claude-sonnet-5.5 medium, Verifier gpt-5.6-luna, Arbiter claude-opus-5.5. The `kiro` test model came from `CAPME_KIRO_TEST_MODEL=claude-haiku-5.5` (qwen3-coder-next had failed tool calling, so it was not used).
+
+## W2.3 Pre-launch fixes and decisions
+
+### D-1: kiro-cli `acp` runs the v3 engine only (Step 0, approved by the user 2026-11-12)
+
+Finding (kiro-cli 3.2.1, probed 2026-11-12): `--model`, `--agent`, `--effort` and `--trust-tools` are v2-only. `kiro-cli acp --agent-engine v3 --trust-tools=fs_read` and `... --model claude-haiku-5.5` both exit at once with "the following arguments are not supported with --agent-engine=v3". A plain run (v2) loses `_meta.kiro.replayMarking` (Req 4.7) and the Kiro modes (Req 4.3). The earlier task 2.1 `--trust-tools` probe passed no `--agent-engine`, so it ran on v2.
+
+Decision: option (a), v3 only. Option (b) (pin v3, keep the flags) is impossible; option (c) (v2 when flags are set) loses replay marking and modes. Phone and voice approval of agent actions is a must-have, so CAPME stays the ACP client.
+
+- The argv is exactly `kiro-cli acp --agent-engine v3` (design Property A29). None of `--model`, `--agent`, `--effort`, `--trust-tools`, `--trust-all-tools`, `-a` is passed.
+- Model and autopilot are set with `session/set_config_option` after `session/new` (`autopilot` always `on`); the agent is applied as the session mode. A model that is not advertised gives notice AGENT_MODEL_UNAVAILABLE and the session continues on the Kiro default.
+- Trusted tools are answered `allow_once` by the Permission_Bridge without a HITL_Proposal and recorded. Key: `@{serverName}/{toolName}` from `_meta.kiro.mcpTool.identity`, counted only with `consent.capability == "mcp"` and a matching resource. The bridge never sends `allow_always` or `reject_always` (Property A11 unchanged).
+- The read-only tool table is exactly the three `@capme-sources/...` Span_Tool tools; Kiro's `read_file` is excluded because outside-workspace reads can reach secret files.
+- NOT YET MEASURED: how a permission request times out, what `allow_always` does to later requests, and whether config set before `session/load` survives the load.
+- **User-approved spec edits:** `requirements.md` (Glossary `Trusted_Tools`, Req 3.2, Req 9.4 exception), `design.md` (A2, A6, Properties A10 and A29, Error Handling row), `acp-spike.md` (notes corrected). `tasks.md` and `test_kiro_acp_facts.py` were not edited by the decision itself.
+- Follow-ups it created: replace the v2-only `test_trust_tools_value_for_an_mcp_tool_is_at_server_slash_tool` with a v3 test (`test_kiro_acp_facts.py` and `kiro_acp_probe.py` are in the modified list), refresh the 11.x slices, and give task 18 the read-only auto-answer path.
+
+### Other pre-launch changes
+
+- The brief carried the Wave 1 hard rules (Builder always ends with success, no function-scoped fixtures under `@given`, the Arbiter does not call `record_arbiter_resolution`, vanilla suites are spec tests, `<harness>/` naming, pinned models).
+- Details of agent-prompt and recipe edits made before launch were not recorded in the step reports: NOT YET MEASURED.
+
+## W2.4 Timeline
+
+Times are not available for most steps (NOT YET MEASURED). The nine checkpoint gates are stamped 13:23 to 13:29 UTC on 2026-11-12 in `verification/gate_status.json`.
+
+| # | Where | What happened |
+|---|---|---|
+| 1 | Step 0 | v2/v3 engine finding and decision D-1 (W2.3). |
+| 2 | Task 10 | Builder replaced the v2-only trust test per the D-1 follow-up (`test_kiro_acp_facts.py`, `kiro_acp_probe.py` modified). |
+| 3 | Task 11 (11.1, 11.2) | Gate 11.2: attempts 1 to 3 FAILED on `test_child_environment_is_scrubbed` (collection error). ARBITRATING; Arbiter TEST_UPDATED (W2.5). Orchestrator reran: attempt 4 PASSED. |
+| 4 | 11.3 | **Ticked without a vanilla suite.** `f11-followup.md` shows `verification/vanilla/capme-agent-frontend/11.2/` did not exist while 11.3 was still `[ ]`; the tick was caught and reopened, then the suite was written (`rework-followup.md`: 66 passed on each of 3 runs). Builder unit tests were also missing for 3.1, 3.6 to 3.14, 4.3, 4.6, 4.7 (`f11-followup.md`); `test_kiro_backend_criteria_unit.py` was added. |
+| 5 | Task 12 (12.1, 12.2) | Gate 12.2 PASSED. Vanilla 12.2 (31 tests) passed, but the Builder's gaps were real spec deviations (W2.6). |
+| 6 | 12.2 rework | `rework-followup.md` checked both gaps against design A5 and DA-6; a Builder follow-up fixed them in `src/capme/agent/turn_record.py` and added `test_turn_record_incremental_lines_unit.py`, `test_turn_record_open_append_unit.py`. |
+| 7 | Task 13 (13.1, 13.2) | Gate 13.2 passed at attempt 2, then FAILED at attempt 4. The ARBITRATING guard did not fire (W2.5). |
+| 8 | 13.2 Arbiter | The orchestrator ran the Arbiter by hand: TEST_UPDATED (backend double leak). |
+| 9 | 13.3 | Vanilla suite (53 tests): 52 failed under the repo's strict pytest-asyncio (no markers); `asyncio_mode=auto` gave 53 passed (W2.6). Two carried Builder items (Req 4.6 / 9.9 cancel with pending permissions, Req 3.4 `validate_trusted_tools` call) were found undone by `f13-followup.md`, then implemented with tests (`test_gateway_cancel_close_trusted_unit.py`, `test_gateway_criteria_unit.py`). |
+| 10 | Task 14.1 to 14.3 | Gate 14.2 PASSED at attempt 1. Vanilla 14.2: 9 of 43 failed on the missing async marker; with `asyncio_mode=auto` 43 passed. (b)-only criteria 6.4, 9.11, 16.3 mostly covered, minor items left (W2.6). |
+| 11 | 14.4 Verifier | Wrote the desktop (fast-check) and Kotlin (Kotest) harness. The pre-check (`vitest list`, Gradle compile) found two Kotlin defects, fixed by the Verifier in one retry (W2.6). |
+| 12 | 14.4 gate | Attempts 1 to 3 FAILED (`typescript.runner`, `kotlin.runner`), ARBITRATING; Arbiter TEST_UPDATED (W2.5). |
+| 13 | Runner fix | One-line Kotlin filter change in `runner.py`, approved by the user as a verification-layer exception (W2.5). |
+| 14 | Part 4a, `t14-4-regate` | Gate 14.4 rerun. The step found consecutive_failures had reached 4 only because Node.js was missing from the gate's shell (`typescript.runner` ERROR, no tests run), not because of code. It confirmed `node --version` (v22.23.3) and `npx` from `~/.local/bin`, stopped the Gradle daemon, ran `pre` then `post` under the 6G cap, and attempt 5 PASSED (base `afd8a76b8d5d`, 14 PBT_INVARIANT PASSED rows). |
+| 15 | `t14-4-vanilla` | TS suite 32 tests (3 sequential runs green), Kotlin suite 22 tests (1 run, 0 failures). Not covered: server merge and the 10 envelopes-per-second limit (Req 6.7), server replay (Req 6.5), the real WebSocket. |
+| 16 | `t14-4-audit`, `-followup` | Gaps: Desktop `payloadValid` had no `hitl.request` case (Req 6.4); Android `AgentWireApplierUnitTest.kt` had no `hitl.request.withdrawn` test (Req 9.11). Recorded in `f14-4-followup.md`. |
+| 17 | `t15-build` | Task 15 Direct_Backend (A20): `src/capme/agent/backends/direct.py`, 7 tests passed, `mypy --strict src/capme` clean. Defined a `BudgetGuardUsage` Protocol in `direct.py`, because no Budget_Guard class exists yet. |
+| 18 | Task 16 (16.1, 16.2) | Gate 16.2: attempts 1 to 3 FAILED, ARBITRATING; Arbiter TEST_UPDATED (fixture inserted one snapshot twice). Rerun PASSED. Vanilla 16.2: 61 of 61 on 3 runs. |
+| 19 | 16.2 audit | `f16-followup.md`: Req 13.1 (`mcpServers` on `session/new` and `session/load`) had no unit test; Req 13.5 (record returned spans in the Turn_Record) was not wired. `test_span_tool_sink_gateway_unit.py` was added. |
+| 20 | Task 17 | Whole-tree run exposed cross-harness test pollution; Arbiter ruled TEST_UPDATED (`tests/conftest.py`). Real `kiro` test passed. Python, desktop and Android checks and the vanilla suites ran. All nine Tier 2 gates rerun as new attempts, all PASSED. Task 17 ticked. |
+
+## W2.5 Arbiter rulings (`DISPUTE_RESOLUTION.md`)
+
+| Task | Status before | Oracle | Ruling | Cause |
+|---|---|---|---|---|
+| 11.2 | ARBITRATING (attempts 1 to 3, seed 320175165) | `test_child_environment_is_scrubbed` (Property A28) | TEST_UPDATED | Collection error: positional `@given` bound to `monkeypatch`; a function-scoped fixture under `@given` (the same fault as frontend 5.2 and 7.2); an empty string counted as a configured secret. Now keyword `@given`, `pytest.MonkeyPatch.context()` per example, non-empty secrets only. New sha256 `0f2e75ad...`. |
+| 13.2 | **FAILED** (attempt 4, consecutive_failures 1; attempt 2 had PASSED) | `test_property_a5_session_exclusivity`, counterexample `['start','idle','resume','idle','start']`, `max_live_children` 3 > 2 | TEST_UPDATED | **Harness double leak.** The backend double's `load_session` registered `loaded-N`, but the session kept the original `backend_session_id`, so `close_session` never removed the loaded child. The gateway was right (Req 4.7: `session/load` keeps the id). `_children` became a per-id count, `load_session` registers the original id, and an `@example` with the counterexample was added. No assertion changed. sha256 `67f3be35...` to `ad2051c2...`. |
+| 14.4 | ARBITRATING (attempts 1 to 3, seed 105708399) | `typescript.runner`, `kotlin.runner` | TEST_UPDATED | See below. TS sha256 `7a5cec9a...` to `9131266c...`; Kotlin file unchanged `e22fccc6...`. |
+| 16.2 | ARBITRATING (attempts 1 to 3, seeds 1055573468, 1110999837, 289348607) | `test_span_tool_scope_and_search_are_bound_to_the_project` | TEST_UPDATED | The fixture wrote a `source_snapshots` row per title, but equal text shares one `source_id` (design A9), so the second insert hit the primary key before the server started. The fixture now writes snapshot, row and segment once per `source_id`. New sha256 `555ff326...`. |
+| Checkpoint | not a gate dispute | 12.2 `test_property_a6_turn_record_hash_chain_detects_tampering`, whole-tree run only | TEST_UPDATED | The engine 4.2 oracle `test_property_44_...` calls `configure_secrets` on every example and never resets the process-wide registry; a leaked all-zero secret redacted the first record's `prev_record_sha256` (`"0"*64`). New `tests/conftest.py` with an autouse fixture resets the registry before and after every test. No `src/` or locked-harness edit. |
+
+### 13.2: why the Arbiter step was skipped
+
+The recipe's Arbiter guard fires only when the gate status is ARBITRATING. Gate 13.2 ended FAILED (consecutive_failures 1, not 3), so the guard skipped the Arbiter. The Builder had reported the same harness defect in three independent sessions, so the orchestrator ran the Arbiter by hand.
+
+### 14.4: the ARBITRATING / TEST_UPDATED ruling
+
+- Attempts 1 and 2 logged 7 Kotlin PASSED rows each and no TypeScript row; attempt 3 logged nothing. `runner.py` reports `<lang>.runner` only when the runner exits non-zero with no failed case, and the raw vitest and Gradle messages were not kept (NOT YET MEASURED; open pipeline issue F4/F23).
+- TypeScript cause, found only after the Builder: the harness imported `../../../../src/desktop/src/agent/wire`, one `../` short. Engine harnesses sit four levels down; harnesses of other specs sit at `<harness>/desktop/<spec>/<task>/`, five levels down. The pre-gate harness check accepted the unresolved import as the expected failure, and the Verifier prompt's example used four levels. Fixed to five.
+- Kotlin cause (attempt 3): the Builder's `tests/unit/android/AgentWireApplierUnitTest.kt` imported `kotlin.test`, which is not a declared test dependency (only Kotest is). The Arbiter inferred this from the code; the Gradle output is NOT YET MEASURED. It **rewrote that file as a Kotest `StringSpec`** (`shouldBe`, `shouldThrow`), same inputs and expected values. That file is outside the locked harness, and the Arbiter may edit `tests/`.
+- `design.md`, `src/`, `requirements.md` and the Kotlin harness were unchanged by the ruling. The Arbiter noted that a harness check reporting an unresolved import of the module under test should verify that the path resolves to the planned `src/` file.
+
+### Verification-layer exception, design V-6, approved by user 2026-11-12 (flagged for review)
+
+`src/capme_verification/harness/runner.py` changed one line. The Kotlin filter used the whole task ref, so a ref with a spec prefix (`capme-agent-frontend/14.4`) never matched the package `capme.properties.`14_4``. It now uses the basename:
+
+```
+-    safe = task_id.replace(".", "_")
++    safe = task_id.rsplit("/", 1)[-1].replace(".", "_")
+```
+
+New test `tests/unit/python/test_runner_kotlin_filter_unit.py`: 3 passed. `test_multi_spec`, `test_multi_spec_replay`, `test_harness`: 43 passed, 2 skipped; `test_hook_post_worker`, `test_hook_server`: 23 passed; `mypy --strict`: clean (128 files). The engine Kotlin gate 24.4 reran as attempt 6 and PASSED, including the Kotlin "Property 33: mode.state never serializes phone telemetry", so Kotlin tests resolved (they were not "no tests"). Review before commit: `src/capme_verification/` may change only in a task tagged `verification-layer`.
+
+## W2.6 Gaps found
+
+### Builder gaps (gate passed, task was not done)
+
+| Task | Gap | Found by | Status |
+|---|---|---|---|
+| 12.2 | **Incremental lines.** Lines were written only in the close transaction; design A5 appends them to `turn_record_lines` while the turn runs, and only the `turn_records` row and the "final" marking belong to the close. A crash before close lost the lines. | Builder note, checked against design A5 in `rework-followup.md` | Fixed in `turn_record.py`, with unit tests. |
+| 12.2 | **True line segments.** SourceStore registration used default segmenting; DA-6 requires one segment per record line, so offsets are line offsets and `turn_record_spans` is not the source of truth. | Same | Fixed. |
+| 13.2 | `AgentGateway.cancel` did not handle pending permissions (Req 4.6 / 9.9); `validate_trusted_tools` was never called (Req 3.4). | Builder notes, `f13-followup.md` | Implemented with unit tests. |
+| 14.4 | Desktop `payloadValid` had no `hitl.request` case (Req 6.4). | `t14-4-audit` | In `f14-4-followup.md`; whether applied is not confirmed (W2.11). |
+| 14.4 | No `hitl.request.withdrawn` test in Android `AgentWireApplierUnitTest.kt` (Req 9.11). | Same | Same. |
+| 16.2 | Req 13.1 untested; Req 13.5 not wired. | `t16-audit` | Test and wiring added. |
+
+### Vanilla-suite defects
+
+- **Async marker defects (13.3, 14.2).** Under the repo's strict pytest-asyncio, 52 of 53 tests (13.3) and 9 of 43 (14.2) failed with "async def functions are not natively supported". With `-o asyncio_mode=auto` both passed (53, 43). They are suite defects, not `src/` defects. The suites were fixed with markers and now run under the default config (14.2: 43 passed with no flags); the 16.2 suite carries `pytest.mark.asyncio` on every async test. One 16.2 first-run failure was the vanilla test's own SQLite handle used across threads; fixed in the test.
+- **Not covered:** 14.4: Req 6.7 server merge and rate limit, Req 6.5 server replay, the real WebSocket. 16.2: Req 13.3 for Work_Diffs and Check_Runs, a real stdio MCP subprocess and live kiro-cli, the sink line timeout, multi-version titles, search over segments above 64 KiB that split a UTF-8 character.
+
+### Harness defects found only after the Builder
+
+- **Kotlin 14.4 harness compile defects:** a wrong Kotest import (`shouldNotContain`) and a missing `arbitrary.map` import. Found by `:app:compileDebugUnitTestKotlin`, fixed by the Verifier in one retry. The 94 errors that remained then were all from the unwritten `com.example.capme.agent.wire` layer (expected).
+- **Desktop 14.4 import path:** one `../` short because of the spec subdirectory. The pre-check did not catch it (it treated the unresolved `src/agent/wire` as expected); found only after the Builder, through the arbitration (W2.5).
+
+## W2.7 Findings
+
+| # | Finding | Effect | Status |
+|---|---|---|---|
+| F1 | **kiro-cli `acp` has two engines with different flag support** (D-1). | Req 3.2, design A2 and the trust model changed. | Fixed by user-approved spec edits. |
+| F2 | **The tier2 recipe cannot collect-only the locked harness between the Verifier and the Builder loop.** | Import and compile defects (14.4 import depth, Kotlin imports) surface only after the Builder and cost a gate cycle. Wave 2 added a separate `f14-4-harness-check` step for 14.4 and a collect-only check for 16.2 only. | Open (known gap). |
+| F3 | **The recipe's Arbiter prompt still names `record_arbiter_resolution`, which does not exist.** The briefs override it: the Arbiter writes the `DISPUTE_RESOLUTION.md` entry and re-locks itself, and a command step reruns the gate. | Manual recording and rerun. | Open (Wave 1 F2). |
+| F4 | **The Arbiter guard fires only on ARBITRATING.** 13.2 was FAILED with a real harness defect, so the guard skipped the Arbiter. | Needed a manual Arbiter call. | Open. |
+| F5 | **`vite.config.ts` does not include `verification/vanilla`.** TypeScript vanilla suites run by copying to `tests/unit/desktop/vanilla_tmp_<id>/` (Kotlin to `tests/unit/android/vanilla_tmp_<id>/`), then deleting the copy and stale `TEST-capme.vanilla*.xml`. | Extra steps; a leftover copy would be picked up by normal runs. | Open. |
+| F6 | **A missing `node` looks like a harness failure.** 14.4 reached consecutive_failures 4 only because Node.js was not found by the gate's shell; no tests ran. | A false FAILED streak toward ARBITRATING. | Open: the adapter does not report it as an environment error. |
+| F7 | **Runner errors and the Kotlin JUnit XML are not kept.** `<lang>.runner` rows carry no raw message; the Kotlin XML is read in the gate's temporary copy, so only `junit-typescript.xml` survives in `verification/runs/capme-agent-frontend/14.4/`. Kotlin counts can be shown only from the log. | Weak evidence for Kotlin results. | Open (pipeline issue F4/F23). |
+| F8 | **50-node step cap.** The whole workflow tree counts toward the cap and Wave 2 did not fit. Remaining work was split into parts: PART 3 (about 30 nodes: the 14.4 sequence, task 15, task 16 prep and include, a handoff), PART 4a (8 steps: 14.4 regate, vanilla, audit, followup, close, task 15 build and close, handoff), PART 4b (task 16, task 17, docs). Each part ended in a `wf-planner` handoff that calls `update_workflow replace_remaining`; a fresh run with a flat plan (`wf_3ba70df48ee88879`) carried the rest. | Each handoff costs a node; an included recipe counts all its children. | Open; worked around. |
+| F9 | **Test isolation: process-wide secret registry.** Engine 4.2 leaves `configure_secrets` set and broke the 12.2 oracle in a whole-tree run (W2.5). | A test failed only in a full run. | Fixed by `tests/conftest.py`. The Arbiter asked for two ordering runs (the 4.2 file then the 12.2 file; the targeted `-k 'redact or secret or turn_record or muse'` run); whether they ran is NOT YET MEASURED. The task 17 close step reports the whole-tree not-tev1 run at 1680 passed. |
+| F10 | **The Playwright desk-test hang (Wave 1 F6) is still open.** It did not occur in Wave 2, so its cause remains not established; the Wave 1 test-only bound on the websocket connect stays. | A recurrence would block the checkpoint with no output. | Open, cause not established. |
+| F11 | **Gate PASS is not task done.** The 11.3 tick without a vanilla suite is the clearest case; the 12.2 gaps (W2.6) were also real while the gate passed. | Without the (b)-vs-(a) criteria audit and the vanilla suites these would have shipped. | Reinforces Wave 1 F3 and F4. |
+| F12 | **Live Muse tests status.** The two live tests in `test_muse_facts.py` were not run in Wave 2 (no live Muse needed). | None. | NOT RUN. |
+
+## W2.8 Models used per step, as reported
+
+A step reports its model from its own context and cannot verify the runtime model.
+
+| Step | Model reported |
+|---|---|
+| Pinned in the brief | Builder and Vanilla claude-sonnet-5.5 (medium), Verifier gpt-5.6-luna, Arbiter claude-opus-5.5 |
+| `t14-4-regate` | Claude Opus (the plan pinned a command-checking step, so the pin and the report differ; not resolved) |
+| `t14-4-vanilla` | claude-sonnet-5.5, "as pinned in the brief" (cannot verify from inside) |
+| `t15-build` | claude-sonnet-5.5 (medium) |
+| 16.2 Arbiter | ruling reported, model not stated |
+| 16.2 vanilla | claude-sonnet-5.5 (medium), as pinned (cannot verify from inside) |
+| `t17-kiro-test` | the kiro-cli session under test used `claude-haiku-5.5`; the step's own model was not stated |
+| `t17-gates` | claude-sonnet-5.5 (the gates made no LLM calls) |
+| `t17-close` | the step could not name its model |
+| Verifier steps (11.1, 12.1, 13.1, 14.1, 14.4, 16.1) | gpt-5.6-luna as pinned; per-step reports were not available to this step (NOT YET MEASURED) |
+
+## W2.9 Cost
+
+Credits, tokens and wall time per step: NOT YET MEASURED. Peak memory of gates, vanilla runs and checkpoint tests: NOT YET MEASURED (all ran under the 4G or 6G `systemd-run` cap; `free -h` showed 8.3 to 10 GiB available before each heavy job). No mutation or PIT runs were part of this wave.
+
+## W2.10 Files changed (Wave 2, from `git status`, uncommitted)
+
+23 modified tracked files plus untracked files and directories. Not committed.
+
+- **Spec (D-1, user-approved):** `.kiro/specs/capme-agent-frontend/{requirements,design,acp-spike,tasks}.md`, `DISPUTE_RESOLUTION.md` (entries for 11.2, 13.2, 14.4, 16.2 and the checkpoint). New: `.kiro/spec-slices/capme-agent-frontend/` (11.1 to 11.3, 12.1 to 12.3, 13.1 to 13.3, 14.1 to 14.5, 16.1 to 16.3), `.kiro/workflow-output/wave2/`, `.kiro/workflow-output/capme-agent-frontend/{11.2,12.2,13.2,14.2,14.4,16.2}/`. Modified: `.kiro/workflow-output/24.4/gate.json`.
+- **Backend, new:** `src/capme/agent/{backend,gateway,models,sessions,tool_table,turn_record}.py`, `src/capme/agent/backends/` (Kiro_ACP_Backend and `direct.py`), `src/capme/agent/span_tool/`, `src/capme/bridge/agent_events.py`. **Changed:** `src/capme/agent/projects.py`, `src/capme/sources/{segments,store}.py`.
+- **Clients, new:** `src/desktop/src/agent/` (including `wire.ts`), `src/android/app/src/main/kotlin/com/example/capme/agent/` (including `wire/AgentWire.kt`).
+- **Verification layer (flagged):** `src/capme_verification/harness/runner.py` (Kotlin filter, W2.5).
+- **Locked harness:** `<harness>/` for 11.2, 12.2, 13.2, 14.2, 16.2 (Python) and 14.4 (desktop and android), written by the Verifier, edited by the Arbiter. Modified: `verification/{gate_status,harness_hashes}.json`, `verification/log/verification_log.jsonl` and `.ids`, `verification/task_state/{24.4.json,capme-agent-frontend/{5.2,7.2,8.2}.json}`, `verification/runs/4.2/1/{junit-python.xml,telemetry.jsonl}`. New: `verification/runs/24.4/6`, `verification/runs/capme-agent-frontend/{11.2,12.2,13.2,14.2,14.4,16.2,5.2/7,7.2/6,8.2/4}`, `verification/task_state/capme-agent-frontend/{11.2,12.2,13.2,14.2,14.4,16.2}.json` and their `.lock` files, `verification/vanilla/capme-agent-frontend/{11.2,12.2,13.2,14.2,14.4,16.2}/`.
+- **Unit tests, new:** `tests/conftest.py`, `tests/unit/fixtures/`, `tests/unit/desktop/{agent_wire_applier,agentwire_applier,hitl_request_agent_null_message}.unit.test.ts`, `tests/unit/android/AgentWireApplierUnitTest.kt`, and in `tests/unit/python/`: `test_agent_events_followup_unit`, `test_agent_gateway_lifecycle_unit`, `test_agent_models_backend_fakeagent_unit`, `test_agent_wire_events_unit`, `test_capme_kiro_gateway_resume_checkpoint` (the `kiro` test), `test_direct_backend_a20_unit`, `test_gateway_cancel_close_trusted_unit`, `test_gateway_criteria_unit`, `test_kiro_backend_criteria_unit`, `test_kiro_backend_flow_unit`, `test_runner_kotlin_filter_unit`, `test_span_tool_sink_gateway_unit`, `test_turn_record_incremental_lines_unit`, `test_turn_record_open_append_unit`, `test_turn_record_store_unit_l3_sources` (all `.py`). Modified: `kiro_acp_probe.py`, `test_kiro_acp_facts.py`, `test_projects_archive_rest_gap_unit.py`.
+- **Untracked `node_modules/` at the repo root** shows in `git status`. It is not a verdict file and was left alone; whether to git-ignore it is the user's call.
+
+### Stray verdict files at the repo root
+
+The repo root holds `AGENTS.md`, `LICENSE`, `config`, `docs`, `node_modules`, `powers`, `pre-plans`, `scripts`, `src`, `tests`, `transport`, `verification`. `git status --short` lists no untracked review or verdict `*.json` or `*.md` at the root. **Nothing was removed.**
+
+## W2.11 Open items from Wave 2
+
+- F2: no collect-only step between the Verifier and the Builder loop in the recipe.
+- F3: the recipe Arbiter prompt names the nonexistent `record_arbiter_resolution`.
+- F4: the Arbiter guard skips a task with a real harness defect that is FAILED rather than ARBITRATING.
+- F5: `vite.config.ts` does not include `verification/vanilla` (TS vanilla suites run by temporary copy).
+- F6, F7: a missing `node` looks like a harness failure; runner errors and the Kotlin JUnit XML are not kept.
+- F8: the 50-node cap forces plans to be split into parts.
+- F10: the Playwright desk-test hang has no established cause.
+- The `runner.py` Kotlin filter change (design V-6 exception) needs review before commit.
+- NOT YET MEASURED from D-1: permission request timeout, `allow_always` effect, config survival across `session/load`.
+- Task 18 must implement the read-only auto-answer path and the amended Property A10 in the Permission_Bridge.
+- `BudgetGuardUsage` in `direct.py` is a Protocol; whoever builds `budget.py` must implement or adapt it.
+- The Req 6.4 desktop `hitl.request` validation and the Req 9.11 Android withdrawn test from `f14-4-followup.md`: the step reports available here do not confirm they were applied.
+- Live Muse tests NOT RUN. The Tier_Registry stale warning remains. Cost and time NOT YET MEASURED. Wave 2 is not committed.

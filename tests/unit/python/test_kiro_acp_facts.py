@@ -104,13 +104,11 @@ def test_mcp_stdio_server_in_session_new_is_asked_about_and_output_is_in_tool_ca
     assert out["marker_in_tool_updates"] is True
 
 
-def test_trust_tools_value_for_an_mcp_tool_is_at_server_slash_tool(tmp_path: Path) -> None:
-    repo = probe.make_repo(tmp_path / "repo")
-    server = probe.write_mcp_server(tmp_path / "mcp")
-    out = _run(probe.scenario_trust(
-        repo, "@probe/probe_echo", "Call the MCP tool probe_echo with text 'abc' and tell me what it returned.", server))
-    assert out["permission_requests"] == 0
-    assert any(tc.get("status") == "completed" for tc in out["tool_calls"])
+@pytest.mark.parametrize("flag", ["--trust-tools=x", "--model=x"])
+def test_v3_engine_rejects_the_v2_only_flags(flag: str) -> None:
+    import subprocess
+    r = subprocess.run([*probe.ACP, flag], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
+    assert r.returncode != 0
 
 
 def test_systemd_run_scope_keeps_the_stdio_pipes(repo: Path) -> None:

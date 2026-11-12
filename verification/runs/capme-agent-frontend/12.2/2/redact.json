@@ -1,0 +1,1 @@
+{"marker": "[REDACTED]", "secret_values": [], "secret_patterns": ["sk-ant-[A-Za-z0-9_\\-]{10,}", "pk-lf-[A-Za-z0-9\\-]{10,}", "sk-lf-[A-Za-z0-9\\-]{10,}", "Bearer\\s+\\S+", "capme\\.bearer\\.\\S+"]}

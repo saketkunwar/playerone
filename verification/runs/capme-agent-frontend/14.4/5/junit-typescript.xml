@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="7" failures="0" errors="0" time="0.059943062">
+    <testsuite name="tests/properties/desktop/capme-agent-frontend/14.4/agent_wire.property.test.ts" timestamp="2026-11-12T12:02:37.904Z" hostname="mutex" tests="7" failures="0" errors="0" skipped="0" time="0.059943062">
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/14.4/agent_wire.property.test.ts" name="Property A2: agent wire envelope round-trip &gt; serializing then parsing every valid Req 6.2/6.3 envelope is identity" time="0.011427409">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/14.4/agent_wire.property.test.ts" name="Property A2: agent wire envelope round-trip &gt; rejects agent.control combinations that violate the action contract" time="0.001075257">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/14.4/agent_wire.property.test.ts" name="Property A3: client applier ordering and replay &gt; applies an exact ordered suffix for every from_seq" time="0.014758317">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/14.4/agent_wire.property.test.ts" name="Property A3: client applier ordering and replay &gt; does not apply a gap and requests the missing per-session suffix" time="0.017189038">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/14.4/agent_wire.property.test.ts" name="Property A3: client applier ordering and replay &gt; requests only the missing suffix after an interleaved live gap" time="0.012891542">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/14.4/agent_wire.property.test.ts" name="Property A3: client applier ordering and replay &gt; advances over merged_seq_to and applies the next event without a false gap" time="0.0005239">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/14.4/agent_wire.property.test.ts" name="Property A3: client applier ordering and replay &gt; withdraws an approval and removes it from the client approval surface" time="0.000646739">
+        </testcase>
+    </testsuite>
+</testsuites>

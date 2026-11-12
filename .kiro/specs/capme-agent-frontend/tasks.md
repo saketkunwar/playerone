@@ -159,147 +159,147 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
 
 ### Wave 2: Agent core
 
-- [ ] 10. Agent models, backend protocol and the fake ACP agent (component A1)
+- [x] 10. Agent models, backend protocol and the fake ACP agent (component A1)
   - `agent/models.py`, `agent/backend.py`, `agent/tool_table.py`; `tests/unit/fixtures/acp/fake_agent.py` with JSON scenarios (updates, permission requests, expected answers, crash points) built from the facts recorded in task 2.1
   - _Tier: 1_
   - _Model: Builder (Claude Sonnet 5.5)_
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.7_
 
-- [ ] 11. Kiro_ACP_Backend (component A2)
+- [x] 11. Kiro_ACP_Backend (component A2)
   - _Tier: 2_
   - _Requirements: 3.3, 3.5, 3.15_
 
-  - [ ] 11.1 (a) Write locked tests for ACP framing, argv and environment
+  - [x] 11.1 (a) Write locked tests for ACP framing, argv and environment
     - Harness for task 11.2; Properties A1, A28, A29
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 3.2, 3.3, 3.4, 3.5, 3.15_
 
-  - [ ] 11.2 (b) Implement the Kiro_ACP_Backend
+  - [x] 11.2 (b) Implement the Kiro_ACP_Backend
     - `backends/kiro/acp.py`, `process.py` (scope prefix, env scrub, stderr ring, process table rows), `mapping.py`, `backend.py` (handshake, modes, prompt, cancel, load with replay suppression, stall timer, permission answers)
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14, 3.15, 4.3, 4.6, 4.7_
 
-  - [ ] 11.3 (c) Write vanilla tests for the Kiro_ACP_Backend
+  - [x] 11.3 (c) Write vanilla tests for the Kiro_ACP_Backend
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 3.3, 3.7, 3.13_
 
-- [ ] 12. Turn_Record (component A5)
+- [x] 12. Turn_Record (component A5)
   - _Tier: 2_
   - _Requirements: 7.3, 7.6, 7.9_
 
-  - [ ] 12.1 (a) Write locked tests for the Turn_Record
+  - [x] 12.1 (a) Write locked tests for the Turn_Record
     - Harness for task 12.2; Properties A6, A25 (record part)
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 7.3, 7.4, 7.6, 7.7, 7.9_
 
-  - [ ] 12.2 (b) Implement the Turn_Record
+  - [x] 12.2 (b) Implement the Turn_Record
     - `agent/turn_record.py`: canonical JSONL, line storage, close transaction with hashes, immutability triggers in use, redaction, truncation, SourceStore registration with line segments, L4 FTS indexing
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9_
 
-  - [ ] 12.3 (c) Write vanilla tests for the Turn_Record
+  - [x] 12.3 (c) Write vanilla tests for the Turn_Record
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 7.4, 7.9_
 
-- [ ] 13. Agent_Gateway and sessions (component A3)
+- [x] 13. Agent_Gateway and sessions (component A3)
   - _Tier: 2_
   - _Requirements: 4.4, 4.12, 18.4_
 
-  - [ ] 13.1 (a) Write locked tests for session exclusivity
+  - [x] 13.1 (a) Write locked tests for session exclusivity
     - Harness for task 13.2; Property A5
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 4.4, 4.5, 4.12, 18.4_
 
-  - [ ] 13.2 (b) Implement the Agent_Gateway
+  - [x] 13.2 (b) Implement the Agent_Gateway
     - `agent/gateway.py`, `agent/sessions.py`: session records, status machine, prompt queue, turn loop, idle suspension, resume, close, delete with kiro-cli option, titles, subscriber sets, process semaphore and memory floor
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 4.1, 4.2, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 4.11, 4.12, 16.1, 16.2, 18.4, 18.5, 18.6, 19.6_
 
-  - [ ] 13.3 (c) Write vanilla tests for the Agent_Gateway
+  - [x] 13.3 (c) Write vanilla tests for the Agent_Gateway
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 4.4, 4.5, 4.8_
 
-- [ ] 14. Agent events on the Wire_Protocol (component A13)
+- [x] 14. Agent events on the Wire_Protocol (component A13)
   - _Tier: 2_
   - _Requirements: 6.5, 6.7, 6.8_
 
-  - [ ] 14.1 (a) Write locked tests for backend wire events
+  - [x] 14.1 (a) Write locked tests for backend wire events
     - Harness for task 14.2; Properties A2 (Python), A3 (server replay), A4
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 6.1, 6.2, 6.3, 6.5, 6.7, 6.8_
 
-  - [ ] 14.2 (b) Implement backend wire events
+  - [x] 14.2 (b) Implement backend wire events
     - `bridge/agent_events.py`: payload models in the event registry, `agent.subscribe` replay from L3, chunk coalescer, extended `hitl.request`, `hitl.request.withdrawn`, `desk.open.request` → `desk.open`
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.7, 6.8, 9.11, 16.3_
 
-  - [ ] 14.3 (a) Write locked tests for the client wire layers
+  - [x] 14.3 (a) Write locked tests for the client wire layers
     - Harness for task 14.4; Properties A2 and A3 (client applier) in TypeScript and Kotlin
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 6.1, 6.6, 6.8_
 
-  - [ ] 14.4 (b) Implement the client wire layers
+  - [x] 14.4 (b) Implement the client wire layers
     - Desktop `src/agent/wire.ts` and Android `capme/agent/wire`: payload models, per-session applier with gap detection and re-subscribe, `merged_seq_to` handling, withdrawn approvals
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 6.1, 6.4, 6.6, 6.8, 9.11_
 
-  - [ ] 14.5 (c) Write vanilla tests for agent wire events
+  - [x] 14.5 (c) Write vanilla tests for agent wire events
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 6.5, 6.6, 6.7_
 
-- [ ] 15. Direct_Backend (component A20)
+- [x] 15. Direct_Backend (component A20)
   - `agent/backends/direct.py` on `CspPipeline.run_turn` with project-scoped retrieval; capabilities; usage to the Budget_Guard interface
   - _Tier: 1_
   - _Model: Builder (Claude Sonnet 5.5)_
   - _Requirements: 2.6, 5.1, 15.7_
 
-- [ ] 16. Span_Tool (component A10)
+- [x] 16. Span_Tool (component A10)
   - _Tier: 2_
   - _Requirements: 13.2, 13.3_
 
-  - [ ] 16.1 (a) Write locked tests for the Span_Tool
+  - [x] 16.1 (a) Write locked tests for the Span_Tool
     - Harness for task 16.2; Property A17 and the Span_Tool part of Property A15
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 13.2, 13.3, 13.4_
 
-  - [ ] 16.2 (b) Implement the Span_Tool
+  - [x] 16.2 (b) Implement the Span_Tool
     - `agent/span_tool/__main__.py` (FastMCP stdio, read-only L4 URI), `sink.py` (per-session Unix socket, mode 0600, gateway-side checks), `mcpServers` entry in session start and load; Span_Tool tools in the read-only tool table
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6_
 
-  - [ ] 16.3 (c) Write vanilla tests for the Span_Tool
+  - [x] 16.3 (c) Write vanilla tests for the Span_Tool
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 13.2, 13.3_
 
-- [ ] 17. Checkpoint: Wave 2
+- [x] 17. Checkpoint: Wave 2
   - Run all gates and tests for the wave; run one `kiro` test that starts a session through the gateway, prompts, and resumes; ask the user if questions arise.
   - _Tier: 0_
   - _Model: Builder (Claude Sonnet 5.5)_

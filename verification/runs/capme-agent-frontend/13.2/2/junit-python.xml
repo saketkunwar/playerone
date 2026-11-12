@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="3" time="2.830" timestamp="2026-11-12T16:13:26.015251+05:45" hostname="mutex"><properties><property name="hypothesis-statistics-tests/properties/python/capme-agent-frontend/13.2/test_agent_gateway_exclusivity.py::test_property_a5_session_exclusivity" value="dGVzdHMvcHJvcGVydGllcy9weXRob24vY2FwbWUtYWdlbnQtZnJvbnRlbmQvMTMuMi90ZXN0X2FnZW50X2dhdGV3YXlfZXhjbHVzaXZpdHkucHk6OnRlc3RfcHJvcGVydHlfYTVfc2Vzc2lvbl9leGNsdXNpdml0eToKCiAgLSBkdXJpbmcgZ2VuZXJhdGUgcGhhc2UgKDIuMjQgc2Vjb25kcyk6CiAgICAtIFR5cGljYWwgcnVudGltZXM6IH4gMC03IG1zLCBvZiB3aGljaCA8IDFtcyBpbiBkYXRhIGdlbmVyYXRpb24KICAgIC0gMTYyIHBhc3NpbmcsIDIgZmFpbGluZywgYW5kIDMyIGludmFsaWQgdGVzdCBjYXNlcwogICAgLSBGb3VuZCAxIGRpc3RpbmN0IGVycm9yIGluIHRoaXMgcGhhc2UKCiAgLSBkdXJpbmcgc2hyaW5rIHBoYXNlICgwLjMyIHNlY29uZHMpOgogICAgLSBUeXBpY2FsIHJ1bnRpbWVzOiB+IDItMTMgbXMsIG9mIHdoaWNoIDwgMW1zIGluIGRhdGEgZ2VuZXJhdGlvbgogICAgLSA0MiBwYXNzaW5nLCA4IGZhaWxpbmcsIGFuZCAwIGludmFsaWQgdGVzdCBjYXNlcwogICAgLSBUcmllZCA1MCBzaHJpbmtzIG9mIHdoaWNoIDggd2VyZSBzdWNjZXNzZnVsCgogIC0gU3RvcHBlZCBiZWNhdXNlIG5vdGhpbmcgbGVmdCB0byBkbw==" /><property name="hypothesis-statistics-tests/properties/python/capme-agent-frontend/13.2/test_agent_gateway_exclusivity.py::test_property_a5_process_limit_refuses_extra_start" value="dGVzdHMvcHJvcGVydGllcy9weXRob24vY2FwbWUtYWdlbnQtZnJvbnRlbmQvMTMuMi90ZXN0X2FnZW50X2dhdGV3YXlfZXhjbHVzaXZpdHkucHk6OnRlc3RfcHJvcGVydHlfYTVfcHJvY2Vzc19saW1pdF9yZWZ1c2VzX2V4dHJhX3N0YXJ0OgoKICAtIGR1cmluZyBnZW5lcmF0ZSBwaGFzZSAoMC4wMSBzZWNvbmRzKToKICAgIC0gVHlwaWNhbCBydW50aW1lczogfiAyLTMgbXMsIG9mIHdoaWNoIDwgMW1zIGluIGRhdGEgZ2VuZXJhdGlvbgogICAgLSA0IHBhc3NpbmcsIDAgZmFpbGluZywgYW5kIDAgaW52YWxpZCB0ZXN0IGNhc2VzCgogIC0gU3RvcHBlZCBiZWNhdXNlIG5vdGhpbmcgbGVmdCB0byBkbw==" /></properties><testcase classname="tests.properties.python.capme-agent-frontend.13.2.test_agent_gateway_exclusivity" name="test_property_a5_session_exclusivity" time="2.625"><failure message="assert 3 &lt;= 2&#10; +  where 3 = &lt;test_agent_gateway_exclusivity._BlockingBackend object at 0x74188e53fb60&gt;.max_live_children&#10;Failing test case: test_property_a5_session_exclusivity(&#10;    operations=['start', 'idle', 'resume', 'idle', 'start'],&#10;)&#10;&#10;You can reproduce this test case by temporarily adding @reproduce_failure('6.170.15', b'AAFBAAFBAwFBBAFBAwFBAAA=') as a decorator on your test function">@pytest.mark.asyncio
+&gt;   @settings(max_examples=200, deadline=None)
+                   ^^^
+
+tests/properties/python/capme-agent-frontend/13.2/test_agent_gateway_exclusivity.py:337: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/home/saket/playerone/.venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:906: in inner
+    runner.run(coro, context=context)
+/home/saket/.local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/asyncio/runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/saket/.local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/asyncio/base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+operations = ['start', 'idle', 'resume', 'idle', 'start']
+
+    @pytest.mark.asyncio
+    @settings(max_examples=200, deadline=None)
+    @given(st.lists(_OPERATION, min_size=1, max_size=30))
+    async def test_property_a5_session_exclusivity(operations: list[str]) -&gt; None:
+        """A generated lifecycle never overlaps turns, children, or process slots."""
+        backend = _BlockingBackend(asyncio.Event())
+        gateway = _make_gateway(backend, max_processes=2)
+        project = _project()
+        _, session_id = await _start(gateway, backend, project)
+    
+        for index, operation in enumerate(operations):
+            if operation == "start":
+                await _call(
+                    gateway,
+                    ("start_session", "start"),
+                    {"project": _project(index + 2), "backend": backend, "sink": SimpleNamespace()},
+                    required=False,
+            ignore_errors=True,
+                )
+            elif operation == "prompt":
+                backend.reset_turn_gate()
+                await _call(
+                    gateway,
+                    ("submit_prompt", "prompt"),
+                    {
+                        "session_id": session_id,
+                        "prompt": f"prompt-{index}",
+                        "client_id": "property-client",
+                        "input_kind": "text",
+                        "device_class": "DESKTOP_LANDSCAPE",
+                    },
+                    required=False,
+            ignore_errors=True,
+                )
+                await asyncio.sleep(0)
+            elif operation == "cancel":
+                await _call(
+                    gateway,
+                    ("cancel", "cancel_turn", "stop"),
+                    {"session_id": session_id, "clear": False, "reason": "property-test"},
+                    required=False,
+            ignore_errors=True,
+                )
+            elif operation == "idle":
+                await _call(
+                    gateway,
+                    ("suspend", "idle_timeout", "handle_idle_timeout"),
+                    {"session_id": session_id, "reason": "idle-timeout"},
+                    required=False,
+            ignore_errors=True,
+                )
+            elif operation == "resume":
+                await _call(
+                    gateway,
+                    ("resume_session", "resume"),
+                    {"session_id": session_id, "project": project, "sink": SimpleNamespace()},
+                    required=False,
+            ignore_errors=True,
+                )
+            elif operation == "close":
+                await _call(
+                    gateway,
+                    ("close_session", "close"),
+                    {"session_id": session_id, "clear": False, "reason": "property-test"},
+                    required=False,
+            ignore_errors=True,
+                )
+            else:
+                await _call(
+                    gateway,
+                    ("child_exit", "handle_child_exit", "process_exited"),
+                    {"session_id": session_id, "returncode": 1},
+                    required=False,
+            ignore_errors=True,
+                )
+            assert backend.max_active_turns &lt;= 1
+&gt;           assert backend.max_live_children &lt;= 2
+E           assert 3 &lt;= 2
+E            +  where 3 = &lt;test_agent_gateway_exclusivity._BlockingBackend object at 0x74188e53fb60&gt;.max_live_children
+E           Failing test case: test_property_a5_session_exclusivity(
+E               operations=['start', 'idle', 'resume', 'idle', 'start'],
+E           )
+E           
+E           You can reproduce this test case by temporarily adding @reproduce_failure('6.170.15', b'AAFBAAFBAwFBBAFBAwFBAAA=') as a decorator on your test function
+
+tests/properties/python/capme-agent-frontend/13.2/test_agent_gateway_exclusivity.py:412: AssertionError</failure></testcase><testcase classname="tests.properties.python.capme-agent-frontend.13.2.test_agent_gateway_exclusivity" name="test_property_a5_process_limit_refuses_extra_start" time="0.017" /><testcase classname="tests.properties.python.capme-agent-frontend.13.2.test_agent_gateway_exclusivity" name="test_property_a5_prompt_queue_is_fifo_and_has_five_waiting_slots" time="0.053" /></testsuite></testsuites>
