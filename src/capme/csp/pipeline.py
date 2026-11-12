@@ -78,6 +78,7 @@ class ProposalRecord:
     classification: RiskClassification
     allowed_surfaces: list[Any]
     status: ProposalStatus = ProposalStatus.AWAITING
+    agent_session_id: str | None = None  # set for agent proposals (message_id is then null)
 
 
 @dataclass
@@ -85,6 +86,9 @@ class _Failure:
     llm: bool
     reason: str
     kind: SystemErrorKind = SystemErrorKind.PARSE_FAILURE
+    retryable: bool = True
+    retry_after: float | None = None
+    code: str | None = None
 
 
 @dataclass
@@ -183,6 +187,13 @@ class CspPipeline:
         for attempt in range(MAX_RETRIES + 1):  # one try and two retries (Req 2.9)
             csp = await self._attempt(turn, messages, concepts, attempt)
             if csp is None:
+                last_failure = turn.last
+                if last_failure is not None and last_failure.llm:
+                    if not last_failure.retryable:  # e.g. LLM_AUTH_FAILED (Req 5.8)
+                        await self._notice(session_id, last_failure.code or LLM_UNAVAILABLE, "")
+                        return
+                    if last_failure.retry_after and attempt < MAX_RETRIES:  # Req 5.9
+                        await asyncio.sleep(last_failure.retry_after)
                 continue
             csp, classification = await self._enricher.enrich(csp)
             await self._release(turn, csp)
@@ -239,7 +250,13 @@ class CspPipeline:
             if isinstance(result, ValidationFailure):
                 raise _Invalid(result)
         except (LLMProviderError, TokenTimeout) as exc:
-            turn.last = _Failure(llm=True, reason=str(exc))
+            turn.last = _Failure(
+                llm=True,
+                reason=str(exc),
+                retryable=getattr(exc, "retryable", True),
+                retry_after=getattr(exc, "retry_after", None),
+                code=getattr(exc, "code", None),
+            )
             self._log_failure(turn, turn.last.reason, attempt)
             return None
         except _Invalid as exc:

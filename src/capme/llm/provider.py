@@ -32,7 +32,24 @@ class LLMRequest(BaseModel):
 
 
 class LLMProviderError(Exception):
-    """A provider request failed. The message never contains a secret value."""
+    """A provider request failed. The message never contains a secret value.
+
+    ``retryable`` is False for failures a retry cannot fix (authentication). ``retry_after`` is
+    the minimum wait in seconds the service asked for. ``code`` is a Notice code, if any.
+    """
+
+    def __init__(
+        self,
+        message: str = "",
+        *,
+        retryable: bool = True,
+        retry_after: float | None = None,
+        code: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.retryable = retryable
+        self.retry_after = retry_after
+        self.code = code
 
 
 class LLMProvider(Protocol):
@@ -46,11 +63,20 @@ class LLMProvider(Protocol):
 
 
 ANTHROPIC = "anthropic"
+MUSE = "muse"
 
 
 def get_provider(settings: Settings) -> LLMProvider:
     """``AnthropicProvider`` unless another provider is named (Req 2.2)."""
     name = (settings.llm_provider or ANTHROPIC).strip().lower()
+    if name == MUSE:
+        from capme.llm.muse_provider import MuseProvider, load_muse_key
+
+        if not settings.llm_model:
+            raise ConfigError("CAPME_LLM_MODEL is not set")
+        return MuseProvider(
+            load_muse_key(), settings.llm_model, max_tokens=settings.llm_max_tokens
+        )
     if name != ANTHROPIC:
         raise ConfigError(f"unsupported CAPME_LLM_PROVIDER {settings.llm_provider!r}")
     if settings.anthropic_api_key is None:

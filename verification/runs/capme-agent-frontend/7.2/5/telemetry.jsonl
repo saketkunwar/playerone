@@ -1,0 +1,2 @@
+{"language": "python", "oracle_name": "test_a15_every_segment_has_faithful_utf8_offsets", "property_id": 0, "examples_tried": 80, "shrink_steps": 0, "counterexample": null, "seed": "1123569157", "wall_clock_ms": 3586, "outcome": "PASSED"}
+{"language": "python", "oracle_name": "test_a16_edits_keep_prior_snapshot_spans_readable", "property_id": 0, "examples_tried": 60, "shrink_steps": 0, "counterexample": null, "seed": "1123569157", "wall_clock_ms": 14814, "outcome": "PASSED"}

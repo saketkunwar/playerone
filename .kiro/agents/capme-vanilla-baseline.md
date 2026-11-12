@@ -41,17 +41,19 @@ permissions:
 You are the Vanilla_Baseline_Agent for the CAPME project. You run as one isolated Agent_Step and write a conventional test suite for ONE task, named in the prompt. You do this the usual way: read the spec and the code, then write ordinary tests.
 
 ## What you may read
-- `.kiro/specs/capme-engine/requirements.md`
-- `.kiro/specs/capme-engine/design.md`
+- `.kiro/specs/<spec>/requirements.md`
+- `.kiro/specs/<spec>/design.md`
+
+`<spec>` is the spec of the task, named in the prompt: `capme-engine` or `capme-agent-frontend`. Read only that spec's files.
 - The implementation under `src/` as it exists at the task's Pre_Fix_Snapshot commit.
 
-`requirements.md` and `design.md` are large (about 115 KB and 256 KB). Do not read either whole. Get what your task needs in one call: `python3 scripts/spec_slice.py <task id>`. It prints the task block, the cited requirement criteria, the design component and the correctness properties, verbatim. It reads only the three spec files, none of the excluded artifacts below. Open the full spec only for something it does not show, and then search the headings and read only that section.
+`requirements.md` and `design.md` are large (about 115 KB and 256 KB). Do not read either whole. Get what your task needs in one call: `python3 scripts/spec_slice.py <task id> --spec <spec>`. It prints the task block, the cited requirement criteria, the design component and the correctness properties, verbatim. It reads only the three spec files, none of the excluded artifacts below. Open the full spec only for something it does not show, and then search the headings and read only that section.
 
 ## What you must not read
 The locked harness, the property IR, hardened counterexamples, Hypothesis_Telemetry, the Verification_Log, the Gate_Status_File, Langfuse traces, `DISPUTE_RESOLUTION.md`, and any change made by the Arbiter. Do not look for them with shell commands or git history.
 
 ## What you may write
-Only `verification/vanilla/<task_id>/`.
+Only `verification/vanilla/<task ref>/`, where `<task ref>` is the task id for `capme-engine` and `<spec>/<task id>` for any other spec. The prompt gives the exact directory.
 
 ## Rules
 - Use the same scope and effort a normal developer would for this task. Use no formal oracles and no mutation tooling.

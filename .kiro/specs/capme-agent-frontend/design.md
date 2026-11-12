@@ -20,7 +20,7 @@ From the spike (`acp-spike.md`, kiro-cli 3.1.0, one run):
 
 From the Meta Model API check (2026-11-11): `GET https://api.meta.ai/v1/models` returns 200 with `providers.meta.api_key` and 401 with `access_token`. Meta documents Anthropic-SDK compatibility at `https://api.meta.ai`. Streaming through that path is NOT YET MEASURED.
 
-NOT YET VERIFIED and handled by the first tasks of the relevant waves: `session/load` replay marking, `session/cancel` behaviour, shell command permission requests, `mcpServers` in `session/new`, whether MCP tool output appears in `tool_call_update`, `systemd-run --scope` keeping stdio pipes, Muse streaming.
+Settled by task 2.1 and 2.2 (2026-11-12, kiro-cli 3.2.1; results in `acp-spike.md`): `session/load` replay marking, `session/cancel` behaviour, shell command permission requests, `mcpServers` in `session/new`, MCP tool output in `tool_call_update`, `systemd-run --scope` keeping stdio pipes, Muse streaming. Still NOT verified: Muse 403/429/5xx behaviour, and whether the unmarked `session_info_update` during a replay repeats earlier credits.
 
 ### Key design decisions
 
@@ -289,7 +289,7 @@ def kiro_argv(project: Project, kiro_bin: str) -> list[str]:
     return argv
 ```
 
-`trusted_tools` entries are validated against `tool_table.READ_ONLY_TOOLS` when the Project is saved (Req 3.4). The table is a frozenset in code: the three Span_Tool tool names as Kiro exposes MCP tools (`@capme-sources/list_sources`, `@capme-sources/search_sources`, `@capme-sources/read_span`; the exact naming is checked by the first Kiro task) plus Kiro's built-in read tool if its name is confirmed read-only by that task. The `--trust-tools` value syntax (comma-separated) is checked in the same task.
+`trusted_tools` entries are validated against `tool_table.READ_ONLY_TOOLS` when the Project is saved (Req 3.4). The table is a frozenset in code: the three Span_Tool tool names as Kiro exposes MCP tools (`@capme-sources/list_sources`, `@capme-sources/search_sources`, `@capme-sources/read_span`; the exact naming is checked by the first Kiro task) plus Kiro's built-in read tool if its name is confirmed read-only by that task. Task 2.1 found: an MCP tool is trusted as `@<server>/<tool>` (`--trust-tools=@probe/probe_echo` ran without a permission request; the `mcp_<server>_<tool>` spelling hung); `--trust-tools` is documented as v2-engine-only, so `kiro_argv` pins `--agent-engine` explicitly and the `rawInput` shapes differ between engines. In-workspace reads need no trust and never ask; reads outside the workspace ask with `consent.capability: "fs_read"`.
 
 **Process wrapper (`process.py`).**
 
@@ -311,7 +311,7 @@ proc = await asyncio.create_subprocess_exec(*cmd, cwd=project.root, env=scrubbed
 
 1. `initialize {protocolVersion: 1, clientCapabilities: {fs: {readTextFile: false, writeTextFile: false}, terminal: false}}`, timeout 30 s (Req 3.6, 3.7).
 2. `session/new {cwd: project.root, mcpServers: [span_tool_server(project, sink_path)]}`, timeout 60 s; or `session/load {sessionId, cwd, mcpServers}` for resume (Req 4.7, 13.1).
-3. If `project.kiro_mode` differs from the current mode, set it with `session/set_mode {sessionId, modeId}`; if the method is not supported, fall back to `session/set_config_option {sessionId, configId: "mode", value}`. Which of the two kiro-cli 3.1.0 accepts is checked by the first Kiro task. A mode not in the advertised `modes.availableModes` is rejected before sending (Req 4.3).
+3. If `project.kiro_mode` differs from the current mode, set it with `session/set_mode {sessionId, modeId}`; if the method is not supported, fall back to `session/set_config_option {sessionId, configId: "mode", value}`. kiro-cli 3.2.1 accepts both (task 2.1); use `session/set_mode` and confirm with the `config_option_update` that follows. The agent does not reject an unknown mode (it falls back to `vibe`), so the check against `modes.availableModes` is the only guard. A mode not in the advertised `modes.availableModes` is rejected before sending (Req 4.3).
 
 Auth failure detection (Req 3.8): an `initialize` or `session/new` error whose message or `data` mentions authentication, or `kiro-cli whoami` exiting non-zero (run by the Doctor and on first failure), maps to AGENT_UNAVAILABLE with the hint `kiro-cli login`.
 
@@ -329,7 +329,7 @@ Auth failure detection (Req 3.8): an `initialize` or `session/new` error whose m
 | `session/request_permission` request | PERMISSION_REQUEST |
 | anything else, including updates marked as replay during `session/load` | RAW (replayed messages are not appended to any Turn_Record, Req 4.7) |
 
-Replay detection: during `session/load`, every update before the `session/load` response is treated as replay. Kiro also advertises `replayMarking`; if replayed updates carry a marker, the mapper uses it instead. The first Kiro task records which applies.
+Replay detection (settled by task 2.1): replayed `user_message_chunk`, `agent_message_chunk`, `tool_call`, `tool_call_update` and turn-boundary `session_info_update` carry `_meta.kiro.replay: true`; the mapper treats an update as replay when it is marked, and ignores unmarked `config_option_update`, `available_commands_update` and `session_info_update` that arrive before the `session/load` response. Four updates arrived after the response, so "before the response" alone is not enough. Credits are counted only from unmarked updates after the response.
 
 **Stall timer (Req 3.14).** Reset on every stdout line. When it fires during a turn and the session is not WAITING_ON_USER, the gateway sets STALLED and sends AGENT_STALLED.
 
@@ -755,6 +755,8 @@ class MuseProvider(LLMProvider):
 The key is added to the redaction set at startup, before any request (Req 5.10).
 
 If the first Muse task finds that streaming through the Messages path does not work, the fallback is an `openai.AsyncOpenAI(base_url="https://api.meta.ai/v1")` Chat Completions streaming implementation behind the same class; the requirement does not change.
+
+Task 2.2 result (2026-11-12): streaming through the Messages path works with `anthropic` 0.104.1 at `https://api.meta.ai`, model `muse-spark-1.3`; the fallback is not needed. Time to first token was 2.1 s (one sample). `usage.input_tokens` and `usage.output_tokens` are present on the final message, and `output_tokens` includes hidden reasoning tokens that are not delivered (106 to 148 for a one-word reply), so Budget accounting counts them. `max_tokens` must be generous: with 32 the reply came back empty with `stop_reason: max_tokens`. A bad key gives `AuthenticationError`, HTTP 401, no `Retry-After`. 403, 429 and 5xx were not triggered.
 
 ### A20. Direct_Backend
 

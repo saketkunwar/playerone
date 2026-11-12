@@ -89,4 +89,4 @@ def test_cli_sync(tmp_path: Path) -> None:
     md.write_text(SAMPLE)
     out = tmp_path / "o.json"
     assert main(["sync", str(md), "--out", str(out)]) == 0
-    assert json.loads(out.read_text())["version"] == 1
+    assert json.loads(out.read_text())["version"] == 2

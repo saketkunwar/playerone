@@ -32,7 +32,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from capme_verification import snapshots
+from capme_verification import snapshots, specs
 from capme_verification.config import SettingsError, VerificationSettings, load_settings
 from capme_verification.harness.runner import clean_env, seed_for
 from capme_verification.log import writer
@@ -332,7 +332,8 @@ def log_event(repo: Path, settings: VerificationSettings, rep: Report) -> str | 
     from capme_verification import hook  # late: hook imports a lot
 
     try:
-        entry = load_registry(repo / hook.REGISTRY_PATH).lookup(rep.task_id)
+        spec, bare = specs.split_ref(rep.task_id)
+        entry = load_registry(repo / hook.REGISTRY_PATH, spec).lookup(bare)
     except Exception:  # noqa: BLE001 - a missing registry only costs the title
         entry = None
     t = rep.tally

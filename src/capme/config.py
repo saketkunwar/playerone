@@ -19,6 +19,9 @@ from capme.security.redact import RedactionConfigError, validate_secret_values
 
 MIN_TOKEN_LENGTH = 32
 DEFAULT_SECRETS_FILE = "config/secrets.env"
+# Single source of the Muse defaults (design A19, Req 5.7); the provider imports these.
+DEFAULT_MUSE_BASE_URL = "https://api.meta.ai"
+DEFAULT_MUSE_AUTH_FILE = "~/.config/muse/auth.json"
 SECRET_KEYS = (
     "CAPME_BEARER_TOKEN",
     "ANTHROPIC_API_KEY",
@@ -185,3 +188,189 @@ def load_settings(
     except RedactionConfigError as exc:
         raise ConfigError(str(exc)) from None
     return settings
+
+
+# ---------------------------------------------------------------------------
+# Agent front end sections (capme-agent-frontend A23; Req 23.1 to 23.4)
+# ---------------------------------------------------------------------------
+
+import re  # noqa: E402
+import tomllib  # noqa: E402
+from typing import Annotated, Any  # noqa: E402
+
+from pydantic import Field, ValidationError, field_validator  # noqa: E402
+
+_SIZE_RE = re.compile(r"^(\d+)([KMGT]?)$")
+_SIZE_UNITS = {"": 1, "K": 1024, "M": 1024**2, "G": 1024**3, "T": 1024**4}
+
+
+def parse_size(value: str) -> int:
+    """Parse ``"2G"``, ``"512M"``, ``"20M"`` or a plain byte count into bytes."""
+    m = _SIZE_RE.match(value.strip().upper())
+    if m is None:
+        raise ValueError("size must look like 512M, 2G or a byte count")
+    return int(m.group(1)) * _SIZE_UNITS[m.group(2)]
+
+
+def _size_field(value: object, lo: int, hi: int) -> str:
+    if not isinstance(value, str):
+        raise ValueError("size must be a string such as '2G'")
+    n = parse_size(value)
+    if not lo <= n <= hi:
+        raise ValueError(f"size must be between {lo} and {hi} bytes")
+    return value
+
+
+_MIB = 1024**2
+_GIB = 1024**3
+
+
+class AgentSection(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kiro_bin: str = Field(default="kiro-cli", min_length=1)
+    default_mode: str = "vibe"
+    idle_timeout_min: int = Field(default=15, ge=1, le=240)
+    stall_timeout_s: int = Field(default=300, ge=30, le=3600)
+    max_hold_min: int = Field(default=30, ge=1, le=240)
+    prompt_queue_max: int = Field(default=5, ge=5, le=5)
+    presenter: Literal["always", "on_demand"] = "always"
+    presenter_provider: Literal["muse", "anthropic"] = "muse"
+    on_ungated: Literal["suspend", "alert"] = "suspend"
+
+
+class MuseSection(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    auth_file: str = Field(default=DEFAULT_MUSE_AUTH_FILE, min_length=1)
+    base_url: str = Field(default=DEFAULT_MUSE_BASE_URL, min_length=1)
+    model: str = Field(default="muse-spark-1.3", min_length=1)
+
+
+class BudgetsSection(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kiro_credits_per_day: Annotated[float, Field(gt=0, le=1_000_000)] | Literal["unlimited"] = 50.0
+    muse_tokens_per_day: Annotated[int, Field(ge=1, le=10**10)] | Literal["unlimited"] = 2_000_000
+
+
+class LimitsSection(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    max_agent_processes: int = Field(default=2, ge=1, le=4)
+    agent_memory_max: str = "2G"
+    check_memory_max: str = "4G"
+    memory_floor: str = "2G"
+    source_file_max: str = "20M"
+    project_source_max: str = "2G"
+    worktree_file_limit: int = Field(default=20000, ge=1, le=10_000_000)
+    worktree_byte_limit: str = "512M"
+
+    @field_validator("agent_memory_max", "check_memory_max")
+    @classmethod
+    def _mem(cls, v: object) -> str:
+        return _size_field(v, 256 * _MIB, 64 * _GIB)
+
+    @field_validator("memory_floor")
+    @classmethod
+    def _floor(cls, v: object) -> str:
+        return _size_field(v, 256 * _MIB, 64 * _GIB)
+
+    @field_validator("source_file_max")
+    @classmethod
+    def _src(cls, v: object) -> str:
+        return _size_field(v, 1024, 1 * _GIB)
+
+    @field_validator("project_source_max")
+    @classmethod
+    def _proj(cls, v: object) -> str:
+        return _size_field(v, _MIB, 1024 * _GIB)
+
+    @field_validator("worktree_byte_limit")
+    @classmethod
+    def _wt(cls, v: object) -> str:
+        return _size_field(v, _MIB, 1024 * _GIB)
+
+
+class FrontendConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    agent: AgentSection = AgentSection()
+    muse: MuseSection = MuseSection()
+    budgets: BudgetsSection = BudgetsSection()
+    limits: LimitsSection = LimitsSection()
+
+
+FRONTEND_SECTIONS = ("agent", "muse", "budgets", "limits")
+
+
+def _key_lines(text: str) -> dict[tuple[str, str], int]:
+    """Map (section, key) to the 1-based line of its ``key =`` occurrence."""
+    out: dict[tuple[str, str], int] = {}
+    section = ""
+    for no, raw in enumerate(text.splitlines(), start=1):
+        line = raw.strip()
+        if line.startswith("[") and not line.startswith("[["):
+            section = line.split("]", 1)[0].lstrip("[").strip()
+            out.setdefault((section, ""), no)
+        elif "=" in line and not line.startswith("#"):
+            key = line.split("=", 1)[0].strip().strip('"')
+            out.setdefault((section, key), no)
+    return out
+
+
+def _fmt(path: str, key: str, line: int | None, why: str) -> ConfigError:
+    where = f"line {line}" if line is not None else "line unknown"
+    return ConfigError(f"{path}: key '{key}' ({where}): {why}")
+
+
+MUSE_ENV_OVERRIDES = (("CAPME_MUSE_AUTH_FILE", "auth_file"), ("CAPME_MUSE_BASE_URL", "base_url"))
+
+
+def load_frontend_config(path: Path, environ: Mapping[str, str] | None = None) -> FrontendConfig:
+    """Read ``[agent]``, ``[muse]``, ``[budgets]``, ``[limits]`` from ``path``.
+
+    The environment variables ``CAPME_MUSE_AUTH_FILE`` and ``CAPME_MUSE_BASE_URL``, when set and
+    non-empty, override ``[muse].auth_file`` and ``[muse].base_url`` (Req 5.4, 5.7).
+
+    A missing file gives the defaults. Unknown keys, unknown sections among the
+    four, and out-of-range values raise ``ConfigError`` naming key and line.
+    Other top-level tables are left to the engine loader.
+    """
+    env_vars: Mapping[str, str] = os.environ if environ is None else environ
+    overrides = {key: env_vars[var] for var, key in MUSE_ENV_OVERRIDES if env_vars.get(var)}
+    if not path.exists():
+        return FrontendConfig(muse=MuseSection(**overrides)) if overrides else FrontendConfig()
+    text = path.read_text(encoding="utf-8")
+    name = str(path)
+    try:
+        data: dict[str, Any] = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        m = re.search(r"line (\d+)", str(exc))
+        raise ConfigError(
+            f"{name}: key '(syntax)' (line {m.group(1) if m else 'unknown'}): invalid TOML"
+        ) from exc
+    lines = _key_lines(text)
+    picked: dict[str, Any] = {}
+    for sec in FRONTEND_SECTIONS:
+        if sec not in data:
+            continue
+        if not isinstance(data[sec], dict):
+            raise _fmt(name, sec, lines.get((sec, "")), "must be a table")
+        picked[sec] = data[sec]
+    if overrides:
+        picked["muse"] = {**picked.get("muse", {}), **overrides}
+    try:
+        return FrontendConfig.model_validate(picked)
+    except ValidationError as exc:
+        err = exc.errors()[0]
+        loc = [str(p) for p in err["loc"]]
+        sec = loc[0]
+        key = loc[1] if len(loc) > 1 else ""
+        full = f"{sec}.{key}" if key else sec
+        line = lines.get((sec, key)) or lines.get((sec, ""))
+        if err["type"] == "extra_forbidden":
+            why = "unknown key"
+        else:
+            why = str(err["msg"])
+        raise _fmt(name, full, line, why) from None

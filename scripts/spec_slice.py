@@ -16,6 +16,7 @@ Python 3 standard library only, so it runs the same from the IDE terminal and fr
 Examples (run from the repository root):
   python3 scripts/spec_slice.py 12.2
   python3 scripts/spec_slice.py 12.1 --out .kiro/spec-slices/12.1.md
+  python3 scripts/spec_slice.py 5.2 --spec capme-agent-frontend --out .kiro/spec-slices/capme-agent-frontend/5.2.md
   python3 scripts/spec_slice.py --req 24.37 --req 26.2
   python3 scripts/spec_slice.py --design 11 --property 15
   python3 scripts/spec_slice.py 12.2 --amendment      # also print Design Amendment A
@@ -28,7 +29,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_SPEC = ROOT / ".kiro" / "specs" / "capme-engine"
+DEFAULT_SPEC_NAME = "capme-engine"
+DEFAULT_SPEC = ROOT / ".kiro" / "specs" / DEFAULT_SPEC_NAME
 
 TASK_RE = re.compile(r"^(\s*)- \[.\]\*? (\d+(?:\.\d+)*)\.? (.*)$")
 REQ_HEAD_RE = re.compile(r"^### Requirement (\d+):")
@@ -223,7 +225,9 @@ def main():
     ap.add_argument("--full-req", action="store_true", help="print whole requirement sections, not only cited criteria")
     ap.add_argument("--no-design", action="store_true", help="skip design components and properties")
     ap.add_argument("--amendment", action="store_true", help="also print Design Amendment A")
-    ap.add_argument("--spec-dir", default=str(DEFAULT_SPEC), help="folder holding the three spec files")
+    ap.add_argument("--spec", default=DEFAULT_SPEC_NAME, metavar="NAME",
+                    help="spec name under .kiro/specs/ (default: %(default)s)")
+    ap.add_argument("--spec-dir", default=None, help="folder holding the three spec files (overrides --spec)")
     ap.add_argument("--out", help="write to this file instead of stdout")
     ap.add_argument("--warn-chars", type=int, default=40000, help="warn on stderr above this many characters")
     args = ap.parse_args()
@@ -231,9 +235,19 @@ def main():
     if not (args.task or args.req or args.design or args.property):
         ap.error("give a task id, or at least one of --req, --design, --property")
 
-    spec = Path(args.spec_dir)
-    req_lines = read_lines(spec / "requirements.md")
-    design_lines = read_lines(spec / "design.md")
+    if args.spec_dir:
+        spec = Path(args.spec_dir)
+    else:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.spec):
+            print(f"error: bad spec name {args.spec!r}", file=sys.stderr)
+            return 2
+        spec = ROOT / ".kiro" / "specs" / args.spec
+    try:
+        req_lines = read_lines(spec / "requirements.md")
+        design_lines = read_lines(spec / "design.md")
+    except NotFound as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     parts = []   # (label, text)
     sizes = []   # (label, chars)
 

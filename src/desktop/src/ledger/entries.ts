@@ -3,10 +3,20 @@
 export type LedgerStatus = "PINNED_UNRESOLVED" | "RESOLVED" | "SUPERSEDED" | "DECLINED";
 const STATUSES: readonly string[] = ["PINNED_UNRESOLVED", "RESOLVED", "SUPERSEDED", "DECLINED"];
 
+export type DeferReason =
+  | "USER_PIN"
+  | "HIGH_CRITICAL_DEFERRED"
+  | "APPROVAL_TIMEOUT"
+  | "GATE_UNAVAILABLE"
+  | "CALIBRATION_QUESTION"
+  | "UNGATED_ACTION";
+
 export interface LedgerEntryView {
   entry_id: string;
   message_id: string | null;
   proposal_id: string | null;
+  /** Set for agent entries, whose message_id and csp_ref are null. */
+  agent_session_id: string | null;
   bluf_headline: string;
   status: LedgerStatus;
   defer_reason: string | null;
@@ -29,6 +39,7 @@ export function parseLedgerEntry(raw: unknown): LedgerEntryView | null {
     entry_id: entryId,
     message_id: str(r["message_id"]),
     proposal_id: str(r["proposal_id"]),
+    agent_session_id: str(r["agent_session_id"]),
     bluf_headline: str(r["bluf_headline"]) ?? "",
     status: status as LedgerStatus,
     defer_reason: str(r["defer_reason"]),

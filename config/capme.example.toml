@@ -1,0 +1,36 @@
+# CAPME example configuration. Copy to config/capme.toml.
+# Secrets are never stored here: use environment variables or config/secrets.env.
+# Unknown keys and out-of-range values stop startup and name the key and line.
+
+[agent]
+kiro_bin = "kiro-cli"          # non-empty command name or path
+default_mode = "vibe"          # default mode for new Projects
+idle_timeout_min = 15          # default 15, range 1..240
+stall_timeout_s = 300          # default 300, range 30..3600
+max_hold_min = 30              # default 30, range 1..240
+prompt_queue_max = 5           # fixed by Req 4.4: must equal 5
+presenter = "always"           # default always; always | on_demand
+presenter_provider = "muse"    # default muse; muse | anthropic
+on_ungated = "suspend"         # default suspend; suspend | alert
+
+[muse]
+# The key itself is read from the file named here or from the environment, never from this file.
+auth_file = "~/.config/muse/auth.json"   # env override CAPME_MUSE_AUTH_FILE
+base_url = "https://api.meta.ai"         # env override CAPME_MUSE_BASE_URL
+model = "muse-spark-1.3"                 # non-empty
+
+[budgets]
+# TOML has no null: write "unlimited" for no limit.
+kiro_credits_per_day = 50.0    # default 50.0, range >0..1000000 or "unlimited"
+muse_tokens_per_day = 2000000  # default 2000000, range 1..10000000000 or "unlimited"
+
+[limits]
+# Sizes: integer with optional K, M, G or T suffix.
+max_agent_processes = 2        # default 2, range 1..4
+agent_memory_max = "2G"        # default 2G, range 256M..64G
+check_memory_max = "4G"        # default 4G, range 256M..64G
+memory_floor = "2G"            # default 2G, range 256M..64G
+source_file_max = "20M"        # default 20M, range 1K..1G
+project_source_max = "2G"      # default 2G, range 1M..1024G
+worktree_file_limit = 20000    # default 20000, range 1..10000000
+worktree_byte_limit = "512M"   # default 512M, range 1M..1024G

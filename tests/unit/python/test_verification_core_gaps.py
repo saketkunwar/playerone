@@ -67,8 +67,8 @@ def post(repo: Path, task_id: str) -> int:
 
 def gate(repo: Path) -> dict[str, dict[str, object]]:
     data = json.loads((repo / "verification" / "gate_status.json").read_text())
-    tasks: dict[str, dict[str, object]] = data["tasks"]
-    return tasks
+    # v2 keys are "<spec>/<id>"; these engine tests index by bare id
+    return {k.removeprefix("capme-engine/"): v for k, v in data["tasks"].items()}
 
 
 # ---- registry misses (Req 24.13)

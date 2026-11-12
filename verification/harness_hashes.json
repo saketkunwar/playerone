@@ -1,54 +1,54 @@
 {
-  "4.2": [
+  "capme-engine/4.2": [
     {
       "path": "tests/properties/python/4.2/test_task_4_2.py",
       "sha256": "69f6eba67c47752d85c71ed9eb4a23c7a0af9b7fc52def78411515f2f12d025c"
     }
   ],
   "_shared": [],
-  "6.2": [
+  "capme-engine/6.2": [
     {
       "path": "tests/properties/python/6.2/test_task_6_2.py",
       "sha256": "5af8e3692cb33fed138db6fc869f2b5d8b235fa2f664aebbe8cf496a17f3541c"
     }
   ],
-  "8.2": [
+  "capme-engine/8.2": [
     {
       "path": "tests/properties/python/8.2/test_task_8_2.py",
       "sha256": "ec4cd43c4ec4f2928dd4016dbf6609e175410fdfb1e10afd85383892d8540d5a"
     }
   ],
-  "10.2": [
+  "capme-engine/10.2": [
     {
       "path": "tests/properties/python/10.2/test_task_10_2.py",
       "sha256": "7f54d745e7f8e372c3999a7893bb4eec902ee318400b305389be085fb754d098"
     }
   ],
-  "11.2": [
+  "capme-engine/11.2": [
     {
       "path": "tests/properties/python/11.2/test_task_11_2.py",
       "sha256": "a0a9a5d5a8342f0185d655c89167dac4703ca5bf6faf6ff94d9c82723dd8351c"
     }
   ],
-  "12.2": [
+  "capme-engine/12.2": [
     {
       "path": "tests/properties/python/12.2/test_allen_verifier_properties.py",
       "sha256": "bbba37ecad0822029257182b6a6163e506652ea79123a1f84fd72ce882b1ebfa"
     }
   ],
-  "13.2": [
+  "capme-engine/13.2": [
     {
       "path": "tests/properties/python/13.2/test_mutation_risk_gate_properties.py",
       "sha256": "ea23e17ab527f2153cbdd99e0e0849613ed9378d2433776b8311e8d9b4ed96b9"
     }
   ],
-  "14.2": [
+  "capme-engine/14.2": [
     {
       "path": "tests/properties/python/14.2/test_continuity_ledger.py",
       "sha256": "552513086008981affbac129a77b3210be56f66f4322ce8db32fd60e7983b3ad"
     }
   ],
-  "16.4": [
+  "capme-engine/16.4": [
     {
       "path": "tests/properties/desktop/16.4/_telemetry.ts",
       "sha256": "112035c07a86827bfc19442f66e2e71cc6a73ab048eeb9313d3f0dc07b824138"
@@ -66,19 +66,19 @@
       "sha256": "08a16631dc566bdfeb9cb6e7d10f10b9bd35efb06edb4374b329b2fa889f8692"
     }
   ],
-  "19.2": [
+  "capme-engine/19.2": [
     {
       "path": "tests/properties/python/19.2/test_voice_intent_resolver.py",
       "sha256": "ed7d73ce2c0b30572524bbeaabb2d7a49abeec4c6ff46d0eadf0c60a4c5baf7f"
     }
   ],
-  "20.2": [
+  "capme-engine/20.2": [
     {
       "path": "tests/properties/python/20.2/test_double_confirmation.py",
       "sha256": "bb5ee28390f11b4a8541d10612f147327ffa7dabb4d179575814120a04d3d038"
     }
   ],
-  "24.4": [
+  "capme-engine/24.4": [
     {
       "path": "tests/properties/android/24.4/ModeStatePrivacyPropertyTest.kt",
       "sha256": "f0ba25d9519be75ca3c32856e334ede7f6335612e64f656180974285e615a129"
@@ -88,7 +88,7 @@
       "sha256": "737911ca764ea922d78326e07aa1321854c55a7ca071cf7087a2f093c156a87f"
     }
   ],
-  "25.4": [
+  "capme-engine/25.4": [
     {
       "path": "tests/properties/android/25.4/DifferentialProperty22Test.kt",
       "sha256": "dfd80b6633c9ea48ad7eef84db8f20d47f58b938f84b5553aa0ecbd6950dd82d"
@@ -100,6 +100,24 @@
     {
       "path": "tests/properties/android/25.4/RenderingReflection.kt",
       "sha256": "01d0465a943b5e714bae3db31d2d8e12357ca7529745db63d9977bf971fe8d82"
+    }
+  ],
+  "capme-agent-frontend/5.2": [
+    {
+      "path": "tests/properties/python/capme-agent-frontend/5.2/test_muse_provider_properties.py",
+      "sha256": "c360bf0a61055c3f3ed38d7f10aef41149046b7affddeab1e9b3b129efb0bba0"
+    }
+  ],
+  "capme-agent-frontend/7.2": [
+    {
+      "path": "tests/properties/python/capme-agent-frontend/7.2/test_source_store_properties.py",
+      "sha256": "5d3ffa72d605e901077f0c9d3775911ab2aa0aea703c6c2097f1162e7c528637"
+    }
+  ],
+  "capme-agent-frontend/8.2": [
+    {
+      "path": "tests/properties/python/capme-agent-frontend/8.2/test_projects_properties.py",
+      "sha256": "13960852b58b9295679cb32e01a0c2789692037774bcc08411b101ed465de95e"
     }
   ]
 }

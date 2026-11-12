@@ -114,7 +114,7 @@ def run(repo: Path, task_id: str, ex: Recorder, i: int = 1) -> dict[str, object]
     (repo / "src" / "a.py").write_text(f"x = {i + 1}\n")
     assert hook.main(["post"], stdin_text=payload, repo=repo, env=ENV, executor=ex) == 0
     data = json.loads((repo / "verification" / "gate_status.json").read_text())
-    rec: dict[str, object] = data["tasks"][task_id]
+    rec: dict[str, object] = data["tasks"]["capme-engine/" + task_id]
     return rec
 
 
@@ -178,8 +178,8 @@ def test_out_of_scope_files_still_fail(
     (repo / "README.md").write_text("hi\n")
     assert hook.main(["post"], stdin_text=payload, repo=repo, env=ENV, executor=Recorder()) == 0
     data = json.loads((repo / "verification" / "gate_status.json").read_text())
-    assert data["tasks"]["1.2"]["status"] == "FAILED"
-    assert "README.md" in str(data["tasks"]["1.2"]["reason"])
+    assert data["tasks"]["capme-engine/1.2"]["status"] == "FAILED"
+    assert "README.md" in str(data["tasks"]["capme-engine/1.2"]["reason"])
 
 
 def test_harness_failures_still_reach_arbitrating(

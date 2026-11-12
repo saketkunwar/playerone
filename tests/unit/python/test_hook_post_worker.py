@@ -63,7 +63,7 @@ def main(mode: str, repo: Path, task_id: str, env: dict[str, str] = ENV) -> int:
 
 def record(repo: Path, task_id: str) -> dict[str, object]:
     data = json.loads((repo / "verification" / "gate_status.json").read_text())
-    rec: dict[str, object] = data["tasks"][task_id]
+    rec: dict[str, object] = data["tasks"]["capme-engine/" + task_id]
     return rec
 
 
@@ -99,7 +99,7 @@ def test_post_returns_at_once_and_worker_writes_final_status(
         elapsed = time.monotonic() - t0
         assert elapsed < 10
         data = json.loads((repo / "verification" / "gate_status.json").read_text())
-        rec = data["tasks"]["1.4"]
+        rec = data["tasks"]["capme-engine/1.4"]
         assert rec["status"] == "FAILED" and rec["reason"].startswith(hook.GATE_IN_PROGRESS)
         assert hook.live_worker(repo, "1.4") is not None
     finally:

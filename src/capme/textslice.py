@@ -4,7 +4,8 @@
 seconds, so each one runs as a background task and the socket's receive loop stays free to
 handle acks and ``mode.state``. With a ``ledger`` the Mutation_Risk_Gate, the Continuity_Ledger
 and the desk handlers are wired (``capme.deskhitl``); without one a proposal is not routed.
-Not wired here: source stores and history across turns.
+With a ``source_store`` the pipeline reads sources through its project-scoped view (text and
+voice share the pipeline). Not wired here: history across turns.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from capme.epistemic.derivation import CallsiteEntailment, SpanEntailmentClient
 from capme.ledger.ledger import ContinuityLedger
 from capme.llm.provider import LLMProvider
 from capme.sessions import SessionManager
+from capme.sources.store import LocalFileSourceStore
 
 if TYPE_CHECKING:
     from capme.voicewiring import VoiceTurns
@@ -96,6 +98,7 @@ def attach_text_slice(
     provider: LLMProvider,
     *,
     sources: SourceReader | None = None,
+    source_store: LocalFileSourceStore | None = None,
     entailment: SpanEntailmentClient | None = None,
     ledger: ContinuityLedger | None = None,
     voice: VoiceTurns | None = None,
@@ -104,11 +107,15 @@ def attach_text_slice(
     on_release: Callable[[CSP, UUID], Awaitable[None]] | None = desk.on_release if desk is not None else None
     if voice is not None:
         on_release = voice.chain_release(on_release)
+    # The project-scoped view serves the text path and, through the shared pipeline, the voice path.
+    if sources is None and source_store is not None:
+        sources = source_store.view
     pipeline = CspPipeline(
         provider=provider,
         bridge=bridge,
         sessions=sessions,
         sources=sources if sources is not None else NoSources(),
+        source_table=source_store.view.table if source_store is not None else (lambda: ()),
         enricher=CspEnricher(entailment if entailment is not None else CallsiteEntailment()),
         risk_gate=desk.gate if desk is not None else None,
         ledger=desk.gate_ledger if desk is not None else None,

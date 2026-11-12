@@ -44,6 +44,8 @@ REPO = Path(__file__).resolve().parents[3]
 DESKTOP = REPO / "src" / "desktop"
 TOKEN = "playwright-desk-token-" + "x" * 32
 HEADLINE = " ".join(["word"] * 14)
+#: Above websockets' own 10 s open_timeout, so its TimeoutError wins whenever it can be raised.
+WIRE_CONNECT_TIMEOUT_S = 20.0
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 PROPOSAL = {
     "target_resource": "prod/db",
@@ -209,11 +211,30 @@ class Wire:
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
-        self.ws: ClientConnection = connect(
-            f"wss://127.0.0.1:{server.port}/ws?client_id={uuid4()}&client_type={client_type}",
-            subprotocols=[f"capme.bearer.{TOKEN}"],  # type: ignore[list-item]
-            ssl=ctx,
-        )
+        url = f"wss://127.0.0.1:{server.port}/ws?client_id={uuid4()}&client_type={client_type}"
+        result: list[ClientConnection | BaseException] = []
+
+        def open_ws() -> None:
+            try:
+                result.append(connect(
+                    url,
+                    subprotocols=[f"capme.bearer.{TOKEN}"],  # type: ignore[list-item]
+                    ssl=ctx,
+                ))
+            except BaseException as exc:  # handed to the test thread below
+                result.append(exc)
+
+        # websockets' sync client can block forever after its own open_timeout over TLS: its
+        # cleanup cannot wake a receive thread blocked in SSLSocket.recv. Bound the wait so a
+        # missing handshake response fails the test instead of hanging it.
+        opener = threading.Thread(target=open_ws, daemon=True)
+        opener.start()
+        opener.join(WIRE_CONNECT_TIMEOUT_S)
+        if not result:
+            raise AssertionError(f"websocket handshake did not finish in {WIRE_CONNECT_TIMEOUT_S} s")
+        if isinstance(result[0], BaseException):
+            raise result[0]
+        self.ws: ClientConnection = result[0]
         self.until("mode.state")
 
     def send(self, type_: str, payload: dict[str, Any]) -> None:

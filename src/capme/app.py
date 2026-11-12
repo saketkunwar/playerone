@@ -27,6 +27,7 @@ from fastapi import FastAPI, WebSocket
 from fastapi.staticfiles import StaticFiles
 from starlette.types import ASGIApp
 
+from capme.agent.projects import ProjectService, ProjectStore, build_projects_router
 from capme.bridge.journal import Journal
 from capme.bridge.server import CapmeBridge
 from capme.ledger.ledger import ContinuityLedger
@@ -36,6 +37,7 @@ from capme.llm.provider import LLMProvider, get_provider
 from capme.rest import build_rest_router
 from capme.security.auth import WS_SUBPROTOCOL_PREFIX, BearerAuthMiddleware
 from capme.sessions import Clock, SessionManager
+from capme.sources.store import LocalFileSourceStore
 from capme.textslice import TextSlice, attach_text_slice
 from capme.voicewiring import VoiceTurns
 
@@ -58,6 +60,7 @@ class AppParts:
     settings: Settings
     text_slice: TextSlice | None = None
     voice: VoiceTurns | None = None
+    projects: ProjectService | None = None
 
 
 def _chosen_subprotocol(ws: WebSocket) -> str | None:
@@ -76,6 +79,7 @@ def build_app(
     tick_interval_s: float | None = DEFAULT_TICK_INTERVAL_S,
     provider: LLMProvider | None = None,
     static_dir: str | Path | None = None,
+    source_store: LocalFileSourceStore | None = None,
 ) -> AppParts:
     """Build the app. ``tick_interval_s=None`` disables the background maintenance loop."""
     cfg = settings if settings is not None else load_settings()
@@ -93,7 +97,13 @@ def build_app(
         llm = None
     if llm is not None:
         voice = VoiceTurns(bridge, cfg)
-        text_slice = attach_text_slice(bridge, sessions, llm, ledger=ledger, voice=voice)
+        text_slice = attach_text_slice(
+            bridge, sessions, llm, ledger=ledger, voice=voice, source_store=source_store
+        )
+    # Registered after the voice wiring: its connect hook awaits a store read, which must not
+    # delay binding the audio client's resolver.
+    project_store = ProjectStore(l3_path)
+    project_service = ProjectService(project_store, bridge)
 
     async def maintenance() -> None:
         assert tick_interval_s is not None
@@ -106,6 +116,8 @@ def build_app(
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        if source_store is not None:
+            await source_store.load_titles()
         task = asyncio.create_task(maintenance()) if tick_interval_s is not None else None
         try:
             yield
@@ -116,11 +128,13 @@ def build_app(
                     await task
             if text_slice is not None:
                 await text_slice.aclose()
+            await project_store.close()
             await ledger.close()
             await journal.close()
 
     app = FastAPI(title="CAPME", lifespan=lifespan)
     app.include_router(build_rest_router(bridge))
+    app.include_router(build_projects_router(project_service))
 
     @app.websocket("/ws")
     async def ws_endpoint(
@@ -158,6 +172,7 @@ def build_app(
         settings=cfg,
         text_slice=text_slice,
         voice=voice,
+        projects=project_service,
     )
 
 
@@ -169,6 +184,7 @@ def create_app(
     tick_interval_s: float | None = DEFAULT_TICK_INTERVAL_S,
     provider: LLMProvider | None = None,
     static_dir: str | Path | None = None,
+    source_store: LocalFileSourceStore | None = None,
 ) -> ASGIApp:
     """uvicorn factory entry point (``capme.app:create_app``)."""
     return build_app(
@@ -178,4 +194,5 @@ def create_app(
         tick_interval_s=tick_interval_s,
         provider=provider,
         static_dir=static_dir,
+        source_store=source_store,
     ).asgi

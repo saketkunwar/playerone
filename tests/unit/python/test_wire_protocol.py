@@ -439,7 +439,7 @@ def test_journal_uses_the_l3_tables_without_new_migrations(tmp_path: Path) -> No
     con = sqlite3.connect(tmp_path / "l3.db")
     try:
         versions = [r[0] for r in con.execute("SELECT version FROM schema_migrations")]
-        assert versions == [1]
+        assert versions == [1, 2]
         assert con.execute("SELECT count(*) FROM wire_journal").fetchone() == (1,)
     finally:
         con.close()

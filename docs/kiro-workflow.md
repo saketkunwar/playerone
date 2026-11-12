@@ -1004,3 +1004,140 @@ The vanilla suite for 25.4 had three failures (F34). This follow-up fixed them. 
 | F38 | **The fixtures are not covered by the hash lock.** `lock_harness('25.4')` hashes only the 25.4 harness directory. The fixtures sit in the 25.3 directory (decision 1B), so tampering with them is not detected by hashes. A Builder write there still fails the scope check (Req 24.40). | Open. Move the fixtures under 25.4, or lock 25.3 as well. |
 | F39 | **A viewport vanilla test can be unsatisfiable.** The agent wrote a scenario no implementation can pass. | Fixed. |
 | F40 | **`tasks.md` was edited outside the session at 15:47**: it unticked 25, 25.1, 25.8 and 26, added "Update 2026-11-09" notes, and broke four lines by gluing text on (lines 118, 374, 606 and 782 at the time). | I re-ticked the four items. The notes and glued lines are not mine and were left; `tier_registry.json` was re-synced by that edit. Not committed. |
+
+# capme-agent-frontend Wave 1: Foundations (2026-11-12)
+
+Status: **measured once.** First wave of the second spec (`.kiro/specs/capme-agent-frontend/`) through the multi-spec pipeline (frontend task 1). Wave 1 is tasks 4 to 9: configuration (4), Muse_Provider (5), migrations and engine model extensions (6), SourceStore (7), Projects (8) and the checkpoint (9). Tasks 5, 7 and 8 are Tier 2, each split into (a) locked tests by the Verifier, (b) the Builder's implementation, gated, and (c) vanilla tests. `<harness>/` below stands for the locked-harness directory, because the guard blocks its literal path.
+
+## W1.1 Summary
+
+| Item | Result |
+|---|---|
+| Ticked `[x]` | 4, 5 (5.1 to 5.3), 6, 7 (7.1 to 7.3), 8 (8.1 to 8.3), 9 |
+| Gate 5.2 | 3 FAILED (attempts 1 to 3, ARBITRATING), Arbiter TEST_UPDATED, then PASSED at attempts 4, 5 and 6 |
+| Gate 7.2 | 3 FAILED (attempts 1 to 3, ARBITRATING), Arbiter TEST_UPDATED, then PASSED at attempts 4 and 5 |
+| Gate 8.2 | PASSED at attempt 1; re-run PASSED at attempts 2 and 3 (3 after the checkpoint's test change) |
+| Locked harness tests in the gate (JUnit) | 5.2: 11, 7.2: 2, 8.2: 1 |
+| Vanilla suites | `verification/vanilla/capme-agent-frontend/{5.2,7.2,8.2}/`: 128, 24 and 27 tests; 3 of 3 runs green each; 8.2 once more after the checkpoint (27 passed) |
+| `mypy --strict src/capme src/capme_verification` | clean, 115 files |
+| `pytest tests -m "not tev1 and not kiro and not muse"` (Playwright excluded) | 1525 passed, 42 deselected (one run had a flaky failure, W1.6 F8) |
+| `pytest tests -m tev1` | 32 passed, then `tev1` unloaded (`"models":[]`) |
+| Playwright desk test | hang seen 1 in 12 on unmodified code and 3 in 31 on the working tree; after the test-only bound, 20 of 20 passed (W1.6 F6) |
+| Muse unit tests | 41 passed. **Live Muse tests (2 in `test_muse_facts.py`): NOT RUN**, because no key env var is set (`MODEL_API_KEY` and `CAPME_MUSE_AUTH_FILE` unset) |
+| Desktop `tsc`, `eslint`, `vitest` | clean, clean, 86 tests passed (15 files) |
+| Android `compileDebugKotlin`, `testDebugUnitTest` | BUILD SUCCESSFUL; 117 tests, 14 suites, 0 failures |
+| Cost and time per step | NOT YET MEASURED |
+
+| Run id | Shape | Outcome |
+|---|---|---|
+| `wf_8a16c867c7fe3224` | First Wave 1 run (Builder, Verifier, gates, Vanilla per task) | Stopped with 5.2 and then 7.2 in ARBITRATING (F1) |
+| (single agent) | 5.3 Vanilla run | Wrote the 5.2 vanilla suite; found the gaps in F3 and F4 |
+| (single agent) | 5.2 follow-up Builder run | Fixed the vanilla gaps in `src/` (F3, F4) |
+| (single agents) | Arbiter runs for 5.2 and 7.2 | TEST_UPDATED each (`DISPUTE_RESOLUTION.md`) |
+| (manual) | Gate reruns by the orchestrator | adapter `pre` then `post`; PASSED |
+| `wf_6e13c29538565a16` | Continuation plus the checkpoint (python, desktop/android, vanilla, regate, finish) | Completed; this section |
+
+The run ids of the single-agent launches, and which model actually ran in each, are NOT YET MEASURED: this step had only the step reports and the files on disk.
+
+## W1.2 Starting state
+
+- Wave 0 (tasks 1 to 3) ticked: the multi-spec pipeline (`src/capme_verification/specs.py`), the ACP and Muse facts (`acp-spike.md`, `muse_probe.py`, `kiro_acp_probe.py`), and the Wave 0 checkpoint.
+- The last commit is `c862378` (the spec itself). All of Wave 0 and Wave 1 is uncommitted (51 tracked files changed, plus new files; see W1.8).
+- Every `pre` printed "Tier_Registry is stale; run `tiers sync`". It was left alone: AGENTS.md lists the Tier_Registry as do-not-edit unless a task says so.
+
+## W1.3 Pre-launch fixes
+
+The fixes made before and between the two launches were not recorded in detail by the steps this section was written from. What is on disk: modified agent prompts (`.kiro/agents/capme-{arbiter,builder,vanilla-baseline,verifier-compiler}.md`), the workflow recipe (`.kiro/workflows/capme-tier2-feature.workflow.json`), `verification/pretooluse_guard.py`, `verification/README.md`, and backups `verification/{gate_status,harness_hashes}.json.v1.bak` from the move to multi-spec keys. The details of each change are NOT YET MEASURED (not reconstructed).
+
+## W1.4 Timeline
+
+Times are local, from the gate run directories (`verification/runs/capme-agent-frontend/<task>/<attempt>/`).
+
+| # | When | Where | What happened |
+|---|---|---|---|
+| 1 | before 09:49 | `wf_8a16c867c7fe3224` | Tasks 4 and 6, the 5.1 locked tests and the 5.2 Builder. The order and the times of these steps are NOT YET MEASURED (not reconstructed). |
+| 2 | 09:49 to 09:51 | gate 5.2 | Attempts 1 to 3 FAILED, 1 of 11 tests failing each time: `test_muse_provider_constructs_anthropic_compatible_client`. Third FAILED: ARBITRATING. |
+| 3 | 09:51 to 10:28 | Arbiter 5.2 | TEST_UPDATED: the test took the function-scoped `monkeypatch` fixture under `@given`, which Hypothesis rejects with `FailedHealthCheck` (the same fault as engine task 14.2). It now uses `pytest.MonkeyPatch.context()` per example. No assertion changed. |
+| 4 | 10:28, 10:38 | gate 5.2 | Attempts 4 and 5 PASSED (after re-lock). |
+| 5 | between | 5.3 Vanilla, then the 5.2 follow-up | Vanilla suite for 5.2 (128 tests) found two spec gaps the hardened harness passed (F3, F4). A follow-up Builder run fixed them in `src/`. |
+| 6 | 10:49 to 10:52 | gate 7.2 | Attempts 1 to 3 FAILED, both tests (A15, A16) failing with `FailedHealthCheck` (`tmp_path` under `@given`); telemetry `examples_tried: null`. ARBITRATING. |
+| 7 | 10:52 to 10:55 | Arbiter 7.2 | TEST_UPDATED: a fresh `tempfile.TemporaryDirectory` per example. The Arbiter re-locked with `lock_harness`. |
+| 8 | 10:55 | gate 7.2 | Attempt 4 PASSED. |
+| 9 | 11:03 | gate 8.2 | Attempt 1 PASSED. 8.3 vanilla suite: 27 tests. |
+| 10 | `wf_6e13c29538565a16`, checkpoint python | orchestrator step | 5 tests failed on the working tree (not on clean HEAD). Fixed: in `src/capme/app.py` the `ProjectService` is created after the voice wiring, because its `project.list` connect hook awaited a store read that delayed binding the voice resolver (4 voice-wiring tests). The `parts` fixture of `test_bridge_integration.py` drops the `project.list` hook, since those engine tests count journaled messages exactly (no assertion changed). The first run of the not-tev1 command, as specified, hit the 30-minute limit; with `not kiro and not muse` added it finished (the `kiro` tests start a real `kiro-cli acp`; not confirmed as the cause). The Playwright desk test hung 3 in 31 runs. |
+| 11 | checkpoint desktop/android | step | All checks exit 0. `HitlRequestAgentFieldsTest` (Kotest) found by Gradle: 2 tests (F5). |
+| 12 | checkpoint vanilla | step | 5.2, 7.2, 8.2 suites, 3 runs each, all green. The adapter's `vanilla` command still skips (`run_vanilla_baseline` and `hook backfill` are task 32.2), so `pytest` was run on each directory. |
+| 13 | 12:29 | regate step | Fresh `pre` then `post` for each: 5.2 attempt 6, 7.2 attempt 5, 8.2 attempt 2, all PASSED; 0 consecutive failures; none ARBITRATING. `verification_log.jsonl` grew from 609 to 623 lines. |
+| 14 | finish step | orchestrator | Desk hang investigated (F6), test-only bound added, 20 of 20 desk runs green. mypy clean; not-tev1 pytest 1525 passed (after one flaky run, F8). Gate 8.2 attempt 3 (13:16) PASSED; 8.2 vanilla 27 passed. Task 9 ticked. |
+
+## W1.5 Gaps found by the vanilla suites
+
+| Task | Criterion | Gap | Status |
+|---|---|---|---|
+| 5.2 | default `CAPME_MUSE_BASE_URL` (design A19) | The code used `https://api.llama.com/compat/v1`; design A19 says `https://api.meta.ai`. No hardened oracle checks the default (the Arbiter noted it but did not rule on it). | Fixed: `src/capme/config.py` and `config/capme.example.toml` now use `https://api.meta.ai`. |
+| 5.2 | `Retry-After` as an HTTP-date (RFC 9110) | Only delta-seconds were handled. | Fixed: `muse_provider.py` parses both (`email.utils.parsedate_to_datetime`); `tests/unit/python/test_muse_provider_gaps_unit.py`. |
+| 7.2, 8.2 | | No further gaps reported by these steps. The unit files `test_sourcestore_unit_*` and `test_projects_*_gap_unit.py` exist; which vanilla finding each covers was not reconstructed (NOT YET MEASURED). | |
+
+## W1.6 Findings
+
+| # | Finding | Effect | Status |
+|---|---|---|---|
+| F1 | **A stuck ARBITRATING task blocks later tasks' `pre`.** While 5.2 sat in ARBITRATING, the `pre` hook of later Tier 2 tasks refused to start, so the first run could not go on to 7.2 and 8.2 until the dispute was resolved and the gate re-run by hand. | One harness defect stops the whole wave. | Open. |
+| F2 | **`record_arbiter_resolution` is missing.** The Arbiter has no tool to record its resolution and clear ARBITRATING; the orchestrator re-locks and re-runs `pre`/`post` by hand (as in engine task 14). | Manual gate cycles after every arbitration. | Open (same as engine task 14). |
+| F3 | **The vanilla suite found a default-base-URL mismatch the hardened harness missed** (W1.5). | The hardened harness tests only what the Verifier chose to test. | Fixed in `src/`. A point for the Showcase_Report comparison. |
+| F4 | **The vanilla suite found the HTTP-date `Retry-After` gap the hardened harness missed** (W1.5). | Same as F3. | Fixed in `src/`. |
+| F5 | **The Task 6 Kotest test was not discovered by Gradle in an earlier run.** `HitlRequestAgentFieldsTest` was missing from the results. At the checkpoint it was found (2 tests, 0 failures); the Gradle config supports Kotest (`useJUnitPlatform()`, `kotest-runner-junit5:5.9.1`, `tests/unit/android` in the `test` source set). **Root cause not identified.** The android step's best explanation: the test file is untracked and `WireEnvelope.kt` was modified but uncommitted, so the earlier run was stale or ran before the file existed. | A missing test could be read as passing. | Open: not reproduced, cause not established. |
+| F6 | **The Playwright desk test can hang forever.** Seen 1 in 12 on unmodified code and 3 in 31 on the working tree (0 in 15 on clean HEAD, 0 in 15 with the `project.list` hook turned off; these samples are too small to compare). Stack dump of the hang (excerpt below): in `_wait_for_ledger`, a new throwaway desk `Wire` was in `websockets.sync.client.connect`. The websockets 17.4 client got no HTTP 101 within its 10 s `open_timeout`; `handshake()` raised, and the client's cleanup (`close_socket()`, then `recv_events_thread.join()`) blocked, because its receive thread sat in `SSLSocket.recv` on a blocking socket and closing the fd does not wake it. The uvicorn 0.54 server loop was idle in `select`. Why the 101 never arrived is **not established**. It is **not shown to be caused by the `project.list` hook**: the hook runs only after `ws.accept()`, and with instrumentation 0 hangs in 95 runs. | A recurrence would block the checkpoint with no output. | Test-only fix: `Wire` now opens the connection in a daemon thread and waits at most `WIRE_CONNECT_TIMEOUT_S` (20 s, above websockets' own 10 s), so a missing 101 fails the test instead of hanging it. `src/` unchanged. 20 of 20 runs green afterwards. **Cause open.** |
+| F7 | **A snap auto-refresh of Chromium broke browser launch mid-loop** (`BrowserType.launch: Target page, context or browser has been closed`; `snap changes` showed "Auto-refresh snap chromium" Doing). 14 runs errored at setup. | Looks like a test failure but is the environment. | Waited for the refresh to finish, then reran all 20. |
+| F8 | **A flaky engine property test.** One not-tev1 run failed `test_choice_response_mapping_normalises_every_distribution` (engine task 10.2 harness, committed in `a077d82`, not Wave 1). It passed alone 3 of 3 times and in the full rerun. The failing example was not captured. | One red run in the checkpoint. | Open; cause NOT YET MEASURED. |
+| F9 | **The not-tev1 command as specified did not finish in 30 minutes.** Excluding `kiro` and `muse` markers made it finish in about 100 s. | The checkpoint command needs the marker list. | Open: the `kiro` tests are not confirmed as the cause. |
+| F10 | **Guard false positive.** A `pytest` command that named one harness test file by path was denied by the PreToolUse guard as a write under `<harness>/`. | Ran it with `-k` instead. | Known (task 16 F9). |
+
+Stack dump excerpt (from a `faulthandler_timeout=100` run; the raw file was in `/tmp` and is not kept):
+
+```
+Thread <client recv_events of the new desk Wire>:
+  File ".../python3.12/ssl.py", line 1117 in read
+  File ".../python3.12/ssl.py", line 1244 in recv
+  File ".../websockets/sync/connection.py", line 884 in recv_events
+  File ".../websockets/sync/client.py", line 154 in recv_events
+Thread <uvicorn server>:
+  File ".../python3.12/selectors.py", line 468 in select
+  File ".../asyncio/base_events.py", line 1961 in _run_once
+  File ".../uvicorn/server.py", line 86 in run
+Main thread:
+  File ".../python3.12/threading.py", line 1149 in join
+  File ".../websockets/sync/client.py", line 413 in open_connection
+  File ".../websockets/sync/client.py", line 496 in connect
+  File "tests/unit/python/test_desk_approval_playwright.py", line 212 in __init__
+  File "tests/unit/python/test_desk_approval_playwright.py", line 247 in _wait_for_ledger
+  File "tests/unit/python/test_desk_approval_playwright.py", line 283 in test_kinetic_deferral_then_desk_approval
+```
+
+(`client.py` line 413 is `connection.recv_events_thread.join()` in the `except` branch after `connection.handshake(...)`. Line numbers in the test file are from before the bound was added.)
+
+## W1.7 Cost
+
+Credits, tokens and wall time per step: NOT YET MEASURED. Peak memory of the gate and vanilla runs: NOT YET MEASURED (all ran under the 4G `systemd-run` cap; `free -h` showed 9 to 10 GiB available before each).
+
+## W1.8 Files changed (Wave 1, uncommitted)
+
+- New, backend: `src/capme/agent/` (`projects.py` and others), `src/capme/sources/`, `src/capme/llm/muse_provider.py`, `src/capme/memory/migrations/l3/0002_agent.sql`, `src/capme/memory/migrations/l4/0002_sources.sql`.
+- Changed, backend: `src/capme/app.py` (Projects router and `ProjectService` after the voice wiring), `src/capme/config.py`, `bridge/events.py`, `csp/pipeline.py`, `epistemic/conflicts.py`, `hitl/gate.py`, `ledger/ledger.py`, `llm/provider.py`, `memory/tiers.py`, and others.
+- Clients: `src/android/.../capme/wire/WireEnvelope.kt`; new `tests/unit/android/capme/wire/HitlRequestAgentFieldsTest.kt`, `tests/unit/desktop/ledger_agent_entry_fields.unit.test.ts`.
+- Unit tests: `test_muse_key_loader_unit.py`, `test_muse_provider_gaps_unit.py`, `test_sourcestore_unit_*.py`, `test_projects_*_unit.py`, `test_agent_migration_0002_unit.py`, `test_frontend_cfg_sections_a23.py`; changed `test_bridge_integration.py` (fixture drops the `project.list` hook) and `test_desk_approval_playwright.py` (bounded `Wire` connect).
+- Verification: `<harness>/` for 5.2, 7.2, 8.2 (Verifier, two Arbiter edits), `verification/vanilla/capme-agent-frontend/{5.2,7.2,8.2}/`, `verification/runs/capme-agent-frontend/`, `verification/{gate_status,harness_hashes,tier_registry}.json`, `verification/log/verification_log.jsonl`, `.kiro/specs/capme-agent-frontend/DISPUTE_RESOLUTION.md`, `.kiro/specs/capme-agent-frontend/tasks.md`.
+- No stray verdict files were found at the repo root.
+
+## W1.9 Open items from Wave 1
+
+- F1: an ARBITRATING task blocks later tasks' `pre`.
+- F2: `record_arbiter_resolution` is still missing.
+- F5: the root cause of the missed Kotest discovery.
+- F6: why the desk test's websocket upgrade sometimes gets no 101 (the test now fails instead of hanging).
+- F8: the flaky engine 10.2 property test.
+- F9: the checkpoint's not-tev1 command needs `not kiro and not muse`.
+- Live Muse tests NOT RUN (no key env var set).
+- The Tier_Registry stale warning.
+- The vanilla stage of the gate (`run_vanilla_baseline`, `hook backfill`, task 32.2) is not built; vanilla suites are run by hand.
+- Wave 1 is not committed.

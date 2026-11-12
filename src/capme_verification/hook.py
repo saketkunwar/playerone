@@ -33,7 +33,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from capme_verification import hook_payload, pipeline, scope, snapshots
+from capme_verification import hook_payload, pipeline, scope, snapshots, specs
 from capme_verification.config import SettingsError, VerificationSettings, load_settings
 from capme_verification.gate_status import (
     BLOCKING_STATES,
@@ -53,7 +53,6 @@ from capme_verification.harness.runner import _link_node_modules as link_node_mo
 from capme_verification.pipeline_config import PipelineConfigError, load_pipeline_config
 from capme_verification.schemas import RunHarnessOut, ToolErrorOut
 from capme_verification.tiers import (
-    DEFAULT_TASKS_MD,
     TaskEntry,
     TierRegistry,
     is_stale,
@@ -77,11 +76,18 @@ def _now() -> str:
 
 
 def _numeric(task_id: str) -> tuple[int, ...]:
-    return tuple(int(p) for p in task_id.split("."))
+    return tuple(int(p) for p in specs.split_ref(task_id)[1].split("."))
 
 
 def _is_gated_id(task_id: str) -> bool:
-    return "." in task_id
+    return "." in specs.split_ref(task_id)[1]
+
+
+def _spec_ref(payload: hook_payload.HookPayload) -> tuple[str, str | None]:
+    """``(spec, ref)`` of the payload's task. ``ref`` is the bare id for the engine spec and
+    ``<spec>/<id>`` otherwise (see ``capme_verification.specs``); None when no task is named."""
+    spec = payload.spec or specs.ENGINE
+    return spec, (None if payload.task_id is None else specs.ref(spec, payload.task_id))
 
 
 def harness_target(task_id: str) -> str:
@@ -92,7 +98,7 @@ def harness_target(task_id: str) -> str:
 
 
 def _tasks_md(repo: Path, payload: hook_payload.HookPayload) -> Path:
-    p = Path(payload.tasks_file) if payload.tasks_file else DEFAULT_TASKS_MD
+    p = Path(payload.tasks_file) if payload.tasks_file else specs.tasks_md_path(payload.spec or specs.ENGINE)
     p = p if p.is_absolute() else repo / p
     return p / "tasks.md" if p.is_dir() else p
 
@@ -159,20 +165,21 @@ def live_worker(repo: Path, task_id: str) -> dict[str, Any] | None:
 
 
 def _gate_records(path: Path) -> dict[str, dict[str, Any]]:
-    """``{task_id: record}`` from the Gate_Status_File; ``{}`` when absent.
+    """``{task_ref: record}`` from the Gate_Status_File; ``{}`` when absent.
 
-    Reads the file itself, so it does not depend on the shape that
-    ``gate_status.read_gate_status`` returns. Raises ``StateFileError`` when the file
-    exists but is not ``{"tasks": {id: object}}``.
+    A v1 file is migrated to v2 first (Req 24.2). Engine tasks come back under their bare id,
+    other specs under ``<spec>/<id>``. Raises ``StateFileError`` when the file exists but is not
+    ``{"tasks": {key: object}}``.
     """
     try:
+        specs.ensure_v2(path, "gate")
         data = read_json(path)
     except FileNotFoundError:
         return {}
     tasks = data.get("tasks") if isinstance(data, dict) else None
     if not isinstance(tasks, dict) or not all(isinstance(v, dict) for v in tasks.values()):
         raise StateFileError(f"{path} cannot be parsed: expected an object with a 'tasks' mapping")
-    return {str(k): v for k, v in tasks.items()}
+    return {specs.key_to_ref(str(k)): v for k, v in tasks.items()}
 
 
 def _write_status(
@@ -196,24 +203,38 @@ def _write_status(
         "consecutive_failures": cons if isinstance(cons, int) else 0,
         "reason": reason,
     }
-    write_json_atomic(path, {"version": 1, "tasks": records})
+    write_json_atomic(
+        path, {"version": specs.STATE_VERSION, "tasks": {specs.ref_to_key(k): v for k, v in records.items()}})
 
 
 # ---------------------------------------------------------------- pre
 def _blockers(
     reg: TierRegistry, entry: TaskEntry | None, task_id: str, gs: dict[str, dict[str, Any]]
 ) -> list[tuple[str, str]]:
+    """Earlier Tier 2 tasks of the same spec whose status blocks. ``task_id`` is the bare id;
+    the result names blockers by ref."""
     if entry is not None:
         earlier = reg.tasks_before(task_id)
     else:
-        key = _numeric(task_id)
-        earlier = [t for t in reg.tasks if _numeric(t.task_id) < key]
+        key = tuple(int(p) for p in task_id.split("."))
+        earlier = [t for t in reg.tasks if tuple(int(p) for p in t.task_id.split(".")) < key]
     out: list[tuple[str, str]] = []
     for t in earlier:
-        s = status_of(gs, t.task_id)
+        r = specs.ref(reg.spec, t.task_id)
+        s = status_of(gs, r)
         if t.tier == 2 and s in BLOCKING_STATES:
-            out.append((t.task_id, str(s)))
+            out.append((r, str(s)))
     return out
+
+
+def _migrate_state(repo: Path) -> None:
+    """First-load migration of the hash file and the registry (Req 24.2). Errors surface later,
+    where the file is read and named."""
+    for name, kind in (("harness_hashes.json", "hashes"), ("tier_registry.json", "registry")):
+        try:
+            specs.ensure_v2(repo / "verification" / name, kind)
+        except StateFileError:
+            pass
 
 
 def _blocker_message(repo: Path, tid: str, st: str, rec: Mapping[str, Any]) -> str:
@@ -234,20 +255,22 @@ def run_pre(repo: Path, payload: hook_payload.HookPayload, env: Mapping[str, str
     except SettingsError as err:
         print(str(err), file=sys.stderr)
         return 2
-    task_id = payload.task_id
+    spec, task_id = _spec_ref(payload)  # task_id is the ref from here on
     if task_id is None:
         print("cannot identify task", file=sys.stderr)
         return 2
     if not _is_gated_id(task_id):
         print(f"task {task_id} has no decimal ID; not gated")
         return 0
+    _migrate_state(repo)
     try:
-        reg = load_registry(repo / REGISTRY_PATH)
+        reg = load_registry(repo / REGISTRY_PATH, spec)
         gs = _gate_records(repo / GATE_STATUS_PATH)
     except StateFileError as err:
         print(str(err), file=sys.stderr)
         return 2
-    entry = reg.lookup(task_id)
+    bare = specs.split_ref(task_id)[1]
+    entry = reg.lookup(bare)
     tier = entry.tier if entry else 2
     tags = entry.tags if entry else []
     if entry is None:
@@ -258,7 +281,7 @@ def run_pre(repo: Path, payload: hook_payload.HookPayload, env: Mapping[str, str
     if VANILLA in tags:
         print(f"task {task_id} is tagged {VANILLA}; gate status is left unchanged")
         return 0
-    blockers = _blockers(reg, entry, task_id, gs)
+    blockers = _blockers(reg, entry, bare, gs)
     if blockers:
         for tid, st in blockers:
             print(_blocker_message(repo, tid, st, gs.get(tid, {})), file=sys.stderr)
@@ -497,18 +520,19 @@ def _post_begin(
 
     Returns the exit code when there is nothing to gate, else the job.
     """
-    task_id = payload.task_id
+    spec, task_id = _spec_ref(payload)  # task_id is the ref from here on
     if task_id is None:
         print("cannot identify task; no Gate_Status_File entry written", file=sys.stderr)
         return 0
     if not _is_gated_id(task_id):
         print(f"task {task_id} has no decimal ID; not gated")
         return 0
+    _migrate_state(repo)
     try:
-        reg: TierRegistry | None = load_registry(repo / REGISTRY_PATH)
+        reg: TierRegistry | None = load_registry(repo / REGISTRY_PATH, spec)
     except StateFileError:
         reg = None
-    entry = reg.lookup(task_id) if reg else None
+    entry = reg.lookup(specs.split_ref(task_id)[1]) if reg else None
     tags = entry.tags if entry else []
     if VANILLA in tags:
         print(f"task {task_id} is tagged {VANILLA}; gate status is left unchanged")
@@ -541,11 +565,12 @@ def _post_finish(
 ) -> int:
     """Run the gate for ``job`` and overwrite the pessimistic FAILED with the real status."""
     task_id, attempt = job.task_id, job.attempt
+    spec, bare = specs.split_ref(task_id)
     try:
-        reg: TierRegistry | None = load_registry(repo / REGISTRY_PATH)
+        reg: TierRegistry | None = load_registry(repo / REGISTRY_PATH, spec)
     except StateFileError:
         reg = None
-    entry = reg.lookup(task_id) if reg else None
+    entry = reg.lookup(bare) if reg else None
     tier = entry.tier if entry else 2
     tags = entry.tags if entry else []
     state = read_state(repo, task_id)

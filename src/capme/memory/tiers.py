@@ -51,7 +51,10 @@ HOME_TIER: Mapping[str, MemoryTier] = MappingProxyType(
         # L4: data/capme_l4.db
         "provenance_spans": MemoryTier.L4,
         "open_conflicts": MemoryTier.L4,
-        "sources": MemoryTier.L4,
+        "source_snapshots": MemoryTier.L4,
+        "source_titles": MemoryTier.L4,
+        "source_skips": MemoryTier.L4,
+        "source_scan_state": MemoryTier.L4,
         "source_segments": MemoryTier.L4,
         "salience_priors": MemoryTier.L4,
         "salience_evidence": MemoryTier.L4,

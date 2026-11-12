@@ -1,8 +1,10 @@
 {
   "name": "capme-tier2-feature",
-  "description": "EXPERIMENT (branch exp/workflow). CAPME per-feature Tier 2 loop (Req 24.37): Verifier, deterministic checks, up to 3 Builder attempts each followed by the gate, Arbiter, then Vanilla. Compare with spec tasks plus hooks. Not yet run.",
+  "description": "EXPERIMENT (branch exp/workflow). CAPME per-feature Tier 2 loop (Req 24.37): Verifier, deterministic checks, up to 3 Builder attempts each followed by the gate, Arbiter, then Vanilla. Compare with spec tasks plus hooks. Not yet run. Multi-spec: `spec` names the directory under .kiro/specs/ (capme-engine for the engine); `task_ref` is the bare task id for capme-engine and `<spec>/<task_id>` for any other spec (it names the harness, gate-output and vanilla directories).",
   "inputs": {
     "task_id": "string",
+    "spec": "string",
+    "task_ref": "string",
     "component": "string",
     "language": "string"
   },
@@ -16,7 +18,8 @@
         "command": "python3 .kiro/workflows/scripts/capme_step.py describe",
         "pollIntervalSec": 10,
         "commandTimeoutSec": 30,
-        "task_id": "{{task_id}}"
+        "task_id": "{{task_id}}",
+        "spec": "{{spec}}"
       }
     },
     {
@@ -24,7 +27,7 @@
       "id": "verifier",
       "agent": "capme-verifier-compiler",
       "modelId": "gpt-5.6-luna",
-      "prompt": "Write the locked property-test harness for task {{task_id}} ({{component}}), language directory `{{language}}`. Write only under tests/properties/{{language}}/{{task_id}}/. Read only requirements.md, design.md and this task's zero-logic stubs. Do not read other implementation files under src/. The tier lookup found: {{tier-lookup.output}}. When the harness is written, list the files and finish with send_message severity success. CONTEXT: do not read requirements.md, design.md or tasks.md whole. Start from the pre-made spec slices in .kiro/spec-slices/ (the slice of this task's locked-tests (a) task and of {{task_id}}). Read more spec only by searching for a heading and doing a ranged read. In your final message, state which slice files you read and any other spec sections you read."
+      "prompt": "Write the locked property-test harness for task {{task_id}} ({{component}}), language directory `{{language}}`. Write only under tests/properties/{{language}}/{{task_ref}}/. Read only requirements.md and design.md of spec {{spec}} (.kiro/specs/{{spec}}/) and this task's zero-logic stubs. Do not read other implementation files under src/. The tier lookup found: {{tier-lookup.output}}. When the harness is written, list the files and finish with send_message severity success. CONTEXT: do not read requirements.md, design.md or tasks.md whole. Start from the pre-made spec slices in .kiro/spec-slices/ (for a spec other than capme-engine: .kiro/spec-slices/{{spec}}/) (the slice of this task's locked-tests (a) task and of {{task_id}}). Read more spec only by searching for a heading and doing a ranged read. In your final message, state which slice files you read and any other spec sections you read."
     },
     {
       "type": "repeat",
@@ -33,7 +36,7 @@
       "onMaxIterations": "continue",
       "stopCondition": {
         "fileCheck": {
-          "path": ".kiro/workflow-output/{{task_id}}/gate.json",
+          "path": ".kiro/workflow-output/{{task_ref}}/gate.json",
           "jsonPath": "stop",
           "value": true
         }
@@ -48,7 +51,8 @@
             "command": "python3 .kiro/workflows/scripts/capme_step.py pre",
             "pollIntervalSec": 10,
             "commandTimeoutSec": 1000,
-            "task_id": "{{task_id}}"
+            "task_id": "{{task_id}}",
+            "spec": "{{spec}}"
           }
         },
         {
@@ -57,7 +61,7 @@
           "agent": "capme-builder",
           "modelId": "claude-sonnet-5.5",
           "effortLevel": "medium",
-          "prompt": "Implement task {{task_id}} ({{component}}). Write only under src/ and tests/unit/ (plus transport/ only if the task is tagged transport-layer, and src/capme_verification/ only if tagged verification-layer). Never write tests/properties/, verification/ or .kiro/. The locked harness is in tests/properties/{{language}}/{{task_id}}/; you may read and run it but not change it. If the file .kiro/workflow-output/{{task_id}}/gate.json exists, this is a retry: read it and verification/gate_status.json for the reason the last attempt failed. Run the type check for the language you touched. Always finish with send_message severity success and list the files you changed, even if the locked harness cannot pass or you could not finish. Never use severity error: it fails the whole run before the gate and the Arbiter can act. If you believe the harness is defective, do not change it; start your final message with 'HARNESS DEFECT:' and give a minimal counterexample. The gate records the failure and, after three in a row, the Arbiter step decides. Give every new unit test file a distinctive basename that matches no harness file (TypeScript: end it in .unit.test.ts). CONTEXT: at the start run `python3 scripts/spec_slice.py {{task_id}}` once and work from its output. Do not read requirements.md, design.md or tasks.md whole; for anything else use a heading search and a ranged read. In your final message, state whether you used the slicer and any other spec sections you read."
+          "prompt": "Implement task {{task_id}} ({{component}}). Write only under src/ and tests/unit/ (plus transport/ only if the task is tagged transport-layer, and src/capme_verification/ only if tagged verification-layer). Never write tests/properties/, verification/ or .kiro/. The locked harness is in tests/properties/{{language}}/{{task_ref}}/; you may read and run it but not change it. If the file .kiro/workflow-output/{{task_ref}}/gate.json exists, this is a retry: read it and verification/gate_status.json for the reason the last attempt failed. Run the type check for the language you touched. Always finish with send_message severity success and list the files you changed, even if the locked harness cannot pass or you could not finish. Never use severity error: it fails the whole run before the gate and the Arbiter can act. If you believe the harness is defective, do not change it; start your final message with 'HARNESS DEFECT:' and give a minimal counterexample. The gate records the failure and, after three in a row, the Arbiter step decides. Give every new unit test file a distinctive basename that matches no harness file (TypeScript: end it in .unit.test.ts). CONTEXT: at the start run `python3 scripts/spec_slice.py {{task_id}} --spec {{spec}}` once and work from its output. Do not read requirements.md, design.md or tasks.md whole; for anything else use a heading search and a ranged read. In your final message, state whether you used the slicer and any other spec sections you read."
         },
         {
           "type": "watch",
@@ -68,7 +72,8 @@
             "command": "python3 .kiro/workflows/scripts/capme_step.py post",
             "pollIntervalSec": 10,
             "commandTimeoutSec": 1900,
-            "task_id": "{{task_id}}"
+            "task_id": "{{task_id}}",
+            "spec": "{{spec}}"
           }
         }
       ]
@@ -78,7 +83,7 @@
       "id": "arbiter",
       "agent": "capme-arbiter",
       "modelId": "claude-opus-5.5",
-      "prompt": "GUARD FIRST. Read .kiro/workflow-output/{{task_id}}/gate.json. If its status is not ARBITRATING, no dispute exists: make no changes, call no tool, and finish immediately with send_message severity success and the text 'arbiter not needed'. If it is ARBITRATING, task {{task_id}} ({{component}}) has failed the gate three times in a row. Follow the dispute playbook: read the failure history, the harness, requirements.md, design.md and the Builder's implementation; decide SPEC_UPDATED, TEST_UPDATED, BOTH or WONTFIX; make only the matching file changes; add a DISPUTE_RESOLUTION.md entry; and finish by calling record_arbiter_resolution. Never write src/ or requirements.md."
+      "prompt": "GUARD FIRST. Read .kiro/workflow-output/{{task_ref}}/gate.json. If its status is not ARBITRATING, no dispute exists: make no changes, call no tool, and finish immediately with send_message severity success and the text 'arbiter not needed'. If it is ARBITRATING, task {{task_id}} ({{component}}) has failed the gate three times in a row. Follow the dispute playbook: read the failure history, the harness, requirements.md and design.md of spec {{spec}} (.kiro/specs/{{spec}}/) and the Builder's implementation; decide SPEC_UPDATED, TEST_UPDATED, BOTH or WONTFIX; make only the matching file changes; add a DISPUTE_RESOLUTION.md entry in .kiro/specs/{{spec}}/; and finish by calling record_arbiter_resolution. Never write src/ or requirements.md."
     },
     {
       "type": "step",
@@ -86,7 +91,7 @@
       "agent": "capme-vanilla-baseline",
       "modelId": "claude-sonnet-5.5",
       "effortLevel": "medium",
-      "prompt": "GUARD FIRST. Read .kiro/workflow-output/{{task_id}}/gate.json. If its status is not PASSED (for example the Arbiter ran and the task is waiting for a rerun), write nothing and finish immediately with send_message severity success and the text 'vanilla skipped'. Otherwise write a conventional test suite for task {{task_id}} ({{component}}) under verification/vanilla/{{task_id}}/ and nowhere else. Work from requirements.md, design.md and the implementation as it was at the task's Pre_Fix_Snapshot. Do not read the locked harness, the property IR, hardened counterexamples, the Verification_Log, the Gate_Status_File, DISPUTE_RESOLUTION.md or any Arbiter change. Run your suite once to confirm it runs. Finish with send_message severity success and the run command. CONTEXT: do not read requirements.md, design.md or tasks.md whole. Use the slice for this task's vanilla-tests (c) task in .kiro/spec-slices/ if present, otherwise run `python3 scripts/spec_slice.py` for that (c) task once. In your final message, state which slice you used and any other spec sections you read."
+      "prompt": "GUARD FIRST. Read .kiro/workflow-output/{{task_ref}}/gate.json. If its status is not PASSED (for example the Arbiter ran and the task is waiting for a rerun), write nothing and finish immediately with send_message severity success and the text 'vanilla skipped'. Otherwise write a conventional test suite for task {{task_id}} ({{component}}) under verification/vanilla/{{task_ref}}/ and nowhere else. Work from requirements.md and design.md of spec {{spec}} (.kiro/specs/{{spec}}/) and the implementation as it was at the task's Pre_Fix_Snapshot. Do not read the locked harness, the property IR, hardened counterexamples, the Verification_Log, the Gate_Status_File, DISPUTE_RESOLUTION.md or any Arbiter change. Run your suite once to confirm it runs. Finish with send_message severity success and the run command. CONTEXT: do not read requirements.md, design.md or tasks.md whole. Use the slice for this task's vanilla-tests (c) task in .kiro/spec-slices/ (or .kiro/spec-slices/{{spec}}/ for a spec other than capme-engine) if present, otherwise run `python3 scripts/spec_slice.py <task> --spec {{spec}}` for that (c) task once. In your final message, state which slice you used and any other spec sections you read."
     },
     {
       "type": "watch",
@@ -97,7 +102,8 @@
         "command": "python3 .kiro/workflows/scripts/capme_step.py vanilla",
         "pollIntervalSec": 10,
         "commandTimeoutSec": 1900,
-        "task_id": "{{task_id}}"
+        "task_id": "{{task_id}}",
+        "spec": "{{spec}}"
       }
     }
   ]

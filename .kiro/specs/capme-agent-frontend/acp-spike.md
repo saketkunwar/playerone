@@ -41,3 +41,52 @@ One run only. Timings are single samples, not distributions.
 3. CAPME cannot sandbox kiro-cli. It can gate what kiro-cli asks about and detect, after the fact, tool calls that changed things without asking.
 4. Credits and context usage are reported per turn, so budgets can be enforced from the stream.
 5. Kiro modes (`spec`, `plan`, `bug-fix`) and workflows are reachable over ACP, so CAPME can drive spec-style project work, not only chat.
+
+## Task 2.1 results (2026-11-12, kiro-cli 3.2.1)
+
+Probe: `tests/unit/python/kiro_acp_probe.py`. Tests (marker `kiro`): `tests/unit/python/test_kiro_acp_facts.py`, 8 passed in 162 s. All runs in temporary git repositories; every permission request answered `reject_once` unless stated. Single samples, not distributions.
+
+| Question | Answer |
+|---|---|
+| Engine | Plain `kiro-cli acp` runs the v3 engine. `--trust-tools` is documented "v2 engine only", and the `rawInput` and titles of a run with it differ (see below). Pin the engine explicitly in `kiro_argv` (`--agent-engine`). |
+| `session/load` replay marking | Replayed `user_message_chunk`, `agent_message_chunk`, `tool_call`, `tool_call_update` and the `turn_start`/`turn_end` `session_info_update` carry `_meta.kiro.replay: true`. `config_option_update`, `available_commands_update` and some `session_info_update` are NOT marked. Live updates after the load are never marked. 4 updates arrived AFTER the `session/load` response (kinds not recorded). Load took 2.3 s. Context survived: the agent recalled a code word from the first run. |
+| `session/cancel` (running) | `stopReason: "cancelled"` on the `session/prompt` response, 0.04 s after the notification. |
+| `session/cancel` (permission pending, unanswered) | `stopReason: "cancelled"` in 0.03 s. No permission answer is needed. Nothing was written. The session answered the next prompt. |
+| Shell command asks permission | Yes. `consent.capability: "shell"`, `_meta.kiro.command` holds the command, `tool_call.kind: "execute"`, `rawInput: {command, description, run_in_background[, cwd]}`. Autopilot was on. |
+| Delete | Own tool: `kind: "delete"`, `rawInput: {targetFile, explanation}`, `locations`, `consent.capability: "fs_write"`, `toolId: "delete_file"`. |
+| Move | No move tool. The agent ran `mv a.txt b.txt` through the shell tool (`kind: "execute"`, capability `shell`). |
+| Fetch | `kind: "fetch"`, `rawInput: {url, mode}`, `consent.capability: "web_fetch"`, `resource` is the host. Asks permission. |
+| Write | `kind: "edit"`, `rawInput: {path, text}`; the failed update carries `content: [{type: "diff", path, newText}]`. `consent.capability: "fs_write"`. |
+| Read | In the workspace: no permission request, no trust flag needed. Outside the workspace: `consent.capability: "fs_read"` request (`toolId: "read_file"`), rejected here. |
+| Permission options | Always `accept` (allow_once), `always-accept` (allow_always), `reject` (reject_once), `always-reject` (reject_always). Never send an `always-*` option. |
+| `mcpServers` in `session/new` | A stdio server works. The model first loads the tool (a `Tool Load` call), then calls it. Tool title `@probe/probe_echo`, `kind: "other"`, `_meta.kiro.serverName`. |
+| MCP permission | Asks. `consent: {capability: "mcp", resource: "probe/probe_echo"}`, `toolId: "mcp_probe_probe_echo"`, `mcpTool.identity: {serverName, toolName}`. |
+| MCP output in `tool_call_update` | Yes: `rawOutput: {response, message}` and `content[0].content.text` hold the tool result. |
+| `--trust-tools` value syntax | `--trust-tools=@probe/probe_echo` works: the MCP tool ran with 0 permission requests. `--trust-tools=mcp_probe_probe_echo` gave no answer within 120 s (the run hung). Built-in names `fs_read` and `read` are both accepted. |
+| Mode setter | Both work. `session/set_mode {sessionId, modeId}` answers `{}` and then a `config_option_update` with the new mode arrives. `session/set_config_option {sessionId, configId: "mode", value}` answers with the full `configOptions`. An unknown value is NOT an error: the mode falls back to `vibe` (both methods). |
+| `systemd-run --user --scope` | Keeps the stdio pipes. Handshake and a prompt worked; the child's cgroup ends in `.scope`. |
+
+With `--trust-tools` set, a read call looked like `rawInput: {operations: [{mode: "Line", path, limit}]}` and the title `Reading README.md:1-1`, against `rawInput: {path, offset, limit}` and title `Read File` without it. So `rawInput` keys depend on the engine.
+
+### Consequences for the design
+
+1. The Permission_Bridge must classify from `_meta.kiro.consent.capability` (`fs_write`, `shell`, `web_fetch`, `fs_read`, `mcp`) and `kind`, and use `rawInput` only for display and the diff. Do not key on `rawInput` shapes: they differ by engine.
+2. A shell request is the only way a move or a rename arrives. A shell command can do anything, so every `shell` request needs its own risk floor; "move" and "delete" cannot be told apart from the other shell commands by `kind`.
+3. Reads inside the project never ask. The read-only tool table is a trust list for outside-workspace reads and the Span_Tool, not a gate for in-workspace reads.
+4. Replay: use `_meta.kiro.replay` (Kiro advertises `replayMarking`). Do not rely on "everything before the load response". Credits must be counted only from updates that are not marked and that arrive after the load response; the unmarked `session_info_update` during replay may repeat earlier turn credits (NOT checked).
+5. Cancel needs no permission answer. The gateway can send `session/cancel` and treat the prompt response `cancelled` as the end of the turn.
+6. Mode: use `session/set_mode`, then confirm the `config_option_update` carries the wanted mode. Validate the mode against `modes.availableModes` before sending, because the agent never rejects a bad one.
+
+## Task 2.2 results (Muse, 2026-11-12)
+
+Probe: `tests/unit/python/muse_probe.py`. Tests (marker `muse`): `tests/unit/python/test_muse_facts.py`, 2 passed. Key from `~/.config/muse/auth.json` (`providers.meta.api_key`, file mode 0600); the key was never printed. Base URL `https://api.meta.ai`, model `muse-spark-1.3`, `anthropic` SDK 0.104.1, prompt "Reply with exactly the word: ready.".
+
+| Item | Value |
+|---|---|
+| Streaming through `messages.stream` | Works. Event kinds: `message_start`, `content_block_start`, `content_block_delta` (`TextDelta`), `content_block_stop`, `message_delta`, `message_stop`. One `text` block, `stop_reason: end_turn`. |
+| Time to first token | 2.1 s (single sample). The whole reply took 2.1 to 2.8 s. |
+| Usage | `usage.input_tokens` 16, `usage.output_tokens` 106 to 148 for the one-word answer. The output count includes hidden reasoning that is not delivered. |
+| Small `max_tokens` | With `max_tokens=32` the reply was EMPTY and `stop_reason: max_tokens`: the hidden reasoning used the whole budget. Use a large `max_tokens` (the design default 4096 is fine). |
+| Non-streaming `messages.create` | Works too (1.8 to 2.3 s). The Chat Completions fallback was not needed and not tested. |
+| Bad key | `anthropic.AuthenticationError`, HTTP 401, no `Retry-After` header. |
+| 403, 429, 5xx | NOT tested (no way to trigger them safely). The mapping in design A19 rests on the SDK's exception classes only. |

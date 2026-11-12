@@ -67,9 +67,9 @@ def test_lock_records_files_and_shared_and_keeps_other_tasks(repo: Path) -> None
     assert [f.path for f in out.harness_files] == ["tests/properties/python/2.2/test_p1.py"]
     assert out.harness_files[0].language == "python"
     data = read_json(repo / hashes.HASHES_PATH)
-    assert set(data) == {"1.1", "2.2", "_shared"}
+    assert set(data) == {"capme-engine/1.1", "capme-engine/2.2", "_shared"}
     assert data["_shared"][0]["path"] == "tests/properties/python/conftest.py"
-    assert len(data["1.1"][0]["sha256"]) == 64
+    assert len(data["capme-engine/1.1"][0]["sha256"]) == 64
 
 
 def test_install_shared_helpers_never_overwrites(repo: Path) -> None:

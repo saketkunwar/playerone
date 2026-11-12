@@ -15,10 +15,11 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from capme_verification.gate_status import StateFileError, read_json, write_json_atomic
+from capme_verification.specs import ENGINE, discover_specs, migrate_registry_doc
 
-DEFAULT_TASKS_MD = Path(".kiro/specs/capme-engine/tasks.md")
+DEFAULT_TASKS_MD = Path(f".kiro/specs/{ENGINE}/tasks.md")
 DEFAULT_REGISTRY = Path("verification/tier_registry.json")
-REGISTRY_VERSION = 1
+REGISTRY_VERSION = 2
 
 _HEADER = re.compile(r"^\s*- \[[ x\-~]\]\*?\s+(\d+(?:\.\d+)*)\.?\s+(.+?)\s*$")
 _META = re.compile(r"^\s*-\s+_(Tier|Tags|Stubs|Requirements):\s*(.*?)_\s*$")
@@ -36,9 +37,11 @@ class TaskEntry(BaseModel):
 
 
 class TierRegistry(BaseModel):
+    """The registry of ONE spec (a view of the v2 file's ``specs[spec]`` section)."""
+
     model_config = ConfigDict(extra="forbid")
 
-    version: Literal[1] = 1
+    spec: str = ENGINE
     tasks_md_sha256: str
     tasks: list[TaskEntry]
 
@@ -57,6 +60,22 @@ class TierRegistry(BaseModel):
                 break
             out.append(t)
         return out
+
+
+class SpecSection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    tasks_md_sha256: str
+    tasks: list[TaskEntry]
+
+
+class RegistryFile(BaseModel):
+    """Tier_Registry v2: ``{"version": 2, "specs": {"<spec>": {tasks_md_sha256, tasks}}}``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    version: Literal[2] = 2
+    specs: dict[str, SpecSection] = {}
 
 
 class TierParseError(ValueError):
@@ -105,37 +124,80 @@ def parse_tasks_md(text: str) -> list[TaskEntry]:
     return entries
 
 
-def build_registry(tasks_md: Path) -> TierRegistry:
+def spec_of(tasks_md: Path) -> str:
+    """Spec name of a ``.kiro/specs/<spec>/tasks.md`` path; the engine spec for any other path."""
+    p = Path(tasks_md)
+    return p.parent.name if p.name == "tasks.md" and p.parent.parent.name == "specs" else ENGINE
+
+
+def build_registry(tasks_md: Path, spec: str | None = None) -> TierRegistry:
     raw = tasks_md.read_bytes()
     return TierRegistry(
+        spec=spec or spec_of(tasks_md),
         tasks_md_sha256=hashlib.sha256(raw).hexdigest(),
         tasks=parse_tasks_md(raw.decode("utf-8")),
     )
 
 
-def sync(tasks_md: Path = DEFAULT_TASKS_MD, out: Path = DEFAULT_REGISTRY) -> TierRegistry:
-    """Regenerate the registry from ``tasks_md`` and write it atomically to ``out``."""
-    reg = build_registry(tasks_md)
-    write_json_atomic(out, reg.model_dump(mode="json"))
-    return reg
-
-
-def load_registry(path: Path = DEFAULT_REGISTRY) -> TierRegistry:
-    """Load the registry. Raises ``StateFileError`` naming the file when it is
-    missing or unparsable (Req 24.14)."""
+def load_registry_file(path: Path = DEFAULT_REGISTRY) -> RegistryFile:
+    """Load the whole v2 registry; a v1 file is read as the engine spec. Raises ``StateFileError``
+    naming the file when it is missing or unparsable (Req 24.14)."""
     try:
         data = read_json(path)
     except FileNotFoundError:
         raise StateFileError(f"{path} is missing") from None
     try:
-        return TierRegistry.model_validate(data)
+        return RegistryFile.model_validate(migrate_registry_doc(data))
     except ValidationError:
         raise StateFileError(f"{path} cannot be parsed: invalid Tier_Registry") from None
 
 
-def lookup(task_id: str, path: Path = DEFAULT_REGISTRY) -> TaskEntry | None:
+def _existing(out: Path) -> RegistryFile:
+    try:
+        return load_registry_file(out)
+    except StateFileError:
+        return RegistryFile()
+
+
+def sync(
+    tasks_md: Path = DEFAULT_TASKS_MD, out: Path = DEFAULT_REGISTRY, spec: str | None = None
+) -> TierRegistry:
+    """Regenerate one spec's section from ``tasks_md`` and write the v2 file atomically.
+
+    Other specs' sections already in ``out`` are kept as they are.
+    """
+    reg = build_registry(tasks_md, spec)
+    doc = _existing(out)
+    doc.specs[reg.spec] = SpecSection(tasks_md_sha256=reg.tasks_md_sha256, tasks=reg.tasks)
+    doc.specs = dict(sorted(doc.specs.items()))
+    write_json_atomic(out, doc.model_dump(mode="json"))
+    return reg
+
+
+def sync_all(root: Path = Path("."), out: Path = DEFAULT_REGISTRY) -> list[TierRegistry]:
+    """Regenerate every ``.kiro/specs/*/tasks.md`` section (Req 24.1)."""
+    regs = [build_registry(p, spec) for spec, p in discover_specs(root).items()]
+    doc = _existing(out)
+    for reg in regs:
+        doc.specs[reg.spec] = SpecSection(tasks_md_sha256=reg.tasks_md_sha256, tasks=reg.tasks)
+    doc.specs = dict(sorted(doc.specs.items()))
+    write_json_atomic(out, doc.model_dump(mode="json"))
+    return regs
+
+
+def load_registry(path: Path = DEFAULT_REGISTRY, spec: str = ENGINE) -> TierRegistry:
+    """The registry of ``spec``. A spec with no section yields an empty registry, so every
+    lookup misses and the task is treated as Tier 2 (Req 24.13); its hash never matches, so
+    ``is_stale`` is true."""
+    section = load_registry_file(path).specs.get(spec)
+    if section is None:
+        return TierRegistry(spec=spec, tasks_md_sha256="", tasks=[])
+    return TierRegistry(spec=spec, tasks_md_sha256=section.tasks_md_sha256, tasks=section.tasks)
+
+
+def lookup(task_id: str, path: Path = DEFAULT_REGISTRY, spec: str = ENGINE) -> TaskEntry | None:
     """Registry entry for ``task_id``, or None when absent (treated as Tier 2, Req 24.13)."""
-    return load_registry(path).lookup(task_id)
+    return load_registry(path, spec).lookup(task_id)
 
 
 def is_stale(reg: TierRegistry, tasks_md: Path = DEFAULT_TASKS_MD) -> bool:
@@ -147,19 +209,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="capme_verification.tiers")
     sub = parser.add_subparsers(dest="cmd", required=True)
     p_sync = sub.add_parser("sync", help="regenerate the Tier_Registry from tasks.md")
-    p_sync.add_argument("tasks_md", nargs="?", type=Path, default=DEFAULT_TASKS_MD)
+    p_sync.add_argument("tasks_md", nargs="?", type=Path, default=None,
+                        help="one tasks.md; without it every .kiro/specs/*/tasks.md is synced")
     p_sync.add_argument("--out", type=Path, default=DEFAULT_REGISTRY)
+    p_sync.add_argument("--spec", default=None, help="spec name for a tasks.md outside .kiro/specs")
     p_look = sub.add_parser("lookup", help="print the registry entry of a task")
     p_look.add_argument("task_id")
     p_look.add_argument("--registry", type=Path, default=DEFAULT_REGISTRY)
+    p_look.add_argument("--spec", default=ENGINE)
     args = parser.parse_args(argv)
 
     try:
         if args.cmd == "sync":
-            reg = sync(args.tasks_md, args.out)
-            print(f"wrote {args.out}: {len(reg.tasks)} tasks")
+            if args.tasks_md is None:
+                regs = sync_all(Path("."), args.out)
+                print(f"wrote {args.out}: " + ", ".join(f"{r.spec} {len(r.tasks)} tasks" for r in regs))
+            else:
+                reg = sync(args.tasks_md, args.out, args.spec)
+                print(f"wrote {args.out}: {reg.spec} {len(reg.tasks)} tasks")
             return 0
-        entry = lookup(args.task_id, args.registry)
+        entry = lookup(args.task_id, args.registry, args.spec)
     except (OSError, ValueError) as err:
         print(str(err), file=sys.stderr)
         return 1

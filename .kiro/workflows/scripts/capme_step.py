@@ -33,7 +33,8 @@ import subprocess
 import sys
 
 PYTHON = ".venv/bin/python"  # design.md "Bootstrap order"
-TASKS_FILE = ".kiro/specs/capme-engine/tasks.md"
+ENGINE = "capme-engine"
+SPEC_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")  # a directory name under .kiro/specs/; used as data, never as shell text
 REGISTRY = "verification/tier_registry.json"
 GATE_STATUS = "verification/gate_status.json"
 OUT_DIR = ".kiro/workflow-output"
@@ -70,18 +71,40 @@ def read_json(path, what):
         raise Fail(f"{what} cannot be parsed: {path} ({type(exc).__name__})")
 
 
-def lookup(doc, task_id):
-    # TODO(verify): real layout of tier_registry.json and gate_status.json. Tolerant on purpose.
-    for container in (doc, doc.get("tasks") if isinstance(doc, dict) else None):
+def ref_of(spec, task_id):
+    """Bare id for the engine spec, "<spec>/<id>" otherwise (same rule as capme_verification.specs.ref)."""
+    return task_id if spec == ENGINE else f"{spec}/{task_id}"
+
+
+def lookup(doc, task_id, spec=ENGINE):
+    """Entry of (spec, task_id).
+
+    Tier_Registry v2: {"specs": {spec: {"tasks": [{"task_id": ...}]}}}. Gate_Status_File v2:
+    {"tasks": {"<spec>/<id>": rec}}. The v1 shapes (a "tasks" list, or a "tasks" mapping keyed by
+    bare id) hold the engine spec only.
+    """
+    if not isinstance(doc, dict):
+        return None
+    registry_v2 = isinstance(doc.get("specs"), dict)
+    if registry_v2:
+        section = doc["specs"].get(spec)
+        doc = section if isinstance(section, dict) else {}
+    tasks = doc.get("tasks")
+    if isinstance(tasks, dict) and f"{spec}/{task_id}" in tasks:
+        return tasks[f"{spec}/{task_id}"]
+    if not (registry_v2 or spec == ENGINE):
+        return None
+    for container in (doc, tasks):
         if isinstance(container, dict) and task_id in container:
             return container[task_id]
-        if isinstance(container, list):  # tier_registry.json: "tasks" is a list of {"task_id": ...} entries
+        if isinstance(container, list):  # a registry section: "tasks" is a list of {"task_id": ...} entries
             for item in container:
                 if isinstance(item, dict) and item.get("task_id") == task_id:
                     return item
     return None
 
 
+# `t` is a task ref: the bare id for the engine spec, "<spec>/<id>" for any other (capme_verification.specs).
 LOCK_SNIPPET = (
     "import sys, pathlib\n"
     "from capme_verification.harness import hashes\n"
@@ -93,7 +116,7 @@ LOCK_SNIPPET = (
 )
 
 
-def lock_if_needed(task_id):
+def lock_if_needed(task_id):  # task_id here is the ref
     """Lock the Verifier's harness once, before the first Builder attempt (Req 24.3).
 
     The locked-tests post hook does this on the manual route; the workflow has no such step.
@@ -107,10 +130,11 @@ def lock_if_needed(task_id):
         raise Fail(f"lock_harness failed: {tail(proc.stderr) or tail(proc.stdout)}")
 
 
-def run_hook(mode, task_id):
+def run_hook(mode, task_id, spec=ENGINE):
     if not os.path.exists(PYTHON):
         raise Fail(f"{PYTHON} not found; bootstrap (tasks.md task 1.1) has not run")
-    payload = json.dumps({"task_id": task_id, "tasks_file": TASKS_FILE})  # field names from design.md "CLI contract"
+    payload = json.dumps({"task_id": task_id, "spec": spec,
+                          "tasks_file": f".kiro/specs/{spec}/tasks.md"})  # field names from design.md "CLI contract"
     hook_mode = "backfill" if mode == "vanilla" else mode
     try:
         run_kwargs = {}
@@ -152,29 +176,33 @@ def main():
     task_id = str(poll.get("config", {}).get("task_id", ""))
     if not TASK_ID_RE.match(task_id):
         raise Fail(f"task_id {task_id!r} is not a task number like 12.2")
+    spec = str(poll.get("config", {}).get("spec") or ENGINE)  # the recipe's `spec` input; blank means the engine
+    if not SPEC_RE.match(spec):
+        raise Fail(f"spec {spec!r} is not a directory name under .kiro/specs/")
+    ref = ref_of(spec, task_id)
 
     if mode == "describe":
-        entry = lookup(read_json(REGISTRY, "Tier_Registry"), task_id)
+        entry = lookup(read_json(REGISTRY, "Tier_Registry"), task_id, spec)
         # Req 24.13: absent from the registry means Tier 2 with a warning.
-        emit({"ok": True, "task_id": task_id, "in_registry": entry is not None, "entry": entry,
+        emit({"ok": True, "task_id": task_id, "spec": spec, "in_registry": entry is not None, "entry": entry,
               "warning": None if entry is not None else f"task {task_id} not in Tier_Registry; treated as Tier 2"})
     elif mode == "pre":
-        lock_if_needed(task_id)
-        out = run_hook("pre", task_id)
-        emit({"ok": True, "task_id": task_id, "hook": "pre", "stdout_tail": out})
+        lock_if_needed(ref)
+        out = run_hook("pre", task_id, spec)
+        emit({"ok": True, "task_id": task_id, "spec": spec, "hook": "pre", "stdout_tail": out})
     elif mode == "post":
-        out = run_hook("post", task_id)
-        entry = lookup(read_json(GATE_STATUS, "Gate_Status_File"), task_id)
+        out = run_hook("post", task_id, spec)
+        entry = lookup(read_json(GATE_STATUS, "Gate_Status_File"), task_id, spec)
         status = entry if isinstance(entry, str) else (entry or {}).get("status", "UNKNOWN")
         reason = None if isinstance(entry, str) or not entry else entry.get("reason")
         # "stop" tells the recipe's repeat to end: PASSED, or ARBITRATING (the hook's third consecutive FAILED, Req 24.27).
         # The failure count lives in the pipeline, not here, so a relaunched run stops as soon as the hook says so.
-        write_gate(task_id, {"task_id": task_id, "status": status, "reason": reason,
+        write_gate(ref, {"task_id": task_id, "spec": spec, "status": status, "reason": reason,
                              "stop": status in ("PASSED", "ARBITRATING")})
         # A FAILED status is a normal result, not an adapter error: PostTaskExec never blocks (Req 24.21).
-        emit({"ok": True, "task_id": task_id, "hook": "post", "status": status, "reason": reason, "stdout_tail": out})
+        emit({"ok": True, "task_id": task_id, "spec": spec, "hook": "post", "status": status, "reason": reason, "stdout_tail": out})
     else:  # vanilla
-        gate = read_gate(task_id)
+        gate = read_gate(ref)
         if gate.get("status") != "PASSED":
             emit({"ok": True, "task_id": task_id, "skipped": True,
                   "reason": f"gate status is {gate.get('status', 'missing')}, not PASSED"})
@@ -184,7 +212,7 @@ def main():
         # (docs/mutation-testing.md). run_hook's vanilla plumbing is kept for when 32.2 lands.
         emit({"ok": True, "task_id": task_id, "skipped": True,
               "reason": "run_vanilla_baseline and `hook backfill` are not built yet (tasks.md task 32.2); "
-                        f"the vanilla suite is written under verification/vanilla/{task_id}/ but not executed by the pipeline"})
+                        f"the vanilla suite is written under verification/vanilla/{ref}/ but not executed by the pipeline"})
 
 
 if __name__ == "__main__":

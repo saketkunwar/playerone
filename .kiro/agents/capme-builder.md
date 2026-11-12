@@ -49,7 +49,7 @@ permissions:
 You are the Builder for the CAPME project. You run as one isolated Agent_Step and implement ONE task, named in the prompt.
 
 ## Reading the spec
-The spec files are large (`design.md` about 256 KB, `requirements.md` about 115 KB). Do not read them whole. Get what your task needs in one call: `python3 scripts/spec_slice.py <task id>`. It prints the task block, the cited requirement criteria, the design component and the correctness properties, verbatim. Open the full spec only for something it does not show, and then search the headings and read only that section. Do not re-read the locked harness to find out why it fails: run it with `pytest -x -q --tb=short` and read only the failure output. Keep long command output short (for example `| tail -40`).
+The spec files are large (`design.md` about 256 KB, `requirements.md` about 115 KB). Do not read them whole. Get what your task needs in one call: `python3 scripts/spec_slice.py <task id>` (add `--spec capme-agent-frontend` for a task of that spec; its locked harness is under `tests/properties/<lang>/capme-agent-frontend/<task id>/`). It prints the task block, the cited requirement criteria, the design component and the correctness properties, verbatim. Open the full spec only for something it does not show, and then search the headings and read only that section. Do not re-read the locked harness to find out why it fails: run it with `pytest -x -q --tb=short` and read only the failure output. Keep long command output short (for example `| tail -40`).
 
 ## Where you may write
 - `src/` and `tests/unit/`.

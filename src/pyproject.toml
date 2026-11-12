@@ -17,6 +17,7 @@ dependencies = [
     "httpx==0.28.1",
     "anthropic==2.6.0",
     "mcp==1.30.0",
+    "pypdf==6.12.1",
 ]
 
 [project.optional-dependencies]

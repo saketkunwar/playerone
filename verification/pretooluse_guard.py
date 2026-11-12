@@ -15,6 +15,7 @@ from typing import Any
 
 PROTECTED = "tests/properties"
 LOCKED = "locked-tests"
+ENGINE = "capme-engine"
 READ_ONLY_TOOLS = {
     "read_file", "read_code", "list_directory", "grep_search", "file_search",
     "get_process_output", "list_processes",
@@ -44,17 +45,38 @@ def _touches_protected(tool: str, tool_input: Any) -> bool:
     return any(PROTECTED in v.replace("\\", "/") for v in values)
 
 
+def _registry_tasks(reg: Any, spec: str) -> list[Any]:
+    """Task entries of ``spec`` from a Tier_Registry in the v2 (``specs``) or v1 (engine only) shape."""
+    if not isinstance(reg, dict):
+        return []
+    sections = reg.get("specs")
+    if isinstance(sections, dict):
+        section = sections.get(spec)
+        tasks = section.get("tasks") if isinstance(section, dict) else None
+    else:
+        tasks = reg.get("tasks") if spec == ENGINE else None
+    return tasks if isinstance(tasks, list) else []
+
+
 def _active_tags(repo: Path) -> list[str] | None:
+    """Tags of the single ``[-]`` task across every ``.kiro/specs/*/tasks.md``; None when there
+    is not exactly one in-progress task or it is not in the registry (Req 24.1, 24.3)."""
     try:
-        lines = (repo / ".kiro/specs/capme-engine/tasks.md").read_text().splitlines()
         reg = json.loads((repo / "verification/tier_registry.json").read_text())
     except (OSError, ValueError):
         return None
-    ids = [m.group(1) for line in lines if (m := _IN_PROGRESS.match(line))]
-    if len(ids) != 1:
+    active: list[tuple[str, str]] = []
+    for tasks_md in sorted((repo / ".kiro/specs").glob("*/tasks.md")):
+        try:
+            lines = tasks_md.read_text().splitlines()
+        except OSError:
+            return None
+        active += [(tasks_md.parent.name, m.group(1)) for line in lines if (m := _IN_PROGRESS.match(line))]
+    if len(active) != 1:
         return None
-    for t in reg.get("tasks", []):
-        if t.get("task_id") == ids[0]:
+    spec, tid = active[0]
+    for t in _registry_tasks(reg, spec):
+        if isinstance(t, dict) and t.get("task_id") == tid:
             tags = t.get("tags", [])
             return [str(x) for x in tags] if isinstance(tags, list) else None
     return None

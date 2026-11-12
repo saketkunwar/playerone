@@ -39,3 +39,14 @@ per tier, per task.
 
 See `log/verification_log.jsonl` for the schema comment header.
 Each line is one event; events are appended, never mutated.
+
+## Several specs (v2 state files)
+
+The pipeline handles every `.kiro/specs/<spec>/tasks.md`. A task is `(spec, task_id)`.
+
+- `tier_registry.json` v2: `{"version": 2, "specs": {"<spec>": {"tasks_md_sha256", "tasks"}}}`. Sync all specs with `python -m capme_verification.tiers sync`, one with `sync .kiro/specs/<spec>/tasks.md`.
+- `gate_status.json` v2 and `harness_hashes.json` v2 are keyed `"<spec>/<task_id>"`.
+- The first run after the change rewrites v1 files to v2 (`capme-engine/<id>`) and keeps the original as `<file>.v1.bak`. By hand: `python -m capme_verification.specs migrate`.
+- Harness directories: engine tasks keep `tests/properties/<lang>/<task_id>/`. Other specs use `tests/properties/<lang>/<spec>/<task_id>/`. State, run logs, snapshot refs and `verification/vanilla/` follow the same rule.
+- The hooks take the spec from the payload (`spec`, or the `.kiro/specs/<spec>/tasks.md` path). With neither, the spec is `capme-engine`.
+- Slices: `python3 scripts/spec_slice.py <id> --spec <spec>`; files go to `.kiro/spec-slices/<spec>/<id>.md` (engine slices stay in `.kiro/spec-slices/`).

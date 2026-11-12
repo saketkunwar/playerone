@@ -49,9 +49,14 @@ L3_TABLES = {
     "feedback_events", "interactions", "policy_entries", "policy_diffs",
     "staged_policy_changes", "artifact_versions", "prompt_versions", "calibration_labels",
     "question_budget", "reconciliation_counters",
+    "projects", "agent_sessions", "agent_events", "turn_record_lines", "turn_records",
+    "deletion_marker", "permission_requests", "agent_actions", "ungated_actions", "work_diffs",
+    "check_runs", "csp_citations", "turn_record_spans", "agent_processes", "budget_ledger",
+    "budget_warnings", "turn_metrics", "permission_waits",
 }
 L4_TABLES = {
-    "sources", "source_segments", "provenance_spans", "open_conflicts", "salience_priors",
+    "source_snapshots", "source_titles", "source_skips", "source_scan_state",
+    "source_segments", "provenance_spans", "open_conflicts", "salience_priors",
     "salience_evidence", "jev_decisions", "risk_cache",
 }
 
@@ -207,13 +212,13 @@ def test_migrations_apply_and_are_idempotent(
     async def go() -> None:
         store = await cls.open(path)
         assert tables <= await table_names(store)
-        assert await store.applied_migrations() == [1]
+        assert await store.applied_migrations() == [1, 2]
         await store.close()
 
         again = await cls.open(path)  # second open: nothing re-applied, no error
-        assert await again.applied_migrations() == [1]
+        assert await again.applied_migrations() == [1, 2]
         count = await again.fetchone("SELECT COUNT(*) FROM schema_migrations")
-        assert count == (1,)
+        assert count == (2,)
         await again.close()
 
     run(go())
@@ -504,9 +509,11 @@ def test_l4_constraints(tmp_path: Path) -> None:
             await s.execute("INSERT INTO salience_priors VALUES ('e', -0.31, 1, 1)")
         with pytest.raises(sqlite3.IntegrityError):
             await s.execute("INSERT INTO salience_evidence VALUES ('v','c','m','OTHER',1.0,1)")
-        await s.execute("INSERT INTO sources VALUES ('h1','Title','/p',3,1)")
-        with pytest.raises(sqlite3.IntegrityError):  # title unique
-            await s.execute("INSERT INTO sources VALUES ('h2','Title','/q',3,1)")
+        await s.execute("INSERT INTO source_snapshots VALUES ('h1',3,'TEXT',1)")
+        await s.execute("INSERT INTO source_snapshots VALUES ('h2',3,'TEXT',1)")
+        await s.execute("INSERT INTO source_titles VALUES ('p','Title','h1','/p',1,NULL)")
+        with pytest.raises(sqlite3.IntegrityError):  # current title unique per project
+            await s.execute("INSERT INTO source_titles VALUES ('p','Title','h2','/q',2,NULL)")
 
     with_store(L4Store, tmp_path, body)
 

@@ -59,6 +59,27 @@ object WireProtocol {
      * Shape check of a known type's payload (Req 3.11): required keys, JSON types, no extra keys.
      * Deep validation of the CSP itself belongs to the compiler, not the wire layer.
      */
+    /**
+     * `hitl.request`: engine fields plus optional `agent_session_id` and `action`. `message_id`
+     * is null exactly when `agent_session_id` is present (agent proposals).
+     */
+    private fun hitlRequestValid(p: Map<String, Any?>): Boolean {
+        val required = setOf("proposal_id", "risk_tier", "reversible", "summary", "allowed_surfaces")
+        val allowed = required + setOf("message_id", "agent_session_id", "action")
+        if (!p.keys.containsAll(required) || !allowed.containsAll(p.keys)) return false
+        val agentId = p["agent_session_id"]
+        val messageId = p["message_id"]
+        val agentOk = if (p.containsKey("agent_session_id")) agentId is String && agentId.isNotEmpty() else true
+        val hasAgent = p.containsKey("agent_session_id")
+        val messageOk = if (hasAgent) messageId == null else isUuid4(messageId)
+        val actionOk = !p.containsKey("action") || p["action"] is Map<*, *>
+        return agentOk && messageOk && actionOk && isUuid4(p["proposal_id"]) &&
+            p["risk_tier"] is String &&
+            (p["reversible"] as? Number)?.toDouble()?.let { it in 0.0..1.0 } == true &&
+            p["summary"] is String &&
+            (p["allowed_surfaces"] as? List<*>)?.all { it in SURFACES } == true
+    }
+
     fun payloadValid(type: String, p: Map<String, Any?>): Boolean {
         fun keys(vararg k: String) = p.keys == k.toSet()
         return when (type) {
@@ -66,13 +87,7 @@ object WireProtocol {
                 isUuid4(p["message_id"]) && p["csp"] is Map<*, *> && p["render_cell"] is Map<*, *>
             "earcon.cue" -> keys("message_id", "cue") && isUuid4(p["message_id"]) &&
                 (p["cue"] as? String)?.isNotEmpty() == true
-            "hitl.request" -> keys(
-                "proposal_id", "message_id", "risk_tier", "reversible", "summary", "allowed_surfaces"
-            ) && isUuid4(p["proposal_id"]) && isUuid4(p["message_id"]) &&
-                p["risk_tier"] is String &&
-                (p["reversible"] as? Number)?.toDouble()?.let { it in 0.0..1.0 } == true &&
-                p["summary"] is String &&
-                (p["allowed_surfaces"] as? List<*>)?.all { it in SURFACES } == true
+            "hitl.request" -> hitlRequestValid(p)
             "ledger.update" -> keys("entry") && p["entry"] is Map<*, *>
             "pkm.change" -> keys("change") && p["change"] is Map<*, *>
             "notice" -> keys("code", "text") &&

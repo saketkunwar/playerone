@@ -64,8 +64,11 @@ def _csp(spans: list[ProvenanceSpan], *, flag: bool = False) -> CSP:
 async def _store(tmp_path: Path, *, open_conflict: bool = True) -> L4Store:
     store = await L4Store.open(tmp_path / "l4.db")
     await store.executemany(
-        "INSERT INTO sources VALUES (?, ?, ?, 1, 0)",
-        [(f"id-{t}", t, f"/{t}") for t in ("s", "t", "u")],
+        "INSERT INTO source_snapshots VALUES (?, 1, 'TEXT', 0)", [(f"id-{t}",) for t in ("s", "t", "u")]
+    )
+    await store.executemany(
+        "INSERT INTO source_titles VALUES ('p', ?, ?, ?, 0, NULL)",
+        [(t, f"id-{t}", f"/{t}") for t in ("s", "t", "u")],
     )
     old = [("m0", "r1", "s", "x", 2000, 2002), ("m0", "r2", "t", "y", 2001, 2003)]
     await store.executemany(

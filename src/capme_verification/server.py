@@ -10,7 +10,7 @@ from typing import Any, Literal
 
 from mcp.server.fastmcp import FastMCP
 
-from capme_verification import pipeline
+from capme_verification import pipeline, specs
 from capme_verification.config import VerificationSettings
 from capme_verification.schemas import (
     LockHarnessOut,
@@ -28,27 +28,28 @@ def build_server(settings: VerificationSettings, repo: Path | None = None) -> Fa
     mcp = FastMCP(SERVER_NAME)
 
     @mcp.tool()
-    def lock_harness(task_id: str) -> LockHarnessOut | ToolErrorOut:
-        """Hash the harness files the Verifier_Compiler wrote for the task."""
-        return pipeline.lock_harness(root, task_id)
+    def lock_harness(task_id: str, spec: str = specs.ENGINE) -> LockHarnessOut | ToolErrorOut:
+        """Hash the harness files the Verifier_Compiler wrote for the task of ``spec``."""
+        return pipeline.lock_harness(root, specs.ref(spec, task_id))
 
     @mcp.tool()
     def run_locked_harness(
-        task_id: str, commit: str | None = None
+        task_id: str, commit: str | None = None, spec: str = specs.ENGINE
     ) -> RunHarnessOut | ToolErrorOut:
-        """Run the locked harness for the task and report tampering and per-oracle results."""
-        return pipeline.run_locked_harness(root, task_id, commit)
+        """Run the locked harness for the task of ``spec`` and report tampering and per-oracle results."""
+        return pipeline.run_locked_harness(root, specs.ref(spec, task_id), commit)
 
     @mcp.tool()
     def run_mutation_gate(
-        task_id: str, base: str, head: str, suite: Literal["hardened", "vanilla"]
+        task_id: str, base: str, head: str, suite: Literal["hardened", "vanilla"],
+        spec: str = specs.ENGINE,
     ) -> MutationOut | ToolErrorOut:
         """Report tool, not a gate: serial mutation test of the changed lines of base..head.
 
         Does not decide PASSED/FAILED and can take longer than the hook budget on wide diffs;
         `python -m capme_verification.mutation_report <task_id>` runs it sharded, with a budget.
         """
-        return pipeline.run_mutation_gate(root, task_id, base, head, suite)
+        return pipeline.run_mutation_gate(root, specs.ref(spec, task_id), base, head, suite)
 
     @mcp.tool()
     def log_oracle_event(event: dict[str, Any]) -> LogEventOut | ToolErrorOut:

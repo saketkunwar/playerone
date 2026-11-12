@@ -46,13 +46,14 @@ class DeferReason(StrEnum):
     APPROVAL_TIMEOUT = "APPROVAL_TIMEOUT"
     GATE_UNAVAILABLE = "GATE_UNAVAILABLE"
     CALIBRATION_QUESTION = "CALIBRATION_QUESTION"
+    UNGATED_ACTION = "UNGATED_ACTION"
 
 
 _TERMINAL = (LedgerStatus.RESOLVED, LedgerStatus.SUPERSEDED, LedgerStatus.DECLINED)
 
 _COLUMNS = (
     "entry_id, message_id, proposal_id, bluf_headline, csp_ref, status, defer_reason, "
-    "voice_note_transcript, created_at, resolved_at"
+    "voice_note_transcript, created_at, resolved_at, agent_session_id"
 )
 
 
@@ -72,6 +73,7 @@ class LedgerEntry:
     voice_note_transcript: str | None
     created_at: int
     resolved_at: int | None
+    agent_session_id: str | None = None
 
     def to_wire(self) -> dict[str, Any]:
         """JSON object carried by a ``ledger.update`` event."""
@@ -86,6 +88,7 @@ class LedgerEntry:
             "voice_note_transcript": self.voice_note_transcript,
             "created_at": self.created_at,
             "resolved_at": self.resolved_at,
+            "agent_session_id": self.agent_session_id,
         }
 
 
@@ -127,6 +130,7 @@ def _row_to_entry(row: Sequence[Any]) -> LedgerEntry:
         voice_note_transcript=row[7],
         created_at=int(row[8]),
         resolved_at=None if row[9] is None else int(row[9]),
+        agent_session_id=None if row[10] is None else str(row[10]),
     )
 
 
@@ -196,12 +200,21 @@ class ContinuityLedger:
         defer_reason: DeferReason | str | None,
         status: LedgerStatus | str = LedgerStatus.PINNED_UNRESOLVED,
         voice_note_transcript: str | None = None,
+        agent_session_id: str | None = None,
     ) -> LedgerEntry | ExistingEntry:
         status = LedgerStatus(status)
         reason = None if defer_reason is None else DeferReason(defer_reason)
         is_question = reason is DeferReason.CALIBRATION_QUESTION
-        if is_question != (message_id is None) or is_question != (csp_ref is None):
-            raise ValueError("message_id and csp_ref are null exactly for CALIBRATION_QUESTION")
+        no_message = message_id is None
+        if no_message != (csp_ref is None):
+            raise ValueError("message_id and csp_ref are null together")
+        if is_question and agent_session_id is not None:
+            raise ValueError("a CALIBRATION_QUESTION entry has no agent_session_id")
+        if no_message != (is_question or agent_session_id is not None):
+            raise ValueError(
+                "message_id and csp_ref are null exactly for CALIBRATION_QUESTION "
+                "or for an entry with agent_session_id"
+            )
 
         store = await self._db()
         entry_id = uuid4()
@@ -223,7 +236,7 @@ class ContinuityLedger:
                 created_at = max(self._clock(), int(top[0]) + 1)
                 resolved_at = None if status is LedgerStatus.PINNED_UNRESOLVED else created_at
                 await conn.execute(
-                    f"INSERT INTO ledger_entries ({_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    f"INSERT INTO ledger_entries ({_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         str(entry_id),
                         None if message_id is None else str(message_id),
@@ -235,11 +248,12 @@ class ContinuityLedger:
                         voice_note_transcript,
                         created_at,
                         resolved_at,
+                        agent_session_id,
                     ),
                 )
                 entry = LedgerEntry(
                     entry_id, message_id, proposal_id, bluf_headline, csp_ref, status,
-                    reason, voice_note_transcript, created_at, resolved_at,
+                    reason, voice_note_transcript, created_at, resolved_at, agent_session_id,
                 )
         except (sqlite3.Error, MemoryStoreError, OSError) as exc:
             raise await self._failed("creation", exc) from exc

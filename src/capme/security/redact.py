@@ -51,6 +51,12 @@ def configure_secrets(values: Iterable[str]) -> None:
         _secret_values = checked
 
 
+def secret_values_in_use() -> tuple[str, ...]:
+    """The secret values ``redact`` currently removes."""
+    with _lock:
+        return _secret_values
+
+
 def redact_with(text: str, values: Iterable[str]) -> str:
     """Redact ``text`` using an explicit set of secret values plus the patterns."""
     ordered = sorted({v for v in values if v}, key=lambda s: (-len(s), s))

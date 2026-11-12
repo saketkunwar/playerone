@@ -13,6 +13,7 @@ _ID = re.compile(r"^\s*(\d+(?:\.\d+)*)")
 class HookPayload:
     task_id: str | None
     tasks_file: str | None
+    spec: str | None = None
 
 
 def _dig(obj: Any, path: tuple[str, ...]) -> Any:
@@ -67,6 +68,26 @@ def _tasks_file(data: Any) -> str | None:
     return None
 
 
+_SPEC_FROM_PATH = re.compile(r"(?:^|/)\.?kiro/specs/([^/]+)/tasks\.md$|(?:^|/)specs/([^/]+)/tasks\.md$")
+_SPEC_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
+def _spec(data: Any, tasks_file: str | None) -> str | None:
+    """Spec name: an explicit ``spec`` field, else the directory of a ``.kiro/specs/<spec>/tasks.md``
+    path, else a bare ``spec_name``. None means the caller's default (the engine spec)."""
+    explicit = _first(data, (("spec",), ("spec_id",)))
+    if explicit and _SPEC_NAME.match(explicit):
+        return explicit
+    if tasks_file:
+        m = _SPEC_FROM_PATH.search(tasks_file.replace("\\", "/"))
+        if m:
+            return m.group(1) or m.group(2)
+    bare = _first(data, (("spec_name",),))
+    if bare and "/" not in bare and not bare.endswith(".md") and _SPEC_NAME.match(bare):
+        return bare
+    return None
+
+
 def parse(text: str) -> HookPayload:
     """Accept Kiro's ``task_name`` (leading ID, e.g. ``4.1 (a) Write ...`` or ``5. Checkpoint``)
     and ``spec_name`` (absolute path of tasks.md), plus the older spellings ``task_id``,
@@ -76,4 +97,5 @@ def parse(text: str) -> HookPayload:
         data = json.loads(text) if text.strip() else {}
     except ValueError:
         data = {}
-    return HookPayload(task_id=_task_id(data), tasks_file=_tasks_file(data))
+    tasks_file = _tasks_file(data)
+    return HookPayload(task_id=_task_id(data), tasks_file=tasks_file, spec=_spec(data, tasks_file))

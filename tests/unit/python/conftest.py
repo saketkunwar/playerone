@@ -33,6 +33,12 @@ def pytest_configure(config: pytest.Config) -> None:
         "markers",
         "tev1: calls the real tev1 model through local Ollama (Req 24.42); never mocked or skipped",
     )
+    config.addinivalue_line(
+        "markers", "kiro: starts a real `kiro-cli acp` child (uses credits); run on its own, never in parallel"
+    )
+    config.addinivalue_line(
+        "markers", "muse: calls the real Muse API (uses tokens); needs the Muse key file; run on its own"
+    )
 
 
 @pytest.fixture(scope="session")

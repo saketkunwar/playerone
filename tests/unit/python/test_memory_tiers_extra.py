@@ -104,7 +104,10 @@ ITEM_TABLE: dict[str, str] = {
     "interactions": "interactions",
     "provenance_spans": "provenance_spans",
     "open_conflicts": "open_conflicts",
-    "sources": "sources",
+    "source_snapshots": "source_snapshots",
+    "source_titles": "source_titles",
+    "source_skips": "source_skips",
+    "source_scan_state": "source_scan_state",
     "source_segments": "source_segments",
     "salience_priors": "salience_priors",
     "salience_evidence": "salience_evidence",
@@ -551,7 +554,7 @@ def test_empty_file_is_treated_as_a_new_database(tmp_path: Path) -> None:
         finally:
             await s.close()
 
-    assert run(go()) == [1]
+    assert run(go()) == [1, 2]
 
 
 def test_write_lock_held_by_another_connection_times_out_then_recovers(tmp_path: Path) -> None:
@@ -658,7 +661,7 @@ def test_failed_first_migration_leaves_no_trace_and_real_schema_applies_later(
         finally:
             await s.close()
 
-    assert run(real()) == [1]
+    assert run(real()) == [1, 2]
 
 
 def test_reopen_after_failure_in_later_migration_does_not_rerun_applied_ones(
@@ -792,7 +795,7 @@ def test_closing_twice_and_using_after_close(tmp_path: Path, cls: type[SqliteSto
             await s.applied_migrations()
         # a new store on the same file works after the old one closed
         again = await cls.open(tmp_path / "db.sqlite")
-        assert await again.applied_migrations() == [1]
+        assert await again.applied_migrations() == [1, 2]
         await again.close()
 
     run(go())
@@ -1007,10 +1010,10 @@ def test_fts5_raw_syntax_errors_surface_as_operational_error_not_wrong_rows(
 
 
 def test_fts5_injection_text_is_inert_as_a_bound_parameter(tmp_path: Path) -> None:
-    attack = "x'); DROP TABLE sources; --"
+    attack = "x'); DROP TABLE source_snapshots; --"
 
     async def body(s: L4Store) -> None:
-        await s.execute("INSERT INTO sources VALUES ('h','T','/p',1,1)")
+        await s.execute("INSERT INTO source_snapshots VALUES ('h',1,'TEXT',1)")
         rows = await s.fetchall(
             "SELECT 1 FROM source_segments WHERE source_segments MATCH ?", (fts_phrase(attack),)
         )
@@ -1021,7 +1024,7 @@ def test_fts5_injection_text_is_inert_as_a_bound_parameter(tmp_path: Path) -> No
             )
         except sqlite3.OperationalError:
             pass
-        assert await s.fetchone("SELECT COUNT(*) FROM sources") == (1,)
+        assert await s.fetchone("SELECT COUNT(*) FROM source_snapshots") == (1,)
 
     _with_l4(tmp_path, SPECIAL_SEGMENTS, body)
 

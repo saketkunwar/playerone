@@ -185,7 +185,7 @@ async def enrich_with_open_conflicts(store: L4Store, csp: CSP, *, now_ms: int | 
                     )
                 for span in spans:
                     async with conn.execute(
-                        "SELECT source_id FROM sources WHERE title = ?", (span.source_title,)
+                        "SELECT source_id FROM source_titles WHERE title = ? AND to_ms IS NULL", (span.source_title,)
                     ) as cur:
                         source = await cur.fetchone()
                     if source is None:

@@ -18,51 +18,51 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
 
 ### Wave 0: Pipeline and facts
 
-- [ ] 1. Multi-spec verification pipeline (component A24)
+- [x] 1. Multi-spec verification pipeline (component A24)
   - _Tier: 1_
   - _Tags: verification-layer_
   - _Requirements: 24.1, 24.2, 24.3, 24.4, 24.5, 24.6_
 
-  - [ ] 1.1 Registry, gate status and harness hashes keyed by spec, with migration
+  - [x] 1.1 Registry, gate status and harness hashes keyed by spec, with migration
     - `capme_verification/tiers.py` v2 registry with `discover_specs`; Gate_Status_File and harness-hash v2 keyed `"<spec>/<task_id>"`; v1 → v2 migration with `.v1.bak`; Property A27 as a Hypothesis test, run by hand at the Wave 0 checkpoint
     - _Tier: 1_
     - _Tags: verification-layer_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 24.1, 24.2, 24.6_
 
-  - [ ] 1.2 Hooks, PreToolUse guard, slicer, step script and agent definitions
+  - [x] 1.2 Hooks, PreToolUse guard, slicer, step script and agent definitions
     - Active-task detection across all specs; harness directory rule with the added `<spec>` segment for non-engine specs (engine paths unchanged); `scripts/spec_slice.py --spec`; `capme_step.py` `spec` input and recipe input; Verifier, Vanilla and Arbiter definitions read the task's spec
     - _Tier: 1_
     - _Tags: verification-layer_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 24.3, 24.4, 24.5_
 
-  - [ ] 1.3 Backward-compatibility check
+  - [x] 1.3 Backward-compatibility check
     - Replay one recorded engine gate run (a Tier 2 task from Wave 1 of the engine) after migration and compare the result; run the existing `capme_verification` tests unchanged
     - _Tier: 1_
     - _Tags: verification-layer_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 24.6_
 
-- [ ] 2. Settle the open facts
+- [x] 2. Settle the open facts
   - _Tier: 1_
   - _Requirements: 3.9, 3.10, 4.3, 4.6, 4.7, 5.2, 13.1_
 
-  - [ ] 2.1 kiro-cli ACP facts (tests marked `kiro`)
+  - [x] 2.1 kiro-cli ACP facts (tests marked `kiro`)
     - Against kiro-cli in a temporary git repo, record: `session/load` replay marking; `session/cancel` stop reason and pending-permission behaviour; `rawInput` shapes for execute, delete, move and fetch; whether a shell command asks permission; `mcpServers` in `session/new` with a stdio server; whether MCP output appears in `tool_call_update`; MCP tool naming for `--trust-tools` and the flag's value syntax; which of `session/set_mode` and `session/set_config_option` sets the mode; whether `systemd-run --user --scope` keeps the stdio pipes
     - Update `acp-spike.md` with results; any design change goes into `design.md` before task 11 starts
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 3.9, 3.10, 4.3, 4.6, 4.7, 13.1_
 
-  - [ ] 2.2 Muse streaming check (tests marked `muse`)
+  - [x] 2.2 Muse streaming check (tests marked `muse`)
     - Stream one short completion from `muse-spark-1.3` through the `anthropic` SDK at `https://api.meta.ai`; record time to first token, usage fields, and the error types for a bad key; if streaming fails, record the Chat Completions fallback result
     - Update `design.md` A19 with the result
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 5.2, 5.8, 5.9, 5.11_
 
-- [ ] 3. Checkpoint: Wave 0
+- [x] 3. Checkpoint: Wave 0
   - Run the engine gate and the `capme_verification` tests; run Property A27 by hand; sync the Tier_Registry for both specs and confirm the engine entries are unchanged; ask the user if questions arise.
   - _Tier: 0_
   - _Model: Builder (Claude Sonnet 5.5)_
@@ -70,88 +70,88 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
 
 ### Wave 1: Foundations
 
-- [ ] 4. Configuration (component A23)
+- [x] 4. Configuration (component A23)
   - `config.py` sections `[agent]`, `[muse]`, `[budgets]`, `[limits]` with ranges; unknown-key and range errors with key and line; `config/capme.example.toml` updated with every key, default and range
   - _Tier: 1_
   - _Model: Builder (Claude Sonnet 5.5)_
   - _Requirements: 23.1, 23.2, 23.3, 23.4_
 
-- [ ] 5. Muse_Provider (component A19)
+- [x] 5. Muse_Provider (component A19)
   - _Tier: 2_
   - _Requirements: 5.2, 5.4, 5.6_
 
-  - [ ] 5.1 (a) Write locked tests for Muse key loading
+  - [x] 5.1 (a) Write locked tests for Muse key loading
     - Harness for task 5.2; Property A24
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 5.4, 5.5, 5.6_
 
-  - [ ] 5.2 (b) Implement the Muse_Provider
+  - [x] 5.2 (b) Implement the Muse_Provider
     - `llm/muse_provider.py`: key loader, HTTPS base URL check, streaming and `complete_text`, error mapping (`retryable`, `retry_after`), usage reporting, key added to redaction; `get_provider` gains `muse`; CSP_Pipeline honours non-retryable errors and `Retry-After`
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11_
 
-  - [ ] 5.3 (c) Write vanilla tests for the Muse_Provider
+  - [x] 5.3 (c) Write vanilla tests for the Muse_Provider
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 5.4, 5.6, 5.8_
 
-- [ ] 6. Database migrations and engine model extensions (DA-4)
+- [x] 6. Database migrations and engine model extensions (DA-4)
   - L3 `0002_agent.sql` and L4 `0002_sources.sql` as in design Data Models; engine ledger, proposal and wire models (Python, TypeScript, Kotlin) accept nullable `message_id`/`csp_ref` for agent entries, `agent_session_id`, and Defer_Reason UNGATED_ACTION; a test migrates a copy of a populated engine database and compares every pre-existing row; engine ledger tests still pass
   - _Tier: 1_
   - _Model: Builder (Claude Sonnet 5.5)_
   - _Requirements: 7.3, 7.4, 9.4, 10.3, 12.1, 12.7_
 
-- [ ] 7. SourceStore (component A9)
+- [x] 7. SourceStore (component A9)
   - _Tier: 2_
   - _Requirements: 12.1, 12.6, 12.10_
 
-  - [ ] 7.1 (a) Write locked tests for the SourceStore
+  - [x] 7.1 (a) Write locked tests for the SourceStore
     - Harness for task 7.2; Properties A15, A16
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 12.1, 12.6, 12.7, 12.8, 12.10_
 
-  - [ ] 7.2 (b) Implement the SourceStore
+  - [x] 7.2 (b) Implement the SourceStore
     - `sources/store.py` (`LocalFileSourceStore`, `SyncSourceView`), `extract.py` (text and `pypdf`), `segments.py`, `indexer.py` (incremental scan, skips, ignore patterns, retention); wire `textslice` and the voice path to the project-scoped view in place of `NoSources`; add `pypdf` to `src/pyproject.toml`
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 12.9, 12.10_
 
-  - [ ] 7.3 (c) Write vanilla tests for the SourceStore
+  - [x] 7.3 (c) Write vanilla tests for the SourceStore
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 12.4, 12.7, 12.10_
 
-- [ ] 8. Projects (component A4)
+- [x] 8. Projects (component A4)
   - _Tier: 2_
   - _Requirements: 1.3, 1.5, 1.8_
 
-  - [ ] 8.1 (a) Write locked tests for Project validation and default Critical_Scopes
+  - [x] 8.1 (a) Write locked tests for Project validation and default Critical_Scopes
     - Harness for task 8.2; Property A23
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 1.3, 1.4, 1.5, 20.4_
 
-  - [ ] 8.2 (b) Implement Projects
+  - [x] 8.2 (b) Implement Projects
     - `agent/projects.py`: store, validation, `effective_scopes`, frozen per-turn copies; REST routes for create, edit, archive and unarchive accepted only from Desktop_Client connections; `project.list` event
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 20.3, 20.4_
 
-  - [ ] 8.3 (c) Write vanilla tests for Projects
+  - [x] 8.3 (c) Write vanilla tests for Projects
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 1.3, 1.4, 1.5_
 
-- [ ] 9. Checkpoint: Wave 1
+- [x] 9. Checkpoint: Wave 1
   - Run all gates and tests for the wave; run the `muse` tests on their own; ask the user if questions arise.
   - _Tier: 0_
   - _Model: Builder (Claude Sonnet 5.5)_

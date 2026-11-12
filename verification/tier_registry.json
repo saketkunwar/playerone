@@ -1,2336 +1,3862 @@
 {
-  "version": 1,
-  "tasks_md_sha256": "eec40afbdc45baa738beca3dba45efd3d2cc26a5ee5301baf947a42bd2bef357",
-  "tasks": [
-    {
-      "task_id": "1",
-      "title": "Scaffold the repository under `src/`",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "24.24",
-        "24.30"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "1.1",
-      "title": "Create the Python packaging and directory layout",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "24.24",
-        "24.30"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "1.2",
-      "title": "Create the empty Desktop_Client project in `src/desktop`",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "22.1",
-        "24.30"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "1.3",
-      "title": "Create the empty Android_App project in `src/android`",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "4.4",
-        "4.10",
-        "24.30"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "1.4",
-      "title": "Implement configuration, secrets loading, and redaction",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "23.6",
-        "23.7",
-        "23.8",
-        "23.9",
-        "23.11"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "1.5",
-      "title": "Write unit tests for configuration and redaction",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "23.7",
-        "23.11"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "2",
-      "title": "Build the deterministic core of `capme_verification`",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "24.1",
-        "24.3",
-        "24.4",
-        "24.5",
-        "24.7",
-        "25.1"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "2.1",
-      "title": "Implement VerificationSettings and the Verification_Log schema and writer",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "24.7",
-        "24.32",
-        "24.33",
-        "24.35",
-        "24.36",
-        "24.41",
-        "25.1",
-        "25.2",
-        "25.3",
-        "25.4",
-        "25.5",
-        "25.6",
-        "25.7",
-        "25.8",
-        "25.9",
-        "25.11",
-        "25.12"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "2.2",
-      "title": "Implement Tier_Registry sync and the Gate_Status_File",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "24.12",
-        "24.13",
-        "24.14",
-        "24.15"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "2.3",
-      "title": "Implement snapshots and the path-scope check",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "4.10",
-        "24.24",
-        "24.40"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "2.4",
-      "title": "Implement `lock_harness` and `run_locked_harness`",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "24.3",
-        "24.4",
-        "24.30",
-        "24.42",
-        "25.9"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "2.5",
-      "title": "Implement the Python Mutation_Gate",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "24.5",
-        "24.23"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "2.6",
-      "title": "Implement the MCP server and the hook CLI",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "24.1",
-        "24.11",
-        "24.12",
-        "24.15",
-        "24.21",
-        "24.22",
-        "24.23",
-        "24.25",
-        "24.26",
-        "24.34",
-        "24.37",
-        "24.39"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "2.7",
-      "title": "Write unit tests for the verification core",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "24.13",
-        "24.14",
-        "24.24",
-        "25.2",
-        "25.5"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "3",
-      "title": "Install the hooks",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "24.1",
-        "24.11",
-        "24.21",
-        "24.40"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "3.1",
-      "title": "Write MCP registration, hook files, and the first Tier_Registry",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "24.1",
-        "24.11",
-        "24.21",
-        "24.40"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "4",
-      "title": "Self-verification of the bootstrap pipeline",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "23.8",
-        "23.9",
-        "23.11",
-        "25.1",
-        "25.2",
-        "25.3",
-        "25.4",
-        "25.5",
-        "25.6",
-        "25.8",
-        "25.11",
-        "25.12"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "4.1",
-      "title": "(a) Write locked tests for redaction, Verification_Log writer, gate status, and path scope",
-      "tier": 2,
-      "tags": [
-        "locked-tests"
-      ],
-      "requirement_ids": [
-        "23.8",
-        "23.9",
-        "23.11",
-        "25.1",
-        "25.2",
-        "25.3",
-        "25.4",
-        "25.5",
-        "25.6",
-        "25.8",
-        "25.11",
-        "25.12"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "4.2",
-      "title": "(b) Implement fixes until the bootstrap pipeline passes its locked harness and Mutation_Gate",
-      "tier": 2,
-      "tags": [
-        "verification-layer"
-      ],
-      "requirement_ids": [
-        "23.8",
-        "23.9",
-        "23.11",
-        "24.15",
-        "24.24",
-        "25.1",
-        "25.2",
-        "25.3",
-        "25.4",
-        "25.5",
-        "25.6",
-        "25.8",
-        "25.11",
-        "25.12"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "4.3",
-      "title": "(c) Write vanilla tests for the bootstrap pipeline",
-      "tier": 2,
-      "tags": [
-        "vanilla-tests"
-      ],
-      "requirement_ids": [
-        "23.11",
-        "25.12"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "5",
-      "title": "Checkpoint: Wave 0",
-      "tier": 0,
-      "tags": [],
-      "requirement_ids": [
-        "24.23",
-        "24.25",
-        "24.26"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "6",
-      "title": "CSP models, validator, and stream scanner (components 1 and 2)",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "1.1",
-        "1.22",
-        "2.4",
-        "2.5",
-        "10.1"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "6.1",
-      "title": "(a) Write locked tests for CSP models, validator, and stream scanner",
-      "tier": 2,
-      "tags": [
-        "locked-tests"
-      ],
-      "requirement_ids": [
-        "1.2",
-        "1.3",
-        "1.7",
-        "1.18",
-        "1.19",
-        "1.20",
-        "1.21",
-        "1.22",
-        "2.4",
-        "2.5",
-        "2.6",
-        "2.7",
-        "9.14",
-        "10.1",
-        "10.2",
-        "10.3"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "6.2",
-      "title": "(b) Implement CSP models, validator, and stream scanner",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "1.1",
-        "1.2",
-        "1.3",
-        "1.4",
-        "1.5",
-        "1.6",
-        "1.7",
-        "1.8",
-        "1.9",
-        "1.10",
-        "1.11",
-        "1.12",
-        "1.13",
-        "1.14",
-        "1.15",
-        "1.16",
-        "1.17",
-        "1.18",
-        "1.19",
-        "1.20",
-        "1.21",
-        "1.22",
-        "2.5",
-        "2.6",
-        "2.7",
-        "10.1",
-        "10.2",
-        "10.3"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "6.3",
-      "title": "(c) Write vanilla tests for CSP models, validator, and stream scanner",
-      "tier": 2,
-      "tags": [
-        "vanilla-tests"
-      ],
-      "requirement_ids": [
-        "1.21",
-        "1.22",
-        "2.4",
-        "2.5"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "7",
-      "title": "Memory tiers (component 17)",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "20.1",
-        "20.6",
-        "20.7"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "7.1",
-      "title": "Implement L1, L3, and L4 storage",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "20.1",
-        "20.6",
-        "20.7",
-        "20.8",
-        "20.9"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "7.2",
-      "title": "Write unit tests for memory tiers",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "20.8",
-        "20.9"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "8",
-      "title": "Wire_Protocol envelope, journal, and deduplication (component 3)",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "3.1",
-        "3.4",
-        "3.5",
-        "3.13"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "8.1",
-      "title": "(a) Write locked tests for the Wire_Protocol",
-      "tier": 2,
-      "tags": [
-        "locked-tests"
-      ],
-      "requirement_ids": [
-        "3.1",
-        "3.4",
-        "3.5",
-        "3.6",
-        "3.8",
-        "3.13"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "8.2",
-      "title": "(b) Implement the Wire_Protocol",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "3.1",
-        "3.2",
-        "3.4",
-        "3.5",
-        "3.6",
-        "3.7",
-        "3.8",
-        "3.9",
-        "3.10",
-        "3.11",
-        "3.12",
-        "3.13"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "8.3",
-      "title": "(c) Write vanilla tests for the Wire_Protocol",
-      "tier": 2,
-      "tags": [
-        "vanilla-tests"
-      ],
-      "requirement_ids": [
-        "3.4",
-        "3.5",
-        "3.13"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "9",
-      "title": "CAPME_Bridge server and security (components 3, 5, 20)",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "3.2",
-        "5.1",
-        "23.1"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "9.1",
-      "title": "Implement auth, bind resolution, TLS, and startup checks",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "22.1",
-        "22.2",
-        "23.1",
-        "23.2",
-        "23.3",
-        "23.4",
-        "23.5",
-        "23.6",
-        "23.7"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "9.2",
-      "title": "Implement the WebSocket server, sessions, REST handlers, and backend Mode_Detector",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "2.13",
-        "2.14",
-        "2.15",
-        "3.2",
-        "3.4",
-        "3.7",
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.9",
-        "5.10",
-        "5.11",
-        "5.12",
-        "5.13",
-        "6.2",
-        "6.3"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "9.3",
-      "title": "Write unit and integration tests for the bridge server",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "3.7",
-        "5.12",
-        "23.2",
-        "23.3"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "10",
-      "title": "Jev_Classifier (component 18)",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "21.1",
-        "21.6",
-        "21.7",
-        "21.15"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "10.1",
-      "title": "(a) Write locked tests for Jev response mapping and call-site safe defaults",
-      "tier": 2,
-      "tags": [
-        "locked-tests"
-      ],
-      "requirement_ids": [
-        "21.1",
-        "21.2",
-        "21.3",
-        "21.4",
-        "21.6",
-        "21.10",
-        "21.13",
-        "21.17",
-        "24.43"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "10.2",
-      "title": "(b) Implement the JevClient protocol, response mapping, and call-site registry",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "21.1",
-        "21.2",
-        "21.3",
-        "21.4",
-        "21.5",
-        "21.6",
-        "21.10",
-        "21.13",
-        "21.15",
-        "21.16",
-        "21.17",
-        "21.20"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "10.3",
-      "title": "(c) Write vanilla tests for Jev response mapping and safe defaults",
-      "tier": 2,
-      "tags": [
-        "vanilla-tests"
-      ],
-      "requirement_ids": [
-        "21.6",
-        "21.10"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "10.4",
-      "title": "Implement OllamaJevClient for `tev1`",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "21.7",
-        "21.8",
-        "21.9",
-        "21.11",
-        "21.12",
-        "21.14",
-        "21.18",
-        "21.19"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "10.5",
-      "title": "Write `tev1` integration tests",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "21.12",
-        "21.14",
-        "24.42"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "11",
-      "title": "Claim derivation and Belnap_Verifier (component 10)",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "11.1",
-        "11.8",
-        "11.10"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "11.1",
-      "title": "(a) Write locked tests for claim derivation and Belnap aggregation",
-      "tier": 2,
-      "tags": [
-        "locked-tests"
-      ],
-      "requirement_ids": [
-        "11.1",
-        "11.2",
-        "11.3",
-        "11.4",
-        "11.5",
-        "11.6",
-        "11.7",
-        "11.8",
-        "11.9",
-        "11.10",
-        "11.11",
-        "11.12",
-        "11.13",
-        "11.14",
-        "11.15",
-        "21.17"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "11.2",
-      "title": "(b) Implement propositions, derivation, and Belnap_Verifier",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "11.1",
-        "11.2",
-        "11.3",
-        "11.4",
-        "11.5",
-        "11.6",
-        "11.7",
-        "11.8",
-        "11.9",
-        "11.10",
-        "11.11",
-        "11.12",
-        "11.13",
-        "11.14",
-        "11.15",
-        "21.20"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "11.3",
-      "title": "(c) Write vanilla tests for claim derivation and Belnap aggregation",
-      "tier": 2,
-      "tags": [
-        "vanilla-tests"
-      ],
-      "requirement_ids": [
-        "11.10",
-        "11.13"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "12",
-      "title": "Allen_Verifier and bi-temporal conflicts (component 11)",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "12.1",
-        "12.4",
-        "12.7"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "12.1",
-      "title": "(a) Write locked tests for Allen relations and bi-temporal conflicts",
-      "tier": 2,
-      "tags": [
-        "locked-tests"
-      ],
-      "requirement_ids": [
-        "7.8",
-        "12.1",
-        "12.2",
-        "12.4",
-        "12.5",
-        "12.6",
-        "12.7",
-        "12.9"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "12.2",
-      "title": "(b) Implement Allen_Verifier and conflict classification",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "12.1",
-        "12.2",
-        "12.3",
-        "12.4",
-        "12.5",
-        "12.6",
-        "12.7",
-        "12.8",
-        "12.9",
-        "12.10"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "12.3",
-      "title": "(c) Write vanilla tests for Allen relations and bi-temporal conflicts",
-      "tier": 2,
-      "tags": [
-        "vanilla-tests"
-      ],
-      "requirement_ids": [
-        "12.1",
-        "12.7"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "13",
-      "title": "Mutation_Risk_Gate (component 12)",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "13.1",
-        "13.6",
-        "13.10"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "13.1",
-      "title": "(a) Write locked tests for the Mutation_Risk_Gate",
-      "tier": 2,
-      "tags": [
-        "locked-tests"
-      ],
-      "requirement_ids": [
-        "13.2",
-        "13.3",
-        "13.4",
-        "13.5",
-        "13.6",
-        "13.7",
-        "13.9",
-        "13.10",
-        "13.17",
-        "13.18",
-        "16.15",
-        "21.13",
-        "21.17",
-        "24.43"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "13.2",
-      "title": "(b) Implement the Mutation_Risk_Gate",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "13.1",
-        "13.2",
-        "13.3",
-        "13.4",
-        "13.5",
-        "13.6",
-        "13.7",
-        "13.9",
-        "13.10",
-        "13.14",
-        "13.15",
-        "13.16",
-        "13.17",
-        "13.18",
-        "13.19",
-        "16.15"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "13.3",
-      "title": "(c) Write vanilla tests for the Mutation_Risk_Gate",
-      "tier": 2,
-      "tags": [
-        "vanilla-tests"
-      ],
-      "requirement_ids": [
-        "13.9",
-        "13.10"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "14",
-      "title": "Continuity_Ledger (component 13)",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "14.1",
-        "14.13",
-        "14.15"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "14.1",
-      "title": "(a) Write locked tests for the Continuity_Ledger",
-      "tier": 2,
-      "tags": [
-        "locked-tests"
-      ],
-      "requirement_ids": [
-        "14.2",
-        "14.5",
-        "14.6",
-        "14.7",
-        "14.12",
-        "14.13",
-        "14.14",
-        "14.15",
-        "14.17"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "14.2",
-      "title": "(b) Implement the Continuity_Ledger and desktop hydration",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "14.1",
-        "14.2",
-        "14.3",
-        "14.4",
-        "14.5",
-        "14.6",
-        "14.7",
-        "14.8",
-        "14.9",
-        "14.10",
-        "14.11",
-        "14.12",
-        "14.13",
-        "14.14",
-        "14.15",
-        "14.16",
-        "14.17"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "14.3",
-      "title": "(c) Write vanilla tests for the Continuity_Ledger",
-      "tier": 2,
-      "tags": [
-        "vanilla-tests"
-      ],
-      "requirement_ids": [
-        "14.13",
-        "14.17"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "15",
-      "title": "LLM_Provider and CSP_Pipeline wiring (component 2)",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "2.1",
-        "2.9",
-        "2.10"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "15.1",
-      "title": "Implement the LLMProvider protocol and AnthropicProvider",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "2.1",
-        "2.2",
-        "2.3",
-        "2.4",
-        "2.11"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "15.2",
-      "title": "Implement CSP_Pipeline orchestration",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "2.5",
-        "2.6",
-        "2.7",
-        "2.8",
-        "2.9",
-        "2.10",
-        "2.11",
-        "2.12",
-        "6.3",
-        "11.1",
-        "11.5",
-        "12.9",
-        "13.1",
-        "13.19",
-        "14.7",
-        "14.16"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "15.3",
-      "title": "Write pipeline integration tests with a scripted fake LLM_Provider",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "2.6",
-        "2.8",
-        "2.9",
-        "2.10",
-        "2.11"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "16",
-      "title": "Desktop_Client (components 6–9, 19)",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "6.1",
-        "7.1",
-        "8.1",
-        "22.3",
-        "22.5"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "16.1",
-      "title": "Implement the TypeScript Mutation_Gate runner",
-      "tier": 1,
-      "tags": [
-        "verification-layer"
-      ],
-      "requirement_ids": [
-        "24.5",
-        "24.23"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "16.2",
-      "title": "Implement the Desktop_Client wire session",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "3.4",
-        "3.5",
-        "3.6",
-        "3.8",
-        "3.12",
-        "22.3",
-        "22.4"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "16.3",
-      "title": "(a) Write locked tests for the TypeScript Graph_Pruner, Viewport_Verifier, and earcon dedupe",
-      "tier": 2,
-      "tags": [
-        "locked-tests",
-        "ui-layout"
-      ],
-      "requirement_ids": [
-        "1.5",
-        "7.1",
-        "7.2",
-        "7.3",
-        "7.4",
-        "7.5",
-        "7.6",
-        "7.7",
-        "7.9",
-        "7.10",
-        "7.11",
-        "8.1",
-        "8.2",
-        "8.4",
-        "8.5",
-        "8.6",
-        "8.7",
-        "8.8",
-        "8.9",
-        "9.10"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "16.4",
-      "title": "(b) Implement the TypeScript Graph_Pruner, Viewport_Verifier, and earcon dedupe",
-      "tier": 2,
-      "tags": [
-        "ui-layout"
-      ],
-      "requirement_ids": [
-        "7.1",
-        "7.2",
-        "7.3",
-        "7.4",
-        "7.5",
-        "7.6",
-        "7.7",
-        "7.8",
-        "7.9",
-        "7.10",
-        "7.11",
-        "7.12",
-        "8.1",
-        "8.2",
-        "8.3",
-        "8.4",
-        "8.5",
-        "8.6",
-        "8.7",
-        "8.8",
-        "8.9",
-        "8.10",
-        "9.10"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "16.5",
-      "title": "(c) Write vanilla tests for the TypeScript Graph_Pruner, Viewport_Verifier, and earcon dedupe",
-      "tier": 2,
-      "tags": [
-        "vanilla-tests"
-      ],
-      "requirement_ids": [
-        "7.11",
-        "8.2",
-        "9.10"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "16.6",
-      "title": "Implement the Presentation_Compiler and the desktop Render_Cells",
-      "tier": 0,
-      "tags": [
-        "ui-layout"
-      ],
-      "requirement_ids": [
-        "6.1",
-        "6.2",
-        "6.7",
-        "6.9",
-        "6.10",
-        "6.11",
-        "6.12",
-        "6.13",
-        "8.3",
-        "10.4",
-        "22.5"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "16.7",
-      "title": "Implement the desktop Earcon_Engine",
-      "tier": 0,
-      "tags": [],
-      "requirement_ids": [
-        "9.2",
-        "9.3",
-        "9.4",
-        "9.5",
-        "9.6",
-        "9.7",
-        "9.8",
-        "9.9",
-        "9.12",
-        "9.13",
-        "9.14"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "16.8",
-      "title": "Implement the HITL diff modal, ledger panel, and Spacebar approval",
-      "tier": 0,
-      "tags": [
-        "ui-layout"
-      ],
-      "requirement_ids": [
-        "13.9",
-        "14.10",
-        "14.15",
-        "22.6",
-        "22.7",
-        "22.8",
-        "22.9",
-        "22.10",
-        "22.11"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "16.9",
-      "title": "Wire the text slice end to end",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "6.3",
-        "22.1",
-        "22.3",
-        "22.5"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "16.10",
-      "title": "Write a Playwright test for HIGH_CRITICAL desk approval",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "13.9",
-        "13.10",
-        "14.15",
-        "22.6",
-        "22.7"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "17",
-      "title": "Checkpoint: Wave 1",
-      "tier": 0,
-      "tags": [],
-      "requirement_ids": [
-        "24.23",
-        "24.25",
-        "24.26"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "18",
-      "title": "Audio integration (component 4)",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "4.1",
-        "4.4",
-        "4.5"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "18.1",
-      "title": "Implement the vendor loader shim and voice configuration",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "4.4",
-        "4.10"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "18.2",
-      "title": "Implement the VoiceGateway adapter",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "4.1",
-        "4.2",
-        "4.3",
-        "4.4",
-        "4.5",
-        "4.6",
-        "4.7",
-        "4.8",
-        "4.9"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "18.3",
-      "title": "Write unit tests for the audio adapter",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "4.3",
-        "4.6",
-        "4.7",
-        "4.9"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "19",
-      "title": "Voice_Intent_Resolver dispatch (component 14)",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "15.1",
-        "15.2",
-        "15.3"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "19.1",
-      "title": "(a) Write locked tests for Voice_Intent_Resolver dispatch",
-      "tier": 2,
-      "tags": [
-        "locked-tests"
-      ],
-      "requirement_ids": [
-        "15.1",
-        "15.2",
-        "15.3",
-        "15.4",
-        "15.5",
-        "15.6",
-        "15.7",
-        "15.10",
-        "15.11",
-        "15.16",
-        "21.1",
-        "21.21",
-        "21.22",
-        "21.23"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "19.2",
-      "title": "(b) Implement Voice_Intent_Resolver dispatch",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "15.1",
-        "15.2",
-        "15.3",
-        "15.4",
-        "15.5",
-        "15.6",
-        "15.7",
-        "15.8",
-        "15.9",
-        "15.10",
-        "15.11",
-        "15.12",
-        "15.13",
-        "15.14",
-        "15.15",
-        "15.16"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "19.3",
-      "title": "(c) Write vanilla tests for Voice_Intent_Resolver dispatch",
-      "tier": 2,
-      "tags": [
-        "vanilla-tests"
-      ],
-      "requirement_ids": [
-        "15.2",
-        "15.3"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "20",
-      "title": "Double_Confirmation_Dialogue (component 12)",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "13.11",
-        "13.12"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "20.1",
-      "title": "(a) Write locked tests for the Double_Confirmation_Dialogue",
-      "tier": 2,
-      "tags": [
-        "locked-tests"
-      ],
-      "requirement_ids": [
-        "13.11",
-        "13.12",
-        "13.16"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "20.2",
-      "title": "(b) Implement the Double_Confirmation_Dialogue",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "13.11",
-        "13.12",
-        "13.13",
-        "13.16"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "20.3",
-      "title": "(c) Write vanilla tests for the Double_Confirmation_Dialogue",
-      "tier": 2,
-      "tags": [
-        "vanilla-tests"
-      ],
-      "requirement_ids": [
-        "13.11",
-        "13.12"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "21",
-      "title": "Kinetic rendering and voice wiring (D-5)",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "6.4",
-        "6.5",
-        "13.8"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "21.1",
-      "title": "Implement KineticRenderer and wire voice turns",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "6.4",
-        "6.5",
-        "10.2",
-        "10.3",
-        "13.8",
-        "14.5",
-        "15.9",
-        "15.12",
-        "15.13",
-        "15.14"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "21.2",
-      "title": "Implement primary-node pulsing on the desktop",
-      "tier": 0,
-      "tags": [
-        "ui-layout"
-      ],
-      "requirement_ids": [
-        "4.1",
-        "10.5"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "21.3",
-      "title": "Write the Kinetic turn end-to-end test",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "2.6",
-        "4.1",
-        "15.1",
-        "15.2",
-        "15.3",
-        "15.4",
-        "15.5",
-        "15.6",
-        "15.7"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "22",
-      "title": "Checkpoint: Wave 2",
-      "tier": 0,
-      "tags": [],
-      "requirement_ids": [
-        "24.23",
-        "24.25",
-        "24.26"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "23",
-      "title": "Android transport and wire session (D-9)",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "3.4",
-        "3.5",
-        "3.12"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "23.1",
-      "title": "Apply the `transport-layer` change to `VoiceBridgeWebSocket`",
-      "tier": 1,
-      "tags": [
-        "transport-layer"
-      ],
-      "requirement_ids": [
-        "3.4",
-        "3.5",
-        "3.12",
-        "4.10"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "23.2",
-      "title": "Implement the Android WireSession",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "3.4",
-        "3.5",
-        "3.6",
-        "3.7",
-        "3.8",
-        "3.9",
-        "3.10",
-        "3.11",
-        "3.12"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "23.3",
-      "title": "Write unit tests for the WireSession",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "3.4",
-        "3.12"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "24",
-      "title": "Mode detection and affect (components 5, 15)",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "5.5",
-        "16.1",
-        "16.4",
-        "16.9"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "24.1",
-      "title": "Implement the Android Mode_Detector",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "5.1",
-        "5.5",
-        "5.6",
-        "5.7",
-        "5.8",
-        "5.10",
-        "5.11",
-        "5.12",
-        "5.13"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "24.2",
-      "title": "Implement the phone Affect_Estimator",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "16.1",
-        "16.2",
-        "16.3",
-        "16.5",
-        "16.14"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "24.3",
-      "title": "(a) Write locked tests for affect combination and the privacy perimeter",
-      "tier": 2,
-      "tags": [
-        "locked-tests"
-      ],
-      "requirement_ids": [
-        "3.3",
-        "16.4",
-        "16.6",
-        "16.9",
-        "16.10",
-        "16.11",
-        "16.13"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "24.4",
-      "title": "(b) Implement affect combination and the privacy perimeter",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "3.3",
-        "16.4",
-        "16.6",
-        "16.7",
-        "16.8",
-        "16.9",
-        "16.10",
-        "16.11",
-        "16.12",
-        "16.13",
-        "16.15"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "24.5",
-      "title": "(c) Write vanilla tests for affect combination and the privacy perimeter",
-      "tier": 2,
-      "tags": [
-        "vanilla-tests"
-      ],
-      "requirement_ids": [
-        "16.4",
-        "16.13"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "25",
-      "title": "Android rendering and earcons (components 6–9)",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "6.1",
-        "7.1",
-        "8.7",
-        "9.1"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "25.1",
-      "title": "Implement the Kotlin Mutation_Gate runner",
-      "tier": 1,
-      "tags": [
-        "verification-layer"
-      ],
-      "requirement_ids": [
-        "24.5",
-        "24.23"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "25.2",
-      "title": "Implement the Android Earcon_Engine",
-      "tier": 0,
-      "tags": [],
-      "requirement_ids": [
-        "9.1",
-        "9.3",
-        "9.4",
-        "9.5",
-        "9.6",
-        "9.7",
-        "9.8",
-        "9.9",
-        "9.11",
-        "9.12",
-        "9.13"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "25.3",
-      "title": "(a) Write locked tests for the Kotlin compiler, Graph_Pruner, Viewport_Verifier, and earcon dedupe",
-      "tier": 2,
-      "tags": [
-        "locked-tests",
-        "ui-layout"
-      ],
-      "requirement_ids": [
-        "1.5",
-        "6.1",
-        "6.6",
-        "6.7",
-        "6.8",
-        "6.9",
-        "6.10",
-        "6.11",
-        "6.12",
-        "6.13",
-        "7.1",
-        "7.2",
-        "7.3",
-        "7.4",
-        "7.5",
-        "7.6",
-        "7.7",
-        "7.9",
-        "7.10",
-        "7.11",
-        "8.1",
-        "8.2",
-        "8.4",
-        "8.5",
-        "8.6",
-        "8.7",
-        "8.8",
-        "8.9",
-        "9.10"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "25.4",
-      "title": "(b) Implement the Kotlin compiler, Graph_Pruner, Viewport_Verifier, and earcon dedupe",
-      "tier": 2,
-      "tags": [
-        "ui-layout"
-      ],
-      "requirement_ids": [
-        "6.1",
-        "6.6",
-        "6.8",
-        "6.10",
-        "6.11",
-        "6.12",
-        "6.13",
-        "7.1",
-        "7.2",
-        "7.3",
-        "7.4",
-        "7.5",
-        "7.6",
-        "7.7",
-        "7.8",
-        "7.9",
-        "7.10",
-        "7.11",
-        "7.12",
-        "8.1",
-        "8.2",
-        "8.3",
-        "8.4",
-        "8.5",
-        "8.6",
-        "8.7",
-        "8.8",
-        "8.9",
-        "8.10",
-        "9.10"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "25.5",
-      "title": "(c) Write vanilla tests for the Kotlin ports",
-      "tier": 2,
-      "tags": [
-        "vanilla-tests"
-      ],
-      "requirement_ids": [
-        "7.11",
-        "8.7",
-        "9.10"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "25.6",
-      "title": "Implement the Compose Render_Cells",
-      "tier": 0,
-      "tags": [
-        "ui-layout"
-      ],
-      "requirement_ids": [
-        "6.2",
-        "6.4",
-        "6.6",
-        "6.8",
-        "8.3",
-        "8.7",
-        "8.8",
-        "8.9",
-        "10.4",
-        "10.5",
-        "14.5"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "25.7",
-      "title": "Wire the Android_App voice and session flow",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "4.5",
-        "5.13",
-        "16.5"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "25.8",
-      "title": "Write Android instrumentation tests",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "9.1",
-        "9.8",
-        "9.9",
-        "16.4",
-        "16.6"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "26",
-      "title": "Checkpoint: Wave 3",
-      "tier": 0,
-      "tags": [],
-      "requirement_ids": [
-        "24.23",
-        "24.25",
-        "24.26"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "27",
-      "title": "Feedback_Router, epistemic firewall, and L5 label filter (component 16)",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "17.4",
-        "17.13",
-        "18.12"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "27.1",
-      "title": "(a) Write locked tests for the epistemic firewall and L5 label filter",
-      "tier": 2,
-      "tags": [
-        "locked-tests"
-      ],
-      "requirement_ids": [
-        "11.16",
-        "12.10",
-        "17.4",
-        "17.5",
-        "17.6",
-        "17.12",
-        "17.13",
-        "17.14",
-        "18.12",
-        "18.13"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "27.2",
-      "title": "(b) Implement the Feedback_Router and L5 label filter",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "11.16",
-        "17.1",
-        "17.2",
-        "17.3",
-        "17.4",
-        "17.5",
-        "17.6",
-        "17.7",
-        "17.8",
-        "17.9",
-        "17.10",
-        "17.11",
-        "17.12",
-        "17.13",
-        "17.14",
-        "18.12",
-        "18.13"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "27.3",
-      "title": "(c) Write vanilla tests for the epistemic firewall",
-      "tier": 2,
-      "tags": [
-        "vanilla-tests"
-      ],
-      "requirement_ids": [
-        "17.13",
-        "17.14"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "28",
-      "title": "Self-evolution bounds: bandit, forgetting curve, versions, question budget (component 16)",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "18.1",
-        "18.6",
-        "18.14",
-        "19.1"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "28.1",
-      "title": "(a) Write locked tests for self-evolution bounds",
-      "tier": 2,
-      "tags": [
-        "locked-tests"
-      ],
-      "requirement_ids": [
-        "10.2",
-        "18.1",
-        "18.2",
-        "18.6",
-        "18.14",
-        "19.1",
-        "19.2",
-        "20.10"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "28.2",
-      "title": "(b) Implement the L1 bandit, PKM forgetting curve, version retention, and question budget",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "18.1",
-        "18.2",
-        "18.6",
-        "18.14",
-        "19.1",
-        "19.2",
-        "19.3",
-        "20.10"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "28.3",
-      "title": "(c) Write vanilla tests for self-evolution bounds",
-      "tier": 2,
-      "tags": [
-        "vanilla-tests"
-      ],
-      "requirement_ids": [
-        "18.2",
-        "19.1"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "29",
-      "title": "Remaining learning layers and PKM sync (components 16, 17)",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "18.3",
-        "18.8",
-        "19.4",
-        "20.2"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "29.1",
-      "title": "Implement L2 selection and salience updates with 30-day replay",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "18.3",
-        "18.4",
-        "18.5"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "29.2",
-      "title": "Implement L4 prompt versions, the regression suite, and L5 isotonic calibration",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "18.8",
-        "18.9",
-        "18.10",
-        "18.11"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "29.3",
-      "title": "Implement preference reconciliation and its REST actions",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "17.11",
-        "19.3",
-        "19.4",
-        "19.5",
-        "19.6",
-        "19.7",
-        "19.8"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "29.4",
-      "title": "Implement PersonalKnowledgeModel sync",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "18.6",
-        "18.7",
-        "20.2",
-        "20.3",
-        "20.4",
-        "20.5",
-        "20.10"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "29.5",
-      "title": "Write unit tests for learning layers and PKM sync",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "18.5",
-        "18.11",
-        "19.5",
-        "20.5"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "30",
-      "title": "Jev evaluation runner",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "21.21",
-        "21.22"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "30.1",
-      "title": "Implement the Jev evaluation runner",
-      "tier": 1,
-      "tags": [
-        "verification-layer"
-      ],
-      "requirement_ids": [
-        "21.21",
-        "21.22",
-        "21.23",
-        "21.24"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "30.2",
-      "title": "Write unit tests for the Jev evaluation runner",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "21.23",
-        "21.24"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "31",
-      "title": "Checkpoint: Wave 4",
-      "tier": 0,
-      "tags": [],
-      "requirement_ids": [
-        "24.23",
-        "24.25",
-        "24.26"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "32",
-      "title": "Vanilla baseline run",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "26.1",
-        "26.5",
-        "26.7"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "32.1",
-      "title": "(a) Write locked tests for vanilla independence and the shadow truth table",
-      "tier": 2,
-      "tags": [
-        "locked-tests"
-      ],
-      "requirement_ids": [
-        "24.23",
-        "26.4",
-        "26.7",
-        "26.8"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "32.2",
-      "title": "(b) Implement `run_vanilla_baseline` and the vanilla Mutation_Gate run",
-      "tier": 2,
-      "tags": [
-        "verification-layer"
-      ],
-      "requirement_ids": [
-        "24.6",
-        "24.38",
-        "25.10",
-        "26.1",
-        "26.2",
-        "26.3",
-        "26.4",
-        "26.5",
-        "26.6",
-        "26.7",
-        "26.8",
-        "26.9",
-        "26.10",
-        "26.19"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "32.3",
-      "title": "(c) Write vanilla tests for the vanilla baseline run",
-      "tier": 2,
-      "tags": [
-        "vanilla-tests"
-      ],
-      "requirement_ids": [
-        "26.7",
-        "26.8"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "33",
-      "title": "Remaining gate stages",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "24.2",
-        "24.8",
-        "24.9"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "33.1",
-      "title": "Implement Stage 0 and the red-state stub check",
-      "tier": 1,
-      "tags": [
-        "verification-layer"
-      ],
-      "requirement_ids": [
-        "24.2",
-        "24.16",
-        "24.17",
-        "24.18",
-        "24.19",
-        "24.20"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "33.2",
-      "title": "Implement Langfuse tracing and the cost snapshot",
-      "tier": 1,
-      "tags": [
-        "verification-layer"
-      ],
-      "requirement_ids": [
-        "23.10",
-        "24.8",
-        "24.31",
-        "24.41"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "33.3",
-      "title": "Implement `record_arbiter_resolution`",
-      "tier": 1,
-      "tags": [
-        "verification-layer"
-      ],
-      "requirement_ids": [
-        "24.9",
-        "24.27",
-        "24.28",
-        "24.29"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "33.4",
-      "title": "Write unit tests for Stage 0, Langfuse, and arbiter recording",
-      "tier": 1,
-      "tags": [],
-      "requirement_ids": [
-        "24.16",
-        "24.27",
-        "24.31"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "34",
-      "title": "Showcase_Report generator",
-      "tier": 2,
-      "tags": [],
-      "requirement_ids": [
-        "26.11",
-        "26.17"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "34.1",
-      "title": "(a) Write locked tests for the Showcase_Report generator",
-      "tier": 2,
-      "tags": [
-        "locked-tests"
-      ],
-      "requirement_ids": [
-        "26.17",
-        "26.18"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "34.2",
-      "title": "(b) Implement the Showcase_Report generator",
-      "tier": 2,
-      "tags": [
-        "verification-layer"
-      ],
-      "requirement_ids": [
-        "24.10",
-        "26.10",
-        "26.11",
-        "26.12",
-        "26.13",
-        "26.14",
-        "26.15",
-        "26.16",
-        "26.17",
-        "26.18"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "34.3",
-      "title": "(c) Write vanilla tests for the Showcase_Report generator",
-      "tier": 2,
-      "tags": [
-        "vanilla-tests"
-      ],
-      "requirement_ids": [
-        "26.18"
-      ],
-      "stubs": []
-    },
-    {
-      "task_id": "35",
-      "title": "Final checkpoint",
-      "tier": 0,
-      "tags": [],
-      "requirement_ids": [
-        "24.23",
-        "24.25",
-        "24.26"
-      ],
-      "stubs": []
+  "version": 2,
+  "specs": {
+    "capme-agent-frontend": {
+      "tasks_md_sha256": "9bfd736f295bea38b3a57120074fb391737677f1fe1f1d6cecb7d38e3a5e5a8f",
+      "tasks": [
+        {
+          "task_id": "1",
+          "title": "Multi-spec verification pipeline (component A24)",
+          "tier": 1,
+          "tags": [
+            "verification-layer"
+          ],
+          "requirement_ids": [
+            "24.1",
+            "24.2",
+            "24.3",
+            "24.4",
+            "24.5",
+            "24.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "1.1",
+          "title": "Registry, gate status and harness hashes keyed by spec, with migration",
+          "tier": 1,
+          "tags": [
+            "verification-layer"
+          ],
+          "requirement_ids": [
+            "24.1",
+            "24.2",
+            "24.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "1.2",
+          "title": "Hooks, PreToolUse guard, slicer, step script and agent definitions",
+          "tier": 1,
+          "tags": [
+            "verification-layer"
+          ],
+          "requirement_ids": [
+            "24.3",
+            "24.4",
+            "24.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "1.3",
+          "title": "Backward-compatibility check",
+          "tier": 1,
+          "tags": [
+            "verification-layer"
+          ],
+          "requirement_ids": [
+            "24.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "2",
+          "title": "Settle the open facts",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "3.9",
+            "3.10",
+            "4.3",
+            "4.6",
+            "4.7",
+            "5.2",
+            "13.1"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "2.1",
+          "title": "kiro-cli ACP facts (tests marked `kiro`)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "3.9",
+            "3.10",
+            "4.3",
+            "4.6",
+            "4.7",
+            "13.1"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "2.2",
+          "title": "Muse streaming check (tests marked `muse`)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "5.2",
+            "5.8",
+            "5.9",
+            "5.11"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "3",
+          "title": "Checkpoint: Wave 0",
+          "tier": 0,
+          "tags": [],
+          "requirement_ids": [
+            "24.2",
+            "24.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "4",
+          "title": "Configuration (component A23)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "23.1",
+            "23.2",
+            "23.3",
+            "23.4"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "5",
+          "title": "Muse_Provider (component A19)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "5.2",
+            "5.4",
+            "5.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "5.1",
+          "title": "(a) Write locked tests for Muse key loading",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "5.4",
+            "5.5",
+            "5.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "5.2",
+          "title": "(b) Implement the Muse_Provider",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "5.2",
+            "5.3",
+            "5.4",
+            "5.5",
+            "5.6",
+            "5.7",
+            "5.8",
+            "5.9",
+            "5.10",
+            "5.11"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "5.3",
+          "title": "(c) Write vanilla tests for the Muse_Provider",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "5.4",
+            "5.6",
+            "5.8"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "6",
+          "title": "Database migrations and engine model extensions (DA-4)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "7.3",
+            "7.4",
+            "9.4",
+            "10.3",
+            "12.1",
+            "12.7"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "7",
+          "title": "SourceStore (component A9)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "12.1",
+            "12.6",
+            "12.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "7.1",
+          "title": "(a) Write locked tests for the SourceStore",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "12.1",
+            "12.6",
+            "12.7",
+            "12.8",
+            "12.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "7.2",
+          "title": "(b) Implement the SourceStore",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "12.1",
+            "12.2",
+            "12.3",
+            "12.4",
+            "12.5",
+            "12.6",
+            "12.7",
+            "12.8",
+            "12.9",
+            "12.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "7.3",
+          "title": "(c) Write vanilla tests for the SourceStore",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "12.4",
+            "12.7",
+            "12.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "8",
+          "title": "Projects (component A4)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "1.3",
+            "1.5",
+            "1.8"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "8.1",
+          "title": "(a) Write locked tests for Project validation and default Critical_Scopes",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "1.3",
+            "1.4",
+            "1.5",
+            "20.4"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "8.2",
+          "title": "(b) Implement Projects",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "1.1",
+            "1.2",
+            "1.3",
+            "1.4",
+            "1.5",
+            "1.6",
+            "1.7",
+            "1.8",
+            "20.3",
+            "20.4"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "8.3",
+          "title": "(c) Write vanilla tests for Projects",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "1.3",
+            "1.4",
+            "1.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "9",
+          "title": "Checkpoint: Wave 1",
+          "tier": 0,
+          "tags": [],
+          "requirement_ids": [
+            "24.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "10",
+          "title": "Agent models, backend protocol and the fake ACP agent (component A1)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "2.1",
+            "2.2",
+            "2.3",
+            "2.4",
+            "2.5",
+            "2.7"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "11",
+          "title": "Kiro_ACP_Backend (component A2)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "3.3",
+            "3.5",
+            "3.15"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "11.1",
+          "title": "(a) Write locked tests for ACP framing, argv and environment",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "3.2",
+            "3.3",
+            "3.4",
+            "3.5",
+            "3.15"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "11.2",
+          "title": "(b) Implement the Kiro_ACP_Backend",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "3.1",
+            "3.2",
+            "3.3",
+            "3.4",
+            "3.5",
+            "3.6",
+            "3.7",
+            "3.8",
+            "3.9",
+            "3.10",
+            "3.11",
+            "3.12",
+            "3.13",
+            "3.14",
+            "3.15",
+            "4.3",
+            "4.6",
+            "4.7"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "11.3",
+          "title": "(c) Write vanilla tests for the Kiro_ACP_Backend",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "3.3",
+            "3.7",
+            "3.13"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "12",
+          "title": "Turn_Record (component A5)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "7.3",
+            "7.6",
+            "7.9"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "12.1",
+          "title": "(a) Write locked tests for the Turn_Record",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "7.3",
+            "7.4",
+            "7.6",
+            "7.7",
+            "7.9"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "12.2",
+          "title": "(b) Implement the Turn_Record",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "7.1",
+            "7.2",
+            "7.3",
+            "7.4",
+            "7.5",
+            "7.6",
+            "7.7",
+            "7.8",
+            "7.9"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "12.3",
+          "title": "(c) Write vanilla tests for the Turn_Record",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "7.4",
+            "7.9"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "13",
+          "title": "Agent_Gateway and sessions (component A3)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "4.4",
+            "4.12",
+            "18.4"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "13.1",
+          "title": "(a) Write locked tests for session exclusivity",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "4.4",
+            "4.5",
+            "4.12",
+            "18.4"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "13.2",
+          "title": "(b) Implement the Agent_Gateway",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "4.1",
+            "4.2",
+            "4.4",
+            "4.5",
+            "4.6",
+            "4.7",
+            "4.8",
+            "4.9",
+            "4.10",
+            "4.11",
+            "4.12",
+            "16.1",
+            "16.2",
+            "18.4",
+            "18.5",
+            "18.6",
+            "19.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "13.3",
+          "title": "(c) Write vanilla tests for the Agent_Gateway",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "4.4",
+            "4.5",
+            "4.8"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "14",
+          "title": "Agent events on the Wire_Protocol (component A13)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "6.5",
+            "6.7",
+            "6.8"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "14.1",
+          "title": "(a) Write locked tests for backend wire events",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "6.1",
+            "6.2",
+            "6.3",
+            "6.5",
+            "6.7",
+            "6.8"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "14.2",
+          "title": "(b) Implement backend wire events",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "6.1",
+            "6.2",
+            "6.3",
+            "6.4",
+            "6.5",
+            "6.7",
+            "6.8",
+            "9.11",
+            "16.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "14.3",
+          "title": "(a) Write locked tests for the client wire layers",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "6.1",
+            "6.6",
+            "6.8"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "14.4",
+          "title": "(b) Implement the client wire layers",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "6.1",
+            "6.4",
+            "6.6",
+            "6.8",
+            "9.11"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "14.5",
+          "title": "(c) Write vanilla tests for agent wire events",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "6.5",
+            "6.6",
+            "6.7"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "15",
+          "title": "Direct_Backend (component A20)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "2.6",
+            "5.1",
+            "15.7"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "16",
+          "title": "Span_Tool (component A10)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "13.2",
+            "13.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "16.1",
+          "title": "(a) Write locked tests for the Span_Tool",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "13.2",
+            "13.3",
+            "13.4"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "16.2",
+          "title": "(b) Implement the Span_Tool",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "13.1",
+            "13.2",
+            "13.3",
+            "13.4",
+            "13.5",
+            "13.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "16.3",
+          "title": "(c) Write vanilla tests for the Span_Tool",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "13.2",
+            "13.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "17",
+          "title": "Checkpoint: Wave 2",
+          "tier": 0,
+          "tags": [],
+          "requirement_ids": [
+            "4.7",
+            "24.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "18",
+          "title": "Permission_Bridge (component A6)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "9.1",
+            "9.5",
+            "9.7",
+            "9.13",
+            "19.7"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "18.1",
+          "title": "(a) Write locked tests for the Permission_Bridge",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "9.1",
+            "9.2",
+            "9.3",
+            "9.4",
+            "9.5",
+            "9.6",
+            "9.7",
+            "9.8",
+            "9.9",
+            "9.10",
+            "9.13",
+            "19.5",
+            "19.7",
+            "20.2"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "18.2",
+          "title": "(b) Implement the Permission_Bridge",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "9.1",
+            "9.2",
+            "9.3",
+            "9.4",
+            "9.5",
+            "9.6",
+            "9.7",
+            "9.8",
+            "9.9",
+            "9.10",
+            "9.11",
+            "9.12",
+            "9.13",
+            "19.5",
+            "19.7",
+            "20.2"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "18.3",
+          "title": "(c) Write vanilla tests for the Permission_Bridge",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "9.5",
+            "9.8",
+            "9.13"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "19",
+          "title": "Work_Verifier (component A8)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "11.1",
+            "11.2",
+            "11.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "19.1",
+          "title": "(a) Write locked tests for the Work_Verifier",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "11.1",
+            "11.2",
+            "11.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "19.2",
+          "title": "(b) Implement the Work_Verifier",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "11.1",
+            "11.2",
+            "11.3",
+            "11.4",
+            "11.5",
+            "11.6",
+            "11.7",
+            "11.8"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "19.3",
+          "title": "(c) Write vanilla tests for the Work_Verifier",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "11.1",
+            "11.6",
+            "11.8"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "20",
+          "title": "Ungated action detection (component A7)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "10.1",
+            "10.2"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "20.1",
+          "title": "(a) Write locked tests for ungated detection",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "10.1",
+            "10.2"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "20.2",
+          "title": "(b) Implement ungated detection",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "10.1",
+            "10.2",
+            "10.3",
+            "10.4",
+            "10.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "20.3",
+          "title": "(c) Write vanilla tests for ungated detection",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "10.1",
+            "10.2",
+            "10.4"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "21",
+          "title": "Budget_Guard and resource limits (component A17)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "18.2",
+            "18.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "21.1",
+          "title": "(a) Write locked tests for the Budget_Guard",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "18.1",
+            "18.2",
+            "18.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "21.2",
+          "title": "(b) Implement the Budget_Guard and limits",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "18.1",
+            "18.2",
+            "18.3",
+            "18.5",
+            "18.6",
+            "18.7"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "21.3",
+          "title": "(c) Write vanilla tests for the Budget_Guard",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "18.2",
+            "18.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "22",
+          "title": "Recovery (component A21)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "19.1",
+            "19.2",
+            "19.3",
+            "19.4",
+            "19.5",
+            "19.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "23",
+          "title": "Checkpoint: Wave 3",
+          "tier": 0,
+          "tags": [],
+          "requirement_ids": [
+            "9.13",
+            "10.1",
+            "24.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "24",
+          "title": "Turn_Facts and the Presenter (component A11)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "8.1",
+            "8.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "24.1",
+          "title": "(a) Write locked tests for Turn_Facts and the fact check",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "8.1",
+            "8.2",
+            "8.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "24.2",
+          "title": "(b) Implement Turn_Facts, CSP 1.1.0 and the Presenter",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "8.1",
+            "8.2",
+            "8.3",
+            "8.4",
+            "8.5",
+            "8.6",
+            "8.8",
+            "17.1",
+            "20.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "24.3",
+          "title": "(c) Write vanilla tests for the Presenter",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "8.5",
+            "8.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "24.4",
+          "title": "Client CSP 1.1.0 models",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "8.4"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "25",
+          "title": "Agent_View_Compiler (component A12)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "14.1",
+            "17.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "25.1",
+          "title": "(a) Write locked tests for the Agent_View_Compiler ports",
+          "tier": 2,
+          "tags": [
+            "locked-tests",
+            "ui-layout"
+          ],
+          "requirement_ids": [
+            "8.7",
+            "14.1",
+            "14.2",
+            "14.3",
+            "14.4",
+            "14.5",
+            "17.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "25.2",
+          "title": "(b) Implement the TypeScript Agent_View_Compiler",
+          "tier": 2,
+          "tags": [
+            "ui-layout"
+          ],
+          "requirement_ids": [
+            "8.6",
+            "8.7",
+            "10.6",
+            "14.1",
+            "14.2",
+            "14.3",
+            "14.4",
+            "14.5",
+            "14.6",
+            "18.7"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "25.3",
+          "title": "(b) Implement the Kotlin Agent_View_Compiler",
+          "tier": 2,
+          "tags": [
+            "ui-layout"
+          ],
+          "requirement_ids": [
+            "8.6",
+            "8.7",
+            "10.6",
+            "14.1",
+            "14.3",
+            "14.4",
+            "14.5",
+            "14.6",
+            "18.7"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "25.4",
+          "title": "(c) Write vanilla tests for the Agent_View_Compiler ports",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "14.1",
+            "14.4"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "26",
+          "title": "Desktop_Client agent screens",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "14.2",
+            "14.7",
+            "14.8"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "26.1",
+          "title": "Project home and Project editor",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "1.6",
+            "14.8",
+            "20.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "26.2",
+          "title": "Session view and approvals",
+          "tier": 0,
+          "tags": [
+            "ui-layout"
+          ],
+          "requirement_ids": [
+            "2.8",
+            "4.3",
+            "4.6",
+            "9.12",
+            "14.2",
+            "14.7",
+            "16.3",
+            "16.4",
+            "18.7"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "26.3",
+          "title": "Sources page, budget page and ungated review",
+          "tier": 0,
+          "tags": [
+            "ui-layout"
+          ],
+          "requirement_ids": [
+            "10.4",
+            "12.4",
+            "18.2",
+            "18.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "27",
+          "title": "Android_App agent screens",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "14.3",
+            "14.4",
+            "16.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "27.1",
+          "title": "Project list and session start",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "1.6",
+            "2.8",
+            "16.1",
+            "16.2"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "27.2",
+          "title": "GLANCEABLE_MOBILE and DEEP_AUDIT_MOBILE session views",
+          "tier": 0,
+          "tags": [
+            "ui-layout"
+          ],
+          "requirement_ids": [
+            "14.3",
+            "14.4",
+            "14.6",
+            "14.7",
+            "16.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "28",
+          "title": "Voice and earcons (components A14, A15)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "15.3",
+            "15.4"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "28.1",
+          "title": "(a) Write locked tests for the milestone scheduler",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "15.3",
+            "15.4"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "28.2",
+          "title": "(b) Implement agent voice",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "15.1",
+            "15.2",
+            "15.3",
+            "15.4",
+            "15.5",
+            "15.7"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "28.3",
+          "title": "Earcons AGENT_DONE and AGENT_FAILED",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "15.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "28.4",
+          "title": "(c) Write vanilla tests for agent voice",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "15.1",
+            "15.3",
+            "15.4"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "29",
+          "title": "Checkpoint: Wave 4",
+          "tier": 0,
+          "tags": [],
+          "requirement_ids": [
+            "14.1",
+            "15.6",
+            "24.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "30",
+          "title": "Hydration, audit export and verify (component A16)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "17.5",
+            "17.6",
+            "20.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "30.1",
+          "title": "(a) Write locked tests for audit export and verify",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "17.5",
+            "17.6",
+            "20.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "30.2",
+          "title": "(b) Implement hydration routes, export and verify",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "17.1",
+            "17.2",
+            "17.4",
+            "17.5",
+            "17.6",
+            "17.7",
+            "20.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "30.3",
+          "title": "(c) Write vanilla tests for audit export and verify",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "17.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "31",
+          "title": "Spec_Inspector (component A18)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "21.1",
+            "21.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "31.1",
+          "title": "(a) Write locked tests for the Spec_Inspector",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "21.1",
+            "21.3",
+            "21.4"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "31.2",
+          "title": "(b) Implement the Spec_Inspector",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "21.1",
+            "21.2",
+            "21.3",
+            "21.4",
+            "21.5",
+            "21.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "31.3",
+          "title": "(c) Write vanilla tests for the Spec_Inspector",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "21.3",
+            "21.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "32",
+          "title": "Doctor and metrics (component A22)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "22.1",
+            "22.2",
+            "22.3",
+            "22.4",
+            "22.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "33",
+          "title": "Checkpoint: Wave 5",
+          "tier": 0,
+          "tags": [],
+          "requirement_ids": [
+            "17.6",
+            "21.6",
+            "22.4"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "34",
+          "title": "End-to-end and live tests",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "9.13",
+            "15.6",
+            "16.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "34.1",
+          "title": "Desktop end-to-end (Playwright, fake ACP agent)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "9.12",
+            "14.2",
+            "17.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "34.2",
+          "title": "Android instrumentation on the USB phone",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "14.4",
+            "15.6",
+            "16.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "34.3",
+          "title": "Live kiro-cli and Muse run (tests marked `kiro` and `muse`)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "8.3",
+            "9.8",
+            "9.13",
+            "10.1",
+            "18.2"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "34.4",
+          "title": "Security pass",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "3.5",
+            "5.6",
+            "20.1",
+            "20.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "35",
+          "title": "First real project",
+          "tier": 0,
+          "tags": [],
+          "requirement_ids": [
+            "12.2",
+            "14.8",
+            "21.6",
+            "22.2"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "36",
+          "title": "Final checkpoint",
+          "tier": 0,
+          "tags": [],
+          "requirement_ids": [
+            "21.3",
+            "24.6"
+          ],
+          "stubs": []
+        }
+      ]
+    },
+    "capme-engine": {
+      "tasks_md_sha256": "eec40afbdc45baa738beca3dba45efd3d2cc26a5ee5301baf947a42bd2bef357",
+      "tasks": [
+        {
+          "task_id": "1",
+          "title": "Scaffold the repository under `src/`",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "24.24",
+            "24.30"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "1.1",
+          "title": "Create the Python packaging and directory layout",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "24.24",
+            "24.30"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "1.2",
+          "title": "Create the empty Desktop_Client project in `src/desktop`",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "22.1",
+            "24.30"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "1.3",
+          "title": "Create the empty Android_App project in `src/android`",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "4.4",
+            "4.10",
+            "24.30"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "1.4",
+          "title": "Implement configuration, secrets loading, and redaction",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "23.6",
+            "23.7",
+            "23.8",
+            "23.9",
+            "23.11"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "1.5",
+          "title": "Write unit tests for configuration and redaction",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "23.7",
+            "23.11"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "2",
+          "title": "Build the deterministic core of `capme_verification`",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "24.1",
+            "24.3",
+            "24.4",
+            "24.5",
+            "24.7",
+            "25.1"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "2.1",
+          "title": "Implement VerificationSettings and the Verification_Log schema and writer",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "24.7",
+            "24.32",
+            "24.33",
+            "24.35",
+            "24.36",
+            "24.41",
+            "25.1",
+            "25.2",
+            "25.3",
+            "25.4",
+            "25.5",
+            "25.6",
+            "25.7",
+            "25.8",
+            "25.9",
+            "25.11",
+            "25.12"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "2.2",
+          "title": "Implement Tier_Registry sync and the Gate_Status_File",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "24.12",
+            "24.13",
+            "24.14",
+            "24.15"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "2.3",
+          "title": "Implement snapshots and the path-scope check",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "4.10",
+            "24.24",
+            "24.40"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "2.4",
+          "title": "Implement `lock_harness` and `run_locked_harness`",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "24.3",
+            "24.4",
+            "24.30",
+            "24.42",
+            "25.9"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "2.5",
+          "title": "Implement the Python Mutation_Gate",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "24.5",
+            "24.23"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "2.6",
+          "title": "Implement the MCP server and the hook CLI",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "24.1",
+            "24.11",
+            "24.12",
+            "24.15",
+            "24.21",
+            "24.22",
+            "24.23",
+            "24.25",
+            "24.26",
+            "24.34",
+            "24.37",
+            "24.39"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "2.7",
+          "title": "Write unit tests for the verification core",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "24.13",
+            "24.14",
+            "24.24",
+            "25.2",
+            "25.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "3",
+          "title": "Install the hooks",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "24.1",
+            "24.11",
+            "24.21",
+            "24.40"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "3.1",
+          "title": "Write MCP registration, hook files, and the first Tier_Registry",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "24.1",
+            "24.11",
+            "24.21",
+            "24.40"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "4",
+          "title": "Self-verification of the bootstrap pipeline",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "23.8",
+            "23.9",
+            "23.11",
+            "25.1",
+            "25.2",
+            "25.3",
+            "25.4",
+            "25.5",
+            "25.6",
+            "25.8",
+            "25.11",
+            "25.12"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "4.1",
+          "title": "(a) Write locked tests for redaction, Verification_Log writer, gate status, and path scope",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "23.8",
+            "23.9",
+            "23.11",
+            "25.1",
+            "25.2",
+            "25.3",
+            "25.4",
+            "25.5",
+            "25.6",
+            "25.8",
+            "25.11",
+            "25.12"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "4.2",
+          "title": "(b) Implement fixes until the bootstrap pipeline passes its locked harness and Mutation_Gate",
+          "tier": 2,
+          "tags": [
+            "verification-layer"
+          ],
+          "requirement_ids": [
+            "23.8",
+            "23.9",
+            "23.11",
+            "24.15",
+            "24.24",
+            "25.1",
+            "25.2",
+            "25.3",
+            "25.4",
+            "25.5",
+            "25.6",
+            "25.8",
+            "25.11",
+            "25.12"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "4.3",
+          "title": "(c) Write vanilla tests for the bootstrap pipeline",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "23.11",
+            "25.12"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "5",
+          "title": "Checkpoint: Wave 0",
+          "tier": 0,
+          "tags": [],
+          "requirement_ids": [
+            "24.23",
+            "24.25",
+            "24.26"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "6",
+          "title": "CSP models, validator, and stream scanner (components 1 and 2)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "1.1",
+            "1.22",
+            "2.4",
+            "2.5",
+            "10.1"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "6.1",
+          "title": "(a) Write locked tests for CSP models, validator, and stream scanner",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "1.2",
+            "1.3",
+            "1.7",
+            "1.18",
+            "1.19",
+            "1.20",
+            "1.21",
+            "1.22",
+            "2.4",
+            "2.5",
+            "2.6",
+            "2.7",
+            "9.14",
+            "10.1",
+            "10.2",
+            "10.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "6.2",
+          "title": "(b) Implement CSP models, validator, and stream scanner",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "1.1",
+            "1.2",
+            "1.3",
+            "1.4",
+            "1.5",
+            "1.6",
+            "1.7",
+            "1.8",
+            "1.9",
+            "1.10",
+            "1.11",
+            "1.12",
+            "1.13",
+            "1.14",
+            "1.15",
+            "1.16",
+            "1.17",
+            "1.18",
+            "1.19",
+            "1.20",
+            "1.21",
+            "1.22",
+            "2.5",
+            "2.6",
+            "2.7",
+            "10.1",
+            "10.2",
+            "10.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "6.3",
+          "title": "(c) Write vanilla tests for CSP models, validator, and stream scanner",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "1.21",
+            "1.22",
+            "2.4",
+            "2.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "7",
+          "title": "Memory tiers (component 17)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "20.1",
+            "20.6",
+            "20.7"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "7.1",
+          "title": "Implement L1, L3, and L4 storage",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "20.1",
+            "20.6",
+            "20.7",
+            "20.8",
+            "20.9"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "7.2",
+          "title": "Write unit tests for memory tiers",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "20.8",
+            "20.9"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "8",
+          "title": "Wire_Protocol envelope, journal, and deduplication (component 3)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "3.1",
+            "3.4",
+            "3.5",
+            "3.13"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "8.1",
+          "title": "(a) Write locked tests for the Wire_Protocol",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "3.1",
+            "3.4",
+            "3.5",
+            "3.6",
+            "3.8",
+            "3.13"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "8.2",
+          "title": "(b) Implement the Wire_Protocol",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "3.1",
+            "3.2",
+            "3.4",
+            "3.5",
+            "3.6",
+            "3.7",
+            "3.8",
+            "3.9",
+            "3.10",
+            "3.11",
+            "3.12",
+            "3.13"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "8.3",
+          "title": "(c) Write vanilla tests for the Wire_Protocol",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "3.4",
+            "3.5",
+            "3.13"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "9",
+          "title": "CAPME_Bridge server and security (components 3, 5, 20)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "3.2",
+            "5.1",
+            "23.1"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "9.1",
+          "title": "Implement auth, bind resolution, TLS, and startup checks",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "22.1",
+            "22.2",
+            "23.1",
+            "23.2",
+            "23.3",
+            "23.4",
+            "23.5",
+            "23.6",
+            "23.7"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "9.2",
+          "title": "Implement the WebSocket server, sessions, REST handlers, and backend Mode_Detector",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "2.13",
+            "2.14",
+            "2.15",
+            "3.2",
+            "3.4",
+            "3.7",
+            "5.1",
+            "5.2",
+            "5.3",
+            "5.4",
+            "5.9",
+            "5.10",
+            "5.11",
+            "5.12",
+            "5.13",
+            "6.2",
+            "6.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "9.3",
+          "title": "Write unit and integration tests for the bridge server",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "3.7",
+            "5.12",
+            "23.2",
+            "23.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "10",
+          "title": "Jev_Classifier (component 18)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "21.1",
+            "21.6",
+            "21.7",
+            "21.15"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "10.1",
+          "title": "(a) Write locked tests for Jev response mapping and call-site safe defaults",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "21.1",
+            "21.2",
+            "21.3",
+            "21.4",
+            "21.6",
+            "21.10",
+            "21.13",
+            "21.17",
+            "24.43"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "10.2",
+          "title": "(b) Implement the JevClient protocol, response mapping, and call-site registry",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "21.1",
+            "21.2",
+            "21.3",
+            "21.4",
+            "21.5",
+            "21.6",
+            "21.10",
+            "21.13",
+            "21.15",
+            "21.16",
+            "21.17",
+            "21.20"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "10.3",
+          "title": "(c) Write vanilla tests for Jev response mapping and safe defaults",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "21.6",
+            "21.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "10.4",
+          "title": "Implement OllamaJevClient for `tev1`",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "21.7",
+            "21.8",
+            "21.9",
+            "21.11",
+            "21.12",
+            "21.14",
+            "21.18",
+            "21.19"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "10.5",
+          "title": "Write `tev1` integration tests",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "21.12",
+            "21.14",
+            "24.42"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "11",
+          "title": "Claim derivation and Belnap_Verifier (component 10)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "11.1",
+            "11.8",
+            "11.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "11.1",
+          "title": "(a) Write locked tests for claim derivation and Belnap aggregation",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "11.1",
+            "11.2",
+            "11.3",
+            "11.4",
+            "11.5",
+            "11.6",
+            "11.7",
+            "11.8",
+            "11.9",
+            "11.10",
+            "11.11",
+            "11.12",
+            "11.13",
+            "11.14",
+            "11.15",
+            "21.17"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "11.2",
+          "title": "(b) Implement propositions, derivation, and Belnap_Verifier",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "11.1",
+            "11.2",
+            "11.3",
+            "11.4",
+            "11.5",
+            "11.6",
+            "11.7",
+            "11.8",
+            "11.9",
+            "11.10",
+            "11.11",
+            "11.12",
+            "11.13",
+            "11.14",
+            "11.15",
+            "21.20"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "11.3",
+          "title": "(c) Write vanilla tests for claim derivation and Belnap aggregation",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "11.10",
+            "11.13"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "12",
+          "title": "Allen_Verifier and bi-temporal conflicts (component 11)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "12.1",
+            "12.4",
+            "12.7"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "12.1",
+          "title": "(a) Write locked tests for Allen relations and bi-temporal conflicts",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "7.8",
+            "12.1",
+            "12.2",
+            "12.4",
+            "12.5",
+            "12.6",
+            "12.7",
+            "12.9"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "12.2",
+          "title": "(b) Implement Allen_Verifier and conflict classification",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "12.1",
+            "12.2",
+            "12.3",
+            "12.4",
+            "12.5",
+            "12.6",
+            "12.7",
+            "12.8",
+            "12.9",
+            "12.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "12.3",
+          "title": "(c) Write vanilla tests for Allen relations and bi-temporal conflicts",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "12.1",
+            "12.7"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "13",
+          "title": "Mutation_Risk_Gate (component 12)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "13.1",
+            "13.6",
+            "13.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "13.1",
+          "title": "(a) Write locked tests for the Mutation_Risk_Gate",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "13.2",
+            "13.3",
+            "13.4",
+            "13.5",
+            "13.6",
+            "13.7",
+            "13.9",
+            "13.10",
+            "13.17",
+            "13.18",
+            "16.15",
+            "21.13",
+            "21.17",
+            "24.43"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "13.2",
+          "title": "(b) Implement the Mutation_Risk_Gate",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "13.1",
+            "13.2",
+            "13.3",
+            "13.4",
+            "13.5",
+            "13.6",
+            "13.7",
+            "13.9",
+            "13.10",
+            "13.14",
+            "13.15",
+            "13.16",
+            "13.17",
+            "13.18",
+            "13.19",
+            "16.15"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "13.3",
+          "title": "(c) Write vanilla tests for the Mutation_Risk_Gate",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "13.9",
+            "13.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "14",
+          "title": "Continuity_Ledger (component 13)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "14.1",
+            "14.13",
+            "14.15"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "14.1",
+          "title": "(a) Write locked tests for the Continuity_Ledger",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "14.2",
+            "14.5",
+            "14.6",
+            "14.7",
+            "14.12",
+            "14.13",
+            "14.14",
+            "14.15",
+            "14.17"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "14.2",
+          "title": "(b) Implement the Continuity_Ledger and desktop hydration",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "14.1",
+            "14.2",
+            "14.3",
+            "14.4",
+            "14.5",
+            "14.6",
+            "14.7",
+            "14.8",
+            "14.9",
+            "14.10",
+            "14.11",
+            "14.12",
+            "14.13",
+            "14.14",
+            "14.15",
+            "14.16",
+            "14.17"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "14.3",
+          "title": "(c) Write vanilla tests for the Continuity_Ledger",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "14.13",
+            "14.17"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "15",
+          "title": "LLM_Provider and CSP_Pipeline wiring (component 2)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "2.1",
+            "2.9",
+            "2.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "15.1",
+          "title": "Implement the LLMProvider protocol and AnthropicProvider",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "2.1",
+            "2.2",
+            "2.3",
+            "2.4",
+            "2.11"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "15.2",
+          "title": "Implement CSP_Pipeline orchestration",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "2.5",
+            "2.6",
+            "2.7",
+            "2.8",
+            "2.9",
+            "2.10",
+            "2.11",
+            "2.12",
+            "6.3",
+            "11.1",
+            "11.5",
+            "12.9",
+            "13.1",
+            "13.19",
+            "14.7",
+            "14.16"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "15.3",
+          "title": "Write pipeline integration tests with a scripted fake LLM_Provider",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "2.6",
+            "2.8",
+            "2.9",
+            "2.10",
+            "2.11"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "16",
+          "title": "Desktop_Client (components 6–9, 19)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "6.1",
+            "7.1",
+            "8.1",
+            "22.3",
+            "22.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "16.1",
+          "title": "Implement the TypeScript Mutation_Gate runner",
+          "tier": 1,
+          "tags": [
+            "verification-layer"
+          ],
+          "requirement_ids": [
+            "24.5",
+            "24.23"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "16.2",
+          "title": "Implement the Desktop_Client wire session",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "3.4",
+            "3.5",
+            "3.6",
+            "3.8",
+            "3.12",
+            "22.3",
+            "22.4"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "16.3",
+          "title": "(a) Write locked tests for the TypeScript Graph_Pruner, Viewport_Verifier, and earcon dedupe",
+          "tier": 2,
+          "tags": [
+            "locked-tests",
+            "ui-layout"
+          ],
+          "requirement_ids": [
+            "1.5",
+            "7.1",
+            "7.2",
+            "7.3",
+            "7.4",
+            "7.5",
+            "7.6",
+            "7.7",
+            "7.9",
+            "7.10",
+            "7.11",
+            "8.1",
+            "8.2",
+            "8.4",
+            "8.5",
+            "8.6",
+            "8.7",
+            "8.8",
+            "8.9",
+            "9.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "16.4",
+          "title": "(b) Implement the TypeScript Graph_Pruner, Viewport_Verifier, and earcon dedupe",
+          "tier": 2,
+          "tags": [
+            "ui-layout"
+          ],
+          "requirement_ids": [
+            "7.1",
+            "7.2",
+            "7.3",
+            "7.4",
+            "7.5",
+            "7.6",
+            "7.7",
+            "7.8",
+            "7.9",
+            "7.10",
+            "7.11",
+            "7.12",
+            "8.1",
+            "8.2",
+            "8.3",
+            "8.4",
+            "8.5",
+            "8.6",
+            "8.7",
+            "8.8",
+            "8.9",
+            "8.10",
+            "9.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "16.5",
+          "title": "(c) Write vanilla tests for the TypeScript Graph_Pruner, Viewport_Verifier, and earcon dedupe",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "7.11",
+            "8.2",
+            "9.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "16.6",
+          "title": "Implement the Presentation_Compiler and the desktop Render_Cells",
+          "tier": 0,
+          "tags": [
+            "ui-layout"
+          ],
+          "requirement_ids": [
+            "6.1",
+            "6.2",
+            "6.7",
+            "6.9",
+            "6.10",
+            "6.11",
+            "6.12",
+            "6.13",
+            "8.3",
+            "10.4",
+            "22.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "16.7",
+          "title": "Implement the desktop Earcon_Engine",
+          "tier": 0,
+          "tags": [],
+          "requirement_ids": [
+            "9.2",
+            "9.3",
+            "9.4",
+            "9.5",
+            "9.6",
+            "9.7",
+            "9.8",
+            "9.9",
+            "9.12",
+            "9.13",
+            "9.14"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "16.8",
+          "title": "Implement the HITL diff modal, ledger panel, and Spacebar approval",
+          "tier": 0,
+          "tags": [
+            "ui-layout"
+          ],
+          "requirement_ids": [
+            "13.9",
+            "14.10",
+            "14.15",
+            "22.6",
+            "22.7",
+            "22.8",
+            "22.9",
+            "22.10",
+            "22.11"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "16.9",
+          "title": "Wire the text slice end to end",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "6.3",
+            "22.1",
+            "22.3",
+            "22.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "16.10",
+          "title": "Write a Playwright test for HIGH_CRITICAL desk approval",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "13.9",
+            "13.10",
+            "14.15",
+            "22.6",
+            "22.7"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "17",
+          "title": "Checkpoint: Wave 1",
+          "tier": 0,
+          "tags": [],
+          "requirement_ids": [
+            "24.23",
+            "24.25",
+            "24.26"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "18",
+          "title": "Audio integration (component 4)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "4.1",
+            "4.4",
+            "4.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "18.1",
+          "title": "Implement the vendor loader shim and voice configuration",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "4.4",
+            "4.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "18.2",
+          "title": "Implement the VoiceGateway adapter",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "4.1",
+            "4.2",
+            "4.3",
+            "4.4",
+            "4.5",
+            "4.6",
+            "4.7",
+            "4.8",
+            "4.9"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "18.3",
+          "title": "Write unit tests for the audio adapter",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "4.3",
+            "4.6",
+            "4.7",
+            "4.9"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "19",
+          "title": "Voice_Intent_Resolver dispatch (component 14)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "15.1",
+            "15.2",
+            "15.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "19.1",
+          "title": "(a) Write locked tests for Voice_Intent_Resolver dispatch",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "15.1",
+            "15.2",
+            "15.3",
+            "15.4",
+            "15.5",
+            "15.6",
+            "15.7",
+            "15.10",
+            "15.11",
+            "15.16",
+            "21.1",
+            "21.21",
+            "21.22",
+            "21.23"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "19.2",
+          "title": "(b) Implement Voice_Intent_Resolver dispatch",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "15.1",
+            "15.2",
+            "15.3",
+            "15.4",
+            "15.5",
+            "15.6",
+            "15.7",
+            "15.8",
+            "15.9",
+            "15.10",
+            "15.11",
+            "15.12",
+            "15.13",
+            "15.14",
+            "15.15",
+            "15.16"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "19.3",
+          "title": "(c) Write vanilla tests for Voice_Intent_Resolver dispatch",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "15.2",
+            "15.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "20",
+          "title": "Double_Confirmation_Dialogue (component 12)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "13.11",
+            "13.12"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "20.1",
+          "title": "(a) Write locked tests for the Double_Confirmation_Dialogue",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "13.11",
+            "13.12",
+            "13.16"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "20.2",
+          "title": "(b) Implement the Double_Confirmation_Dialogue",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "13.11",
+            "13.12",
+            "13.13",
+            "13.16"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "20.3",
+          "title": "(c) Write vanilla tests for the Double_Confirmation_Dialogue",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "13.11",
+            "13.12"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "21",
+          "title": "Kinetic rendering and voice wiring (D-5)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "6.4",
+            "6.5",
+            "13.8"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "21.1",
+          "title": "Implement KineticRenderer and wire voice turns",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "6.4",
+            "6.5",
+            "10.2",
+            "10.3",
+            "13.8",
+            "14.5",
+            "15.9",
+            "15.12",
+            "15.13",
+            "15.14"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "21.2",
+          "title": "Implement primary-node pulsing on the desktop",
+          "tier": 0,
+          "tags": [
+            "ui-layout"
+          ],
+          "requirement_ids": [
+            "4.1",
+            "10.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "21.3",
+          "title": "Write the Kinetic turn end-to-end test",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "2.6",
+            "4.1",
+            "15.1",
+            "15.2",
+            "15.3",
+            "15.4",
+            "15.5",
+            "15.6",
+            "15.7"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "22",
+          "title": "Checkpoint: Wave 2",
+          "tier": 0,
+          "tags": [],
+          "requirement_ids": [
+            "24.23",
+            "24.25",
+            "24.26"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "23",
+          "title": "Android transport and wire session (D-9)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "3.4",
+            "3.5",
+            "3.12"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "23.1",
+          "title": "Apply the `transport-layer` change to `VoiceBridgeWebSocket`",
+          "tier": 1,
+          "tags": [
+            "transport-layer"
+          ],
+          "requirement_ids": [
+            "3.4",
+            "3.5",
+            "3.12",
+            "4.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "23.2",
+          "title": "Implement the Android WireSession",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "3.4",
+            "3.5",
+            "3.6",
+            "3.7",
+            "3.8",
+            "3.9",
+            "3.10",
+            "3.11",
+            "3.12"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "23.3",
+          "title": "Write unit tests for the WireSession",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "3.4",
+            "3.12"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "24",
+          "title": "Mode detection and affect (components 5, 15)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "5.5",
+            "16.1",
+            "16.4",
+            "16.9"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "24.1",
+          "title": "Implement the Android Mode_Detector",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "5.1",
+            "5.5",
+            "5.6",
+            "5.7",
+            "5.8",
+            "5.10",
+            "5.11",
+            "5.12",
+            "5.13"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "24.2",
+          "title": "Implement the phone Affect_Estimator",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "16.1",
+            "16.2",
+            "16.3",
+            "16.5",
+            "16.14"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "24.3",
+          "title": "(a) Write locked tests for affect combination and the privacy perimeter",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "3.3",
+            "16.4",
+            "16.6",
+            "16.9",
+            "16.10",
+            "16.11",
+            "16.13"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "24.4",
+          "title": "(b) Implement affect combination and the privacy perimeter",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "3.3",
+            "16.4",
+            "16.6",
+            "16.7",
+            "16.8",
+            "16.9",
+            "16.10",
+            "16.11",
+            "16.12",
+            "16.13",
+            "16.15"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "24.5",
+          "title": "(c) Write vanilla tests for affect combination and the privacy perimeter",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "16.4",
+            "16.13"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "25",
+          "title": "Android rendering and earcons (components 6–9)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "6.1",
+            "7.1",
+            "8.7",
+            "9.1"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "25.1",
+          "title": "Implement the Kotlin Mutation_Gate runner",
+          "tier": 1,
+          "tags": [
+            "verification-layer"
+          ],
+          "requirement_ids": [
+            "24.5",
+            "24.23"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "25.2",
+          "title": "Implement the Android Earcon_Engine",
+          "tier": 0,
+          "tags": [],
+          "requirement_ids": [
+            "9.1",
+            "9.3",
+            "9.4",
+            "9.5",
+            "9.6",
+            "9.7",
+            "9.8",
+            "9.9",
+            "9.11",
+            "9.12",
+            "9.13"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "25.3",
+          "title": "(a) Write locked tests for the Kotlin compiler, Graph_Pruner, Viewport_Verifier, and earcon dedupe",
+          "tier": 2,
+          "tags": [
+            "locked-tests",
+            "ui-layout"
+          ],
+          "requirement_ids": [
+            "1.5",
+            "6.1",
+            "6.6",
+            "6.7",
+            "6.8",
+            "6.9",
+            "6.10",
+            "6.11",
+            "6.12",
+            "6.13",
+            "7.1",
+            "7.2",
+            "7.3",
+            "7.4",
+            "7.5",
+            "7.6",
+            "7.7",
+            "7.9",
+            "7.10",
+            "7.11",
+            "8.1",
+            "8.2",
+            "8.4",
+            "8.5",
+            "8.6",
+            "8.7",
+            "8.8",
+            "8.9",
+            "9.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "25.4",
+          "title": "(b) Implement the Kotlin compiler, Graph_Pruner, Viewport_Verifier, and earcon dedupe",
+          "tier": 2,
+          "tags": [
+            "ui-layout"
+          ],
+          "requirement_ids": [
+            "6.1",
+            "6.6",
+            "6.8",
+            "6.10",
+            "6.11",
+            "6.12",
+            "6.13",
+            "7.1",
+            "7.2",
+            "7.3",
+            "7.4",
+            "7.5",
+            "7.6",
+            "7.7",
+            "7.8",
+            "7.9",
+            "7.10",
+            "7.11",
+            "7.12",
+            "8.1",
+            "8.2",
+            "8.3",
+            "8.4",
+            "8.5",
+            "8.6",
+            "8.7",
+            "8.8",
+            "8.9",
+            "8.10",
+            "9.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "25.5",
+          "title": "(c) Write vanilla tests for the Kotlin ports",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "7.11",
+            "8.7",
+            "9.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "25.6",
+          "title": "Implement the Compose Render_Cells",
+          "tier": 0,
+          "tags": [
+            "ui-layout"
+          ],
+          "requirement_ids": [
+            "6.2",
+            "6.4",
+            "6.6",
+            "6.8",
+            "8.3",
+            "8.7",
+            "8.8",
+            "8.9",
+            "10.4",
+            "10.5",
+            "14.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "25.7",
+          "title": "Wire the Android_App voice and session flow",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "4.5",
+            "5.13",
+            "16.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "25.8",
+          "title": "Write Android instrumentation tests",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "9.1",
+            "9.8",
+            "9.9",
+            "16.4",
+            "16.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "26",
+          "title": "Checkpoint: Wave 3",
+          "tier": 0,
+          "tags": [],
+          "requirement_ids": [
+            "24.23",
+            "24.25",
+            "24.26"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "27",
+          "title": "Feedback_Router, epistemic firewall, and L5 label filter (component 16)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "17.4",
+            "17.13",
+            "18.12"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "27.1",
+          "title": "(a) Write locked tests for the epistemic firewall and L5 label filter",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "11.16",
+            "12.10",
+            "17.4",
+            "17.5",
+            "17.6",
+            "17.12",
+            "17.13",
+            "17.14",
+            "18.12",
+            "18.13"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "27.2",
+          "title": "(b) Implement the Feedback_Router and L5 label filter",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "11.16",
+            "17.1",
+            "17.2",
+            "17.3",
+            "17.4",
+            "17.5",
+            "17.6",
+            "17.7",
+            "17.8",
+            "17.9",
+            "17.10",
+            "17.11",
+            "17.12",
+            "17.13",
+            "17.14",
+            "18.12",
+            "18.13"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "27.3",
+          "title": "(c) Write vanilla tests for the epistemic firewall",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "17.13",
+            "17.14"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "28",
+          "title": "Self-evolution bounds: bandit, forgetting curve, versions, question budget (component 16)",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "18.1",
+            "18.6",
+            "18.14",
+            "19.1"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "28.1",
+          "title": "(a) Write locked tests for self-evolution bounds",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "10.2",
+            "18.1",
+            "18.2",
+            "18.6",
+            "18.14",
+            "19.1",
+            "19.2",
+            "20.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "28.2",
+          "title": "(b) Implement the L1 bandit, PKM forgetting curve, version retention, and question budget",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "18.1",
+            "18.2",
+            "18.6",
+            "18.14",
+            "19.1",
+            "19.2",
+            "19.3",
+            "20.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "28.3",
+          "title": "(c) Write vanilla tests for self-evolution bounds",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "18.2",
+            "19.1"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "29",
+          "title": "Remaining learning layers and PKM sync (components 16, 17)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "18.3",
+            "18.8",
+            "19.4",
+            "20.2"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "29.1",
+          "title": "Implement L2 selection and salience updates with 30-day replay",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "18.3",
+            "18.4",
+            "18.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "29.2",
+          "title": "Implement L4 prompt versions, the regression suite, and L5 isotonic calibration",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "18.8",
+            "18.9",
+            "18.10",
+            "18.11"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "29.3",
+          "title": "Implement preference reconciliation and its REST actions",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "17.11",
+            "19.3",
+            "19.4",
+            "19.5",
+            "19.6",
+            "19.7",
+            "19.8"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "29.4",
+          "title": "Implement PersonalKnowledgeModel sync",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "18.6",
+            "18.7",
+            "20.2",
+            "20.3",
+            "20.4",
+            "20.5",
+            "20.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "29.5",
+          "title": "Write unit tests for learning layers and PKM sync",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "18.5",
+            "18.11",
+            "19.5",
+            "20.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "30",
+          "title": "Jev evaluation runner",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "21.21",
+            "21.22"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "30.1",
+          "title": "Implement the Jev evaluation runner",
+          "tier": 1,
+          "tags": [
+            "verification-layer"
+          ],
+          "requirement_ids": [
+            "21.21",
+            "21.22",
+            "21.23",
+            "21.24"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "30.2",
+          "title": "Write unit tests for the Jev evaluation runner",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "21.23",
+            "21.24"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "31",
+          "title": "Checkpoint: Wave 4",
+          "tier": 0,
+          "tags": [],
+          "requirement_ids": [
+            "24.23",
+            "24.25",
+            "24.26"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "32",
+          "title": "Vanilla baseline run",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "26.1",
+            "26.5",
+            "26.7"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "32.1",
+          "title": "(a) Write locked tests for vanilla independence and the shadow truth table",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "24.23",
+            "26.4",
+            "26.7",
+            "26.8"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "32.2",
+          "title": "(b) Implement `run_vanilla_baseline` and the vanilla Mutation_Gate run",
+          "tier": 2,
+          "tags": [
+            "verification-layer"
+          ],
+          "requirement_ids": [
+            "24.6",
+            "24.38",
+            "25.10",
+            "26.1",
+            "26.2",
+            "26.3",
+            "26.4",
+            "26.5",
+            "26.6",
+            "26.7",
+            "26.8",
+            "26.9",
+            "26.10",
+            "26.19"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "32.3",
+          "title": "(c) Write vanilla tests for the vanilla baseline run",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "26.7",
+            "26.8"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "33",
+          "title": "Remaining gate stages",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "24.2",
+            "24.8",
+            "24.9"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "33.1",
+          "title": "Implement Stage 0 and the red-state stub check",
+          "tier": 1,
+          "tags": [
+            "verification-layer"
+          ],
+          "requirement_ids": [
+            "24.2",
+            "24.16",
+            "24.17",
+            "24.18",
+            "24.19",
+            "24.20"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "33.2",
+          "title": "Implement Langfuse tracing and the cost snapshot",
+          "tier": 1,
+          "tags": [
+            "verification-layer"
+          ],
+          "requirement_ids": [
+            "23.10",
+            "24.8",
+            "24.31",
+            "24.41"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "33.3",
+          "title": "Implement `record_arbiter_resolution`",
+          "tier": 1,
+          "tags": [
+            "verification-layer"
+          ],
+          "requirement_ids": [
+            "24.9",
+            "24.27",
+            "24.28",
+            "24.29"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "33.4",
+          "title": "Write unit tests for Stage 0, Langfuse, and arbiter recording",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "24.16",
+            "24.27",
+            "24.31"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "34",
+          "title": "Showcase_Report generator",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "26.11",
+            "26.17"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "34.1",
+          "title": "(a) Write locked tests for the Showcase_Report generator",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "26.17",
+            "26.18"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "34.2",
+          "title": "(b) Implement the Showcase_Report generator",
+          "tier": 2,
+          "tags": [
+            "verification-layer"
+          ],
+          "requirement_ids": [
+            "24.10",
+            "26.10",
+            "26.11",
+            "26.12",
+            "26.13",
+            "26.14",
+            "26.15",
+            "26.16",
+            "26.17",
+            "26.18"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "34.3",
+          "title": "(c) Write vanilla tests for the Showcase_Report generator",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "26.18"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "35",
+          "title": "Final checkpoint",
+          "tier": 0,
+          "tags": [],
+          "requirement_ids": [
+            "24.23",
+            "24.25",
+            "24.26"
+          ],
+          "stubs": []
+        }
+      ]
     }
-  ]
+  }
 }

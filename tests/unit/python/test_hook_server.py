@@ -82,7 +82,7 @@ def post(repo: Path, task_id: str, executor: hook.Executor = ok_exec) -> int:
 
 def status(repo: Path, task_id: str) -> dict[str, object]:
     data = json.loads((repo / "verification" / "gate_status.json").read_text())
-    rec: dict[str, object] = data["tasks"][task_id]
+    rec: dict[str, object] = data["tasks"]["capme-engine/" + task_id]
     return rec
 
 
@@ -166,7 +166,7 @@ def test_post_locked_tests_runs_lock_harness(repo: Path) -> None:
     assert post(repo, "1.1") == 0
     assert status(repo, "1.1")["status"] == "PASSED"
     hashes = json.loads((repo / "verification" / "harness_hashes.json").read_text())
-    assert "1.2" in hashes
+    assert "capme-engine/1.2" in hashes
 
 
 def test_post_unexpected_error_leaves_failed(repo: Path) -> None:

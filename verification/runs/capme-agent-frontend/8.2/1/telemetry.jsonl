@@ -1,0 +1,1 @@
+{"language": "python", "oracle_name": "test_default_critical_scopes_cannot_be_removed", "property_id": 0, "examples_tried": 200, "shrink_steps": 0, "counterexample": null, "seed": "1192409716", "wall_clock_ms": 870, "outcome": "PASSED"}

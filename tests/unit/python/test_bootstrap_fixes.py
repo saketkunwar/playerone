@@ -82,7 +82,7 @@ def test_nested_task_spellings_and_relative_spec_path() -> None:
     # A separator makes spec_name a path even without the .md suffix.
     assert hook_payload.parse('{"spec_name": "specs/x/tasks"}').tasks_file == "specs/x/tasks"
     # Non-object stdin yields no task and no file.
-    assert hook_payload.parse("[1]") == hook_payload.HookPayload(None, None)
+    assert hook_payload.parse("[1]") == hook_payload.HookPayload(None, None, None)
 
 
 def test_hook_payload_is_immutable() -> None:
@@ -224,7 +224,7 @@ def repo(tmp_path: Path) -> Path:
     (r / SPEC / "design.md").write_text("d\n")
     _git(r, "add", "-A")
     _git(r, "commit", "-qm", "init")
-    tiers.sync(r / SPEC / "tasks.md", r / "verification" / "tier_registry.json")
+    tiers.sync(r / SPEC / "tasks.md", r / "verification" / "tier_registry.json", spec="capme-engine")
     return r
 
 
@@ -241,7 +241,7 @@ def _hook(repo: Path, mode: str, task_id: str) -> int:
 
 def _record(repo: Path, task_id: str) -> dict[str, Any]:
     data = json.loads((repo / "verification" / "gate_status.json").read_text())
-    rec: dict[str, Any] = data["tasks"][task_id]
+    rec: dict[str, Any] = data["tasks"]["capme-engine/" + task_id]
     return rec
 
 
@@ -310,7 +310,7 @@ def test_locked_tests_post_ignores_kiro_bookkeeping_and_caches(repo: Path) -> No
     rec = _record(repo, "1.1")
     assert rec["status"] == "PASSED", rec
     locked = json.loads((repo / "verification" / "harness_hashes.json").read_text())
-    assert [e["path"].rsplit("/", 1)[-1] for e in locked["1.2"]] == ["test_p.py"]
+    assert [e["path"].rsplit("/", 1)[-1] for e in locked["capme-engine/1.2"]] == ["test_p.py"]
 
 
 def test_locked_tests_post_still_fails_on_other_writes(repo: Path) -> None:

@@ -78,7 +78,12 @@ def clock() -> Clock:
 
 @pytest.fixture
 def parts(tmp_path: Path, clock: Clock) -> AppParts:
-    return build_app(make_settings(), l3_path=tmp_path / "l3.db", clock=clock, tick_interval_s=None)
+    built = build_app(make_settings(), l3_path=tmp_path / "l3.db", clock=clock, tick_interval_s=None)
+    # These tests count engine envelopes exactly (Req 3.5-3.8); the agent frontend's journaled
+    # project.list on connect is covered by its own tests, so it is detached here.
+    assert built.projects is not None
+    built.bridge.connect_hooks.remove(built.projects.send_list)
+    return built
 
 
 @pytest.fixture

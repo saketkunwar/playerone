@@ -79,11 +79,19 @@ class EarconCue(_Payload):
 
 class HitlRequest(_Payload):
     proposal_id: UUID4
-    message_id: UUID4
+    message_id: UUID4 | None = None  # null exactly when agent_session_id is present
     risk_tier: RiskTierName
     reversible: Annotated[float, Field(ge=0, le=1)]
     summary: str
     allowed_surfaces: list[Surface]
+    agent_session_id: str | None = None
+    action: dict[str, Any] | None = None  # {kind, target_resource, target_scope, view}
+
+    @model_validator(mode="after")
+    def _message_id_null_iff_agent(self) -> Self:
+        if (self.message_id is None) == (self.agent_session_id is None):
+            raise ValueError("message_id is null exactly when agent_session_id is present")
+        return self
 
 
 class LedgerUpdate(_Payload):

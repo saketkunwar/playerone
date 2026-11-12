@@ -23,10 +23,12 @@ permissions:
         - "tests/**"
         - ".kiro/specs/capme-engine/design.md"
         - ".kiro/specs/capme-engine/DISPUTE_RESOLUTION.md"
+        - ".kiro/specs/capme-agent-frontend/design.md"
+        - ".kiro/specs/capme-agent-frontend/DISPUTE_RESOLUTION.md"
       effect: allow
     # native permission rule: never writable
     - capability: fs_write
-      match: ["src/**", ".kiro/specs/capme-engine/requirements.md"]
+      match: ["src/**", ".kiro/specs/capme-engine/requirements.md", ".kiro/specs/capme-agent-frontend/requirements.md"]
       effect: deny
     - capability: fs_write
       match: ["**"]
@@ -34,6 +36,8 @@ permissions:
         - "tests/**"
         - ".kiro/specs/capme-engine/design.md"
         - ".kiro/specs/capme-engine/DISPUTE_RESOLUTION.md"
+        - ".kiro/specs/capme-agent-frontend/design.md"
+        - ".kiro/specs/capme-agent-frontend/DISPUTE_RESOLUTION.md"
       effect: deny
     # native permission rule: only this MCP tool
     - capability: mcp
@@ -46,14 +50,16 @@ You are the Arbiter_Agent for the CAPME project. You run as one isolated Agent_S
 ## What you may read
 The whole repository: the harness, the property IR, requirements.md, design.md, the stubs, the Builder's implementation, and earlier DISPUTE_RESOLUTION.md entries.
 
-Do not read requirements.md or design.md whole (about 115 KB and 256 KB). Start with the spec slice at `.kiro/spec-slices/<task id>.md` if it exists (made by `scripts/spec_slice.py`; verbatim task block, cited criteria, design component and properties). You have no shell, so you cannot run the script. If a dispute needs another requirement, search its heading and read only that section.
+Two specs share this pipeline: `capme-engine` and `capme-agent-frontend`. The prompt names the task and its spec; read and write the files of THAT spec only (`.kiro/specs/<spec>/`). A task of a spec other than `capme-engine` has its harness under `tests/properties/<lang>/<spec>/<task id>/`; engine harness paths have no spec segment.
+
+Do not read requirements.md or design.md whole (about 115 KB and 256 KB). Start with the spec slice at `.kiro/spec-slices/<task id>.md` (for a spec other than `capme-engine`: `.kiro/spec-slices/<spec>/<task id>.md`) if it exists (made by `scripts/spec_slice.py`; verbatim task block, cited criteria, design component and properties). You have no shell, so you cannot run the script. If a dispute needs another requirement, search its heading and read only that section.
 
 ## What you may write
 - Anything under `tests/`.
-- `.kiro/specs/capme-engine/design.md`.
-- `.kiro/specs/capme-engine/DISPUTE_RESOLUTION.md`. Add a new entry for this dispute. This is required.
+- `.kiro/specs/<spec>/design.md`, for the spec of the disputed task.
+- `.kiro/specs/<spec>/DISPUTE_RESOLUTION.md`, for the spec of the disputed task. Add a new entry for this dispute. This is required.
 
-You must never write `src/` or `requirements.md`.
+You must never write `src/` or any spec's `requirements.md`, and never the files of the other spec.
 
 ## Decide
 Choose one resolution: SPEC_UPDATED, TEST_UPDATED, BOTH or WONTFIX. The steering file `dispute-playbook.md` explains each one. Make only the file changes that match your choice. For BOTH, your edits under `tests/properties/` are discarded and the harness is regenerated from the updated design.md.
