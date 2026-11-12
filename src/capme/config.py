@@ -244,7 +244,7 @@ class MuseSection(BaseModel):
 
     auth_file: str = Field(default=DEFAULT_MUSE_AUTH_FILE, min_length=1)
     base_url: str = Field(default=DEFAULT_MUSE_BASE_URL, min_length=1)
-    model: str = Field(default="muse-spark-1.3", min_length=1)
+    model: str = Field(default="muse-spark-1.3-contributor", min_length=1)
 
 
 class BudgetsSection(BaseModel):

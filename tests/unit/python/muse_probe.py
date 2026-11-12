@@ -16,7 +16,7 @@ from typing import Any
 import anthropic
 
 BASE_URL = "https://api.meta.ai"
-MODEL = "muse-spark-1.3"
+MODEL = os.environ.get("CAPME_MUSE_TEST_MODEL", "muse-spark-1.3-contributor")
 PROMPT = "Reply with exactly the word: ready."
 
 
