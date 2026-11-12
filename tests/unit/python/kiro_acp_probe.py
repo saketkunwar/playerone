@@ -144,7 +144,13 @@ class AcpClient:
 
     async def new_session(self, cwd: Path | None = None, mcp: list[Json] | None = None) -> Json:
         r = await self.request("session/new", {"cwd": str(cwd or self.cwd), "mcpServers": mcp or []})
-        return r.get("result", r)  # type: ignore[no-any-return]
+        out: Json = r.get("result", r)
+        # CAPME_KIRO_TEST_MODEL: cheap model for the `kiro` tests. Set through the session's
+        # `model` config option, NOT `--model`: that flag is v2-only and changes the protocol.
+        if model := os.environ.get("CAPME_KIRO_TEST_MODEL"):
+            await self.request("session/set_config_option",
+                               {"sessionId": out["sessionId"], "configId": "model", "value": model})
+        return out
 
     async def prompt(self, sid: str, text: str, timeout: float = 180) -> Json:
         """One turn. Returns the response plus the update and permission slices of this turn."""
