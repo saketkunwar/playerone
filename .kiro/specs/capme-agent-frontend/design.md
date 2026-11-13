@@ -508,7 +508,7 @@ The bridge never maps to `allow_always` or `reject_always`; the option resolver 
 At turn end, after the Work_Diff:
 
 1. **Tool-call check.** For each `tool_call_id` seen in the turn, take its last TOOL_CALL or TOOL_CALL_UPDATE. If `kind` ∈ {edit, delete, move, execute, fetch} and `status == "completed"`: classify it BRIDGE_APPROVED if an ALLOWED decision exists for a request with that `tool_call_id`; else POLICY_ALLOWED if the Project was at ROUTINE or YOLO for the turn and `autonomy.decide(turn_policy_snapshot, build_action_from_tool_call(tc))` is ALLOW; else UNGATED (source `tool_call`). Independently, any completed call whose action matches a Hard_Stop is recorded UNGATED with `hard_stop` set, even if it was BRIDGE_APPROVED or POLICY_ALLOWED (it means a glob or a rule was bypassed). Classification is written to the Turn_Record (Req 25.7, 25.8; Property A32).
-2. **Diff check.** For each path in the Work_Diff: covered if it equals the target (or move destination) of an ALLOWED FILE_WRITE/FILE_DELETE/FILE_MOVE in the turn; covered if any ALLOWED or POLICY_ALLOWED COMMAND_EXEC exists in the turn (commands can change arbitrary files, and the user or the user's autonomy setting allowed the command); covered if it matches `project.diff_ignore`. Otherwise record UNGATED (source `work_diff`).
+2. **Diff check.** For each path in the Work_Diff: covered if it equals the target (or move destination) of an ALLOWED FILE_WRITE/FILE_DELETE/FILE_MOVE in the turn; at ROUTINE and YOLO, a path inside a Project `critical_scopes` entry is covered only that way (Req 25.8); otherwise covered if any ALLOWED or POLICY_ALLOWED COMMAND_EXEC exists in the turn (commands can change arbitrary files, and the user or the user's autonomy setting allowed the command); covered if it matches `project.diff_ignore`. Otherwise record UNGATED (source `work_diff`).
 
 The rule for commands is deliberately coarse: an approved command explains any change. The approval view for commands says so.
 
@@ -877,7 +877,7 @@ Environment variables override the file for the engine names already used (`CAPM
 
 ### A25. Autonomy_Policy and the Policy_Profile
 
-**Implements:** Req 25.1–25.12; amends Req 3.2, 9.4, 10.1, 10.2 (A2, A6, A7).
+**Implements:** Req 25.1–25.14; amends Req 3.2, 9.4, 10.1, 10.2 (A2, A6, A7).
 
 **Module.** `src/capme/agent/autonomy.py`, pure functions, no I/O except `write_profile`:
 
@@ -899,14 +899,16 @@ def write_profile(p: PolicySnapshot) -> ProfileRef: ...       # atomic write, mo
 
 | Level | `fs_write` | `shell` | `web` | deny (first, deny wins) |
 |---|---|---|---|---|
-| ROUTINE | allow `<root>/**` | allow `routine_commands` + Check_Commands | none (asks) | fixed Critical_Scopes and Project `critical_scopes` as `fs_write` deny; Hard_Stop command globs as `shell` deny |
-| YOLO | allow `<root>/**` | allow `*` | allow `*` | as ROUTINE |
+| ROUTINE | allow `<root>/**` with `exclude` = Project `critical_scopes` | allow `routine_commands` + Check_Commands | none (asks) | fixed Critical_Scopes as `fs_write` deny; Hard_Stop command globs as `shell` deny |
+| YOLO | allow `<root>/**` with `exclude` = Project `critical_scopes` | allow `*` | allow `*` | as ROUTINE |
 
-`tools` is `["read", "write", "shell", "web", "@capme-sources"]`; `includeMcpJson` false; the prompt body is the `kiro_mode` built-in default prompt reference when Kiro exposes one, otherwise empty. Project `critical_scopes` are written as deny, so kiro-cli blocks them without a request; the decision table above still says ASK for the bridge, which matters only when a request does arrive. The profile glob layer is a first filter; `decide` is authoritative (DA-15). The profile hash is stored in `agent_sessions.mode` as `capme-<project_id>@<sha256[:12]>` and in the Turn_Record `policy` line (Req 25.7).
+`tools` is `["read", "write", "shell", "web", "@capme-sources"]`; `includeMcpJson` false; the prompt body is the `kiro_mode` built-in default prompt reference when Kiro exposes one, otherwise empty. Project `critical_scopes` are excluded from the `fs_write` allow rule, so a write there matches no rule and arrives as a permission request; `decide` returns ASK, the floors make it HIGH_CRITICAL (Req 9.5), and it waits for the desk with RUN_NEEDS_YOU (Req 25.3, 25.6). The `exclude` key is used by this repo's own agent profiles (`.kiro/agents/capme-vanilla-baseline.md`), where an `fs_read` deny with `exclude` was observed to work; on an allow rule it is NOT YET VERIFIED (task 18.1). If it does not work on allow rules, the fallback is an `effect: ask` rule if kiro-cli has one, else no `fs_write` allow rule at all at ROUTINE (every write asks and the bridge allows it by `decide`). A shell command cannot be excluded this way, so A7 treats a Work_Diff path inside a Project `critical_scopes` entry as ungated unless a FILE_* action targeting it was approved (Req 25.8). The profile glob layer is a first filter; `decide` is authoritative (DA-15). The profile hash is stored in `agent_sessions.mode` as `capme-<project_id>@<sha256[:12]>` and in the Turn_Record `policy` line (Req 25.7).
 
 **Applying it** (A2 handshake step 3c, Req 25.2). For ROUTINE and YOLO: `write_profile` → `session/set_config_option {configId: "mode", value: "capme-<project_id>"}` → check `currentValue`. Failure at any step: AGENT_POLICY_UNAVAILABLE, session FAILED, no prompt (fails closed). `kiro_mode` and `kiro_agent` are not applied at these levels. Before each turn, if the per-turn snapshot hash differs from the session's applied hash, re-write and re-select (whether kiro-cli re-reads the file on re-selection is NOT YET VERIFIED; until it is, an autonomy change restarts the child before the next turn, using resume under Req 4.7).
 
-**Notices** (Req 25.9). RUN_FINISHED at turn end with an empty queue; RUN_NEEDS_YOU when a request is deferred; HARD_STOP_BLOCKED on DENY; TURN_TIME_LIMIT. No notice for POLICY_ALLOWED actions.
+**Notices** (Req 25.9, 25.13, 25.14). RUN_FINISHED at turn end with an empty queue; RUN_NEEDS_YOU when a request is deferred (reason APPROVAL), again at half of Max_Hold, and at turn end in place of RUN_FINISHED when the last non-empty line of the final agent message ends with `?` (reason AGENT_QUESTION; fixed text, no agent text, Req 20.2; the rule is deliberately simple and can misfire on a rhetorical question, which only costs one notice); HARD_STOP_BLOCKED on DENY; TURN_TIME_LIMIT. No notice for POLICY_ALLOWED actions.
+
+**Holds at ROUTINE and YOLO** (Req 25.14). `max_hold_min` may be up to 1440 (default 720) at these levels; the bridge's hold timer is unchanged otherwise. The turn time limit (Req 25.10) pauses while the session is WAITING_ON_USER. Whether kiro-cli itself times out an unanswered `session/request_permission` is NOT YET MEASURED (task 18.1); if it does, the shorter of the two applies and the bridge records the request CANCELLED.
 
 ## Data Models
 
@@ -924,7 +926,8 @@ class Project(BaseModel):
     check_commands: list[CheckCommand] = []; budgets: Budgets
     ignore: list[str] = []; diff_ignore: list[str] = []
     on_ungated: Literal["suspend", "alert"]; presenter: Literal["always", "on_demand"]
-    max_hold_min: Annotated[int, Field(ge=1, le=240)]; idle_timeout_min: Annotated[int, Field(ge=1, le=240)]
+    max_hold_min: Annotated[int, Field(ge=1, le=1440)]   # > 240 only when autonomy != ASK (Req 9.8, 25.14)
+    idle_timeout_min: Annotated[int, Field(ge=1, le=240)]
     stall_timeout_s: Annotated[int, Field(ge=30, le=3600)]
     allow_uncapped_checks: bool = False
     autonomy: Literal["ASK", "ROUTINE", "YOLO"] = "ASK"
@@ -1254,6 +1257,7 @@ For all Projects at ROUTINE and YOLO and all generated actions with a single com
 | Request deferred at ROUTINE or YOLO | Permission_Bridge | held under Req 9.8 | RUN_NEEDS_YOU | 25.6 |
 | Turn longer than `max_turn_min` | gateway | turn cancelled | TURN_TIME_LIMIT | 25.10 |
 | Turn ended, queue empty, ROUTINE or YOLO | gateway | none | RUN_FINISHED | 25.9 |
+| Turn ended with a question to the user, ROUTINE or YOLO | gateway | none | RUN_NEEDS_YOU (AGENT_QUESTION) | 25.13 |
 | Max_Hold expired | Permission_Bridge | `reject_once`, ledger DECLINED | APPROVAL_HOLD_EXPIRED | 9.8 |
 | Answer for decided request | gate | discarded | PROPOSAL_ALREADY_DECIDED (engine) | 9.10 |
 | L3 write failure on agent records | gateway, bridge | `reject_once`, session paused | AGENT_RECORD_WRITE_FAILED | 19.5 |

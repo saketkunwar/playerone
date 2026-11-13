@@ -319,11 +319,11 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
   - _Requirements: 9.1, 9.5, 9.7, 9.13, 19.7, 25.4, 25.12_
 
   - [ ] 18.1 Settle the Policy_Profile facts (tests marked `kiro`)
-    - Against kiro-cli in a temporary git repo, with `CAPME_KIRO_TEST_MODEL=claude-haiku-5.5`: a generated JSON profile in `~/.kiro/agents/` (name `capme-probe-<uuid>`, deleted afterwards) is listed as a mode and applied by `session/set_config_option`; whether a changed profile is re-read when the mode is re-selected in a running session; whether `effect: ask` exists; how relative and absolute globs are anchored; that allowed actions still arrive as `tool_call` events with their input
+    - Against kiro-cli in a temporary git repo, with `CAPME_KIRO_TEST_MODEL=claude-haiku-5.5`: a generated JSON profile in `~/.kiro/agents/` (name `capme-probe-<uuid>`, deleted afterwards) is listed as a mode and applied by `session/set_config_option`; whether a changed profile is re-read when the mode is re-selected in a running session; whether `effect: ask` exists; whether `exclude` works on an `fs_write` allow rule (a write to an excluded path must arrive as a permission request); how relative and absolute globs are anchored; that allowed actions still arrive as `tool_call` events with their input; whether kiro-cli times out an unanswered `session/request_permission`, and after how long
     - Record results in `acp-spike.md` and update the NOT YET VERIFIED items of design.md "Facts this design relies on" and A25 before task 18.3 starts
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
-    - _Requirements: 25.2, 25.11_
+    - _Requirements: 25.2, 25.11, 25.14_
 
   - [ ] 18.2 (a) Write locked tests for the Autonomy_Policy
     - Harness for task 18.3; Properties A31, A33
@@ -333,10 +333,10 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
     - _Requirements: 25.2, 25.3, 25.4, 25.5, 25.12_
 
   - [ ] 18.3 (b) Implement the Autonomy_Policy and the Policy_Profile
-    - `agent/autonomy.py`: `decide`, `split_commands`, `render_profile`, `write_profile` (atomic, mode 0600, under `~/.kiro/agents/`); Project fields `autonomy`, `routine_commands`, `hard_stop_commands`, `unlisted_action`, `max_turn_min` with validation and desk-only edits; Kiro_ACP_Backend handshake step 3c applies and checks the profile (AGENT_POLICY_UNAVAILABLE, fail closed) and re-applies it after an autonomy change
+    - `agent/autonomy.py`: `decide`, `split_commands`, `render_profile`, `write_profile` (atomic, mode 0600, under `~/.kiro/agents/`; Project `critical_scopes` excluded from the write allow rule, or the 18.1 fallback); Project fields `autonomy`, `routine_commands`, `hard_stop_commands`, `unlisted_action`, `max_turn_min`, and `max_hold_min` up to 1440 at ROUTINE and YOLO, with validation and desk-only edits; Kiro_ACP_Backend handshake step 3c applies and checks the profile (AGENT_POLICY_UNAVAILABLE, fail closed) and re-applies it after an autonomy change
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
-    - _Requirements: 3.2, 25.1, 25.2, 25.3, 25.4, 25.5, 25.11, 25.12_
+    - _Requirements: 3.2, 25.1, 25.2, 25.3, 25.4, 25.5, 25.11, 25.12, 25.14_
 
   - [ ] 18.4 (c) Write vanilla tests for the Autonomy_Policy
     - _Tier: 2_
@@ -352,10 +352,10 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.13, 19.5, 19.7, 20.2, 25.6_
 
   - [ ] 18.6 (b) Implement the Permission_Bridge
-    - `agent/permission.py`: Agent_Action builder, HITL_Proposal digest and `clip300`, rationale templates, floors around `classify_risk`, `AgentPermissionExecutor` under `agent:`, decline callback, holds and expiry, request state machine with record-then-send ordering, approval views; autonomy decisions before the gate (DENY → `reject_once` and HARD_STOP_BLOCKED, ALLOW and `unlisted_action` ALLOW below HIGH_CRITICAL → `allow_once`, deferral → RUN_NEEDS_YOU), each decision recorded in the Turn_Record with the profile hash
+    - `agent/permission.py`: Agent_Action builder, HITL_Proposal digest and `clip300`, rationale templates, floors around `classify_risk`, `AgentPermissionExecutor` under `agent:`, decline callback, holds and expiry, request state machine with record-then-send ordering, approval views; autonomy decisions before the gate (DENY → `reject_once` and HARD_STOP_BLOCKED, ALLOW and `unlisted_action` ALLOW below HIGH_CRITICAL → `allow_once`, deferral → RUN_NEEDS_YOU, repeated at half of Max_Hold), each decision recorded in the Turn_Record with the profile hash
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
-    - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.11, 9.12, 9.13, 19.5, 19.7, 20.2, 25.6, 25.7_
+    - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.11, 9.12, 9.13, 19.5, 19.7, 20.2, 25.6, 25.7, 25.14_
 
   - [ ] 18.7 (c) Write vanilla tests for the Permission_Bridge
     - _Tier: 2_
@@ -395,13 +395,13 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
-    - _Requirements: 10.1, 10.2, 25.8, 25.9_
+    - _Requirements: 10.1, 10.2, 25.8, 25.9, 25.13_
 
   - [ ] 20.2 (b) Implement ungated detection
-    - `agent/ungated.py`: tool-call and diff checks, ledger entries with UNGATED_ACTION, notice and ALERT_CONFLICT, `suspend` and `alert` handling in the gateway; at ROUTINE and YOLO, classification of every completed state-changing tool call as BRIDGE_APPROVED, POLICY_ALLOWED or UNGATED with the turn's Autonomy_Policy, Hard_Stop matches recorded as Ungated_Actions, no notice for Policy_Allowed actions, RUN_FINISHED at turn end, and the `max_turn_min` turn limit (TURN_TIME_LIMIT)
+    - `agent/ungated.py`: tool-call and diff checks, ledger entries with UNGATED_ACTION, notice and ALERT_CONFLICT, `suspend` and `alert` handling in the gateway; at ROUTINE and YOLO, classification of every completed state-changing tool call as BRIDGE_APPROVED, POLICY_ALLOWED or UNGATED with the turn's Autonomy_Policy, Hard_Stop matches and unapproved changes inside Project `critical_scopes` recorded as Ungated_Actions, no notice for Policy_Allowed actions, RUN_FINISHED at turn end or RUN_NEEDS_YOU (AGENT_QUESTION) when the final message ends with a question, and the `max_turn_min` turn limit (TURN_TIME_LIMIT) excluding WAITING_ON_USER time
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
-    - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 25.8, 25.9, 25.10_
+    - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 25.8, 25.9, 25.10, 25.13_
 
   - [ ] 20.3 (c) Write vanilla tests for ungated detection
     - _Tier: 2_
