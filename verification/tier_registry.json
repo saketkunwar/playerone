@@ -2,7 +2,7 @@
   "version": 2,
   "specs": {
     "capme-agent-frontend": {
-      "tasks_md_sha256": "caa03b05d7400c781ecf125a7f6963d0773478d0d787c0a72968a47393428eda",
+      "tasks_md_sha256": "e5293946fa603766d8de43acd07a1fa264973ff1d6e34fad3b1bcb5e17bc904d",
       "tasks": [
         {
           "task_id": "1",
@@ -1160,7 +1160,8 @@
             "verification-layer"
           ],
           "requirement_ids": [
-            "24.6"
+            "24.7",
+            "24.8"
           ],
           "stubs": []
         },

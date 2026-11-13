@@ -458,6 +458,8 @@ Subsystems by requirement:
 4. THE workflow step script and the Verifier_Compiler, Vanilla_Baseline_Agent and Arbiter_Agent definitions SHALL read the requirements, design and tasks files of the spec named by the task.
 5. THE locked harness of a task in this spec SHALL live in the existing per-language harness directory under an added `<spec>` path segment before the task id, and the engine harness paths SHALL stay unchanged.
 6. FOR ALL engine tasks, the gate result after this change SHALL equal the gate result before it (backward compatibility).
+7. WHEN a defect is found in a task's code after that task's Tier 2 gate is PASSED (by the vanilla baseline, by a live test, or by a later task), THE Verification_MCP SHALL record a HARDENED_FALSE_NEGATIVE event in the Verification_Log with `spec`, `task_id`, the violated requirement criterion, a one-line defect summary, the finder (`vanilla`, `live_test` or `later_task`) with the test or task id, and the task id of the fix, through a Verification_MCP tool and not by a hand edit of the log.
+8. THE Showcase_Report SHALL include a "hardened false negatives" row in each Tier 2 task table and one section per HARDENED_FALSE_NEGATIVE event, built only from the Verification_Log, and SHALL remain byte-identical when generated twice from the same inputs.
 
 ### Requirement 25: Autonomy levels
 
