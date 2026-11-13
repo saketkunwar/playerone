@@ -2,7 +2,7 @@
   "version": 2,
   "specs": {
     "capme-agent-frontend": {
-      "tasks_md_sha256": "c8d436fc19dc6b8773caacd062defb19111fd784ac100c6f93c1ab834c474bfd",
+      "tasks_md_sha256": "1bb7900be2383dba0b8e23410d36f605e7dc5d73040b8203ab5920f572138ce7",
       "tasks": [
         {
           "task_id": "1",
@@ -1233,12 +1233,14 @@
         },
         {
           "task_id": "25",
-          "title": "Agent_View_Compiler (component A12)",
+          "title": "Agent_View_Compiler and data-centric views (components A12, A26)",
           "tier": 2,
           "tags": [],
           "requirement_ids": [
             "14.1",
-            "17.3"
+            "17.3",
+            "26.4",
+            "26.5"
           ],
           "stubs": []
         },
@@ -1316,6 +1318,94 @@
           "stubs": []
         },
         {
+          "task_id": "25.5",
+          "title": "(a) Write locked tests for the View_Spec validator and the Data_Catalog",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "26.1",
+            "26.2",
+            "26.3",
+            "26.4"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "25.6",
+          "title": "(b) Implement the View_Spec, the Component_Registry, the session Data_Catalog and the view route",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "26.1",
+            "26.2",
+            "26.3",
+            "26.4",
+            "26.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "25.7",
+          "title": "(c) Write vanilla tests for the View_Spec validator and the Data_Catalog",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "26.2",
+            "26.4"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "25.8",
+          "title": "(a) Write locked tests for the View_Compiler",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "26.5",
+            "26.6",
+            "26.7",
+            "26.8",
+            "26.11"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "25.9",
+          "title": "(b) Implement the View_Compiler and the View_Components",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "26.5",
+            "26.6",
+            "26.7",
+            "26.8",
+            "26.9",
+            "26.11",
+            "26.12"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "25.10",
+          "title": "(c) Write vanilla tests for the View_Compiler",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "26.5",
+            "26.6",
+            "26.8"
+          ],
+          "stubs": []
+        },
+        {
           "task_id": "26",
           "title": "Desktop_Client agent screens",
           "tier": 1,
@@ -1355,7 +1445,8 @@
             "14.7",
             "16.3",
             "16.4",
-            "18.7"
+            "18.7",
+            "26.10"
           ],
           "stubs": []
         },
@@ -1486,19 +1577,22 @@
           "requirement_ids": [
             "14.1",
             "15.6",
-            "24.6"
+            "24.6",
+            "26.10"
           ],
           "stubs": []
         },
         {
           "task_id": "30",
-          "title": "Hydration, audit export and verify (component A16)",
+          "title": "Hydration, audit export, verify and the catch-up report (components A16, A27)",
           "tier": 2,
           "tags": [],
           "requirement_ids": [
             "17.5",
             "17.6",
-            "20.6"
+            "20.6",
+            "27.8",
+            "27.11"
           ],
           "stubs": []
         },
@@ -1541,6 +1635,77 @@
           ],
           "requirement_ids": [
             "17.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "30.4",
+          "title": "(a) Write locked tests for the Project_Report and the Report_Arranger",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "27.1",
+            "27.3",
+            "27.5",
+            "27.6",
+            "27.8",
+            "27.11"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "30.5",
+          "title": "(b) Implement the Project_Report backend",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "27.1",
+            "27.3",
+            "27.4",
+            "27.5",
+            "27.6",
+            "27.8",
+            "27.11",
+            "20.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "30.6",
+          "title": "(c) Write vanilla tests for the Project_Report",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "27.1",
+            "27.6",
+            "27.11"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "30.7",
+          "title": "Desktop catch-up report page",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "27.2",
+            "27.7",
+            "27.9"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "30.8",
+          "title": "Agent-drawn Mermaid diagrams on the desk",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "27.10",
+            "14.7"
           ],
           "stubs": []
         },
@@ -1619,7 +1784,8 @@
           "requirement_ids": [
             "17.6",
             "21.6",
-            "22.4"
+            "22.4",
+            "27.8"
           ],
           "stubs": []
         },

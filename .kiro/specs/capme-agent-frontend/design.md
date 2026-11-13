@@ -43,6 +43,9 @@ From the autonomy probe (2026-11-13, kiro-cli 3.2.1, v3 engine, model `claude-ha
 | DA-13 | The Muse_Provider reuses the `anthropic` SDK with `base_url` set; if the streaming check fails, the fallback is the OpenAI-compatible Chat Completions path with the `openai` SDK | No new dependency on the happy path |
 | DA-15 | Autonomy (Req 25) is enforced first by kiro-cli itself through a CAPME-generated Policy_Profile selected as the session mode, and second by CAPME: the Permission_Bridge decides the requests that still arrive, and ungated detection re-evaluates every completed tool call against the same Autonomy_Policy | kiro-cli already enforces allow and deny rules natively; CAPME does not reimplement them, but a profile glob is not a sandbox, so CAPME re-checks |
 | DA-14 | The verification pipeline keys tasks by `"<spec>/<task_id>"`; engine entries migrate to `capme-engine/<task_id>`; engine harness paths stay as they are; new-spec harness paths add a `<spec>` segment | Req 24 without moving any locked engine harness |
+| DA-16 | Data-centric views (Req 26, 27) are a separate View_Spec document, not part of the CSP. A View_Spec holds layout only; every value comes from a Data_Catalog binding resolved by backend code. The Component_Registry is defined once in Python and exported, with the View_Spec JSON Schema, to the Desktop_Client | Layout is presentation and may change or be chosen by a model; truth-bearing content stays in the CSP and in deterministic data. One registry keeps both sides in step. New views are new JSON; new kinds of view are one new component |
+| DA-17 | Charts and fact diagrams are drawn as SVG by CAPME code (`charts/svg.ts`, `graph/layout.ts`), with no chart dependency; only agent-drawn Mermaid uses a library (`mermaid`, pinned, loaded lazily) | The desktop depends only on React today; a chart kind can later switch to a library behind the same component kind without changing any View_Spec |
+| DA-18 | The model never composes a view in this spec. Per-session views use View_Templates; for a Project_Report the Report_Arranger may only pick a template, order and hide its sections, pick allowed alternative kinds, and write narratives without digits | Keeps every number deterministic; free composition by a model can be added later as another author of View_Specs, with the same validator |
 
 ### Design extensions flagged for review
 
@@ -51,6 +54,8 @@ From the autonomy probe (2026-11-13, kiro-cli 3.2.1, v3 engine, model `claude-ha
 - **E-3 (Req 13.5).** The span sink of DA-8 is a write path from the Span_Tool to the Agent_Gateway. It carries only span coordinates the Span_Tool just served; the gateway checks each against the SourceStore before recording it.
 
 - **E-4 (Req 25).** CAPME writes the Policy_Profile into `~/.kiro/agents/`, a Critical_Scope the agent may not write (Req 25.11). This is the first place CAPME writes outside its own CAPME_Data_Dir. Profile globs match command strings, so a command that hides a Hard_Stop (a script file written and then run, an alias, `find -delete`) is not blocked by kiro-cli; the post-turn re-check (A7, Req 25.8) catches only what the tool call input shows. The autonomy page states this: ROUTINE and YOLO are not a sandbox.
+- **E-5 (Req 27.6, 27.7).** A Project_Report narrative is unverified model text. The digit rule stops it from stating a count or a time, but not a wrong qualitative statement ("all checks pass"). It is labelled model-written and shown beside the bound data, so a contradiction is visible; it is not fact-checked.
+- **E-6 (Req 27.10).** Mermaid is the first dependency that parses agent-written text into SVG on the desk. It runs with `securityLevel: 'strict'` and `htmlLabels: false`, at a pinned version, and only for blocks labelled as drawn by the agent.
 
 ## Architecture
 
@@ -205,10 +210,20 @@ src/capme/
   inspect/
     parser.py  verdict.py  __main__.py
   doctor.py
+  views/
+    spec.py              # View_Spec, View_Data, View_Document models; export_schemas()
+    registry.py          # Component_Registry; exported as component_registry.json
+    catalog.py           # Data_Catalog: session entries (A26), project entries (A27)
+    validate.py          # schema, registry and limit checks, default-template fallback
+    report.py            # Project_Report window, store, reopen, Last_Viewed_Marker
+    arranger.py          # Report_Arranger: prompt, Arrangement validation, default arrangement
+    templates/*.json     # View_Templates
+  memory/migrations/l3/0003_reports.sql
   bridge/agent_events.py # wire payload models and handlers
   memory/migrations/l3/0002_agent.sql
   memory/migrations/l4/0002_sources.sql
 src/desktop/src/agent/   # compiler.ts, model.ts, views/{ProjectHome,SessionView,Approval,Timeline,Facts,Audit,Metrics,SourcesPage}.tsx, wire.ts
+src/desktop/src/views/   # compile.ts, format.ts, components/*.tsx, charts/svg.ts, graph/layout.ts, mermaid.tsx, ReportPage.tsx
 src/android/app/src/main/kotlin/com/example/capme/agent/   # AgentViewCompiler.kt, model, ui/*, wire, voice
 tests/unit/fixtures/agent_view/   # shared Agent_View fixtures (input, expected_view)
 tests/unit/fixtures/acp/          # fake ACP agent and scenarios
@@ -923,6 +938,173 @@ def write_profile(p: PolicySnapshot) -> ProfileRef: ...       # atomic write, mo
 
 **Holds at ROUTINE and YOLO** (Req 25.14). `max_hold_min` may be up to 1440 (default 720) at these levels; the bridge's hold timer is unchanged otherwise. The turn time limit (Req 25.10) pauses while the session is WAITING_ON_USER. Whether kiro-cli itself times out an unanswered `session/request_permission` is NOT YET MEASURED (task 18.1); if it does, the shorter of the two applies and the bridge records the request CANCELLED.
 
+### A26. Data-centric views: View_Spec, Data_Catalog and View_Compiler
+
+**Implements:** Req 26.1–26.12; DA-16, DA-17, DA-18.
+
+**Flow.** The Desktop_Client asks for a view by scope and View_Template (`GET /api/agent/sessions/{sid}/views/{template_id}`). The backend loads the View_Template, validates it, resolves every binding with the Data_Catalog, and returns a View_Document. The desktop View_Compiler turns it into a render plan of `ComponentSpec {kind, key, props}` (the same shape as the engine D-4 RenderPlan in `compiler/plan.ts`), and React components draw it. No step calls a model.
+
+**Models (`views/spec.py`, pydantic, `extra="forbid"`).**
+
+```python
+class ViewDataShape(StrEnum):
+    SCALAR = "scalar"; METRICS = "metrics"; SERIES = "series"; TABLE = "table"; LIST = "list"
+    TIMELINE = "timeline"; FILE_CHANGES = "file_changes"; GRAPH = "graph"; TEXT = "text"
+
+class Density(StrEnum):
+    COMPACT = "compact"; FULL = "full"
+
+class ViewNode(_Model):
+    kind: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
+    key: Id
+    title: Annotated[str, StringConstraints(max_length=80)] | None = None
+    bind: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+){1,3}$")] | None = None
+    density: Density = Density.FULL
+    props: dict[str, str | int | bool] = {}   # layout only; checked against the kind's schema
+    alternatives: list[str] = []              # kinds the Report_Arranger may choose instead (A27)
+    children: list["ViewNode"] = []
+
+class ViewSpec(_Model):
+    schema_version: Literal["1"]
+    template_id: Id
+    root: ViewNode
+
+class ViewRef(_Model):          # link target of one item (Req 26.8, 27.9)
+    kind: Literal["TURN", "SPAN", "WORK_DIFF", "CHECK_RUN", "LEDGER"]
+    id: str
+
+class ViewData(_Model):
+    shape: ViewDataShape
+    truncated: bool = False
+    value: ScalarValue | MetricsValue | SeriesValue | TableValue | ListValue | TimelineValue | FileChangesValue | GraphValue | TextValue
+
+class ViewDocument(_Model):
+    spec: ViewSpec
+    data: dict[str, ViewData | None]  # None = not resolved
+    data_sha256: str                  # SHA-256 of the canonical JSON of `data`
+    computed_at: UtcInstant
+```
+
+`export_schemas()` writes the JSON Schema of these models beside the CSP schemas, so the TypeScript types are generated (desktop conventions). `registry.py` is exported as `component_registry.json` into the desktop build, so both sides use one registry.
+
+**View_Data shapes.**
+
+| Shape | Value |
+|---|---|
+| `scalar` | `{value: number \| string, unit?, status?}` |
+| `metrics` | `{tiles: [{label, value, unit?, status?, ref?}]}` |
+| `series` | `{x_kind: "time" \| "category", unit?, points: [{x, y, ref?}]}` |
+| `table` | `{columns: [{key, label, type: "text" \| "number" \| "time" \| "status"}], rows: [{cells: {key: value}, ref?}]}` |
+| `list` | `{items: [{text, status?, ref?}]}` |
+| `timeline` | `{items: [{at, kind, text, ref?}]}` |
+| `file_changes` | `{files: [{path, change: ADDED \| MODIFIED \| DELETED \| RENAMED, before_sha256?, after_sha256?, ref?}]}` |
+| `graph` | `{nodes: [{id, label, status?, ref?}], edges: [{from, to, label?}]}` |
+| `text` | `{markdown, author: "AGENT" \| "MODEL" \| "CAPME"}` |
+
+`status` is one of `ok`, `warn`, `fail`, `stale`, `none` and maps to the engine status colours.
+
+**Component_Registry (`views/registry.py`).**
+
+| Kind | Accepts | Layout props |
+|---|---|---|
+| `stack`, `section` | (container) | `gap` |
+| `grid` | (container) | `columns` (1–4) |
+| `metric` | `scalar` | none |
+| `metric_tiles` | `metrics` | `max_tiles` (≤ 12) |
+| `table` | `table` | `max_rows` (≤ 200), `sort_key` |
+| `file_list` | `file_changes` | `group_by_dir` |
+| `timeline` | `timeline` | `max_items` (≤ 200) |
+| `bar_chart` | `series` (category) | `horizontal` |
+| `line_chart`, `sparkline` | `series` (time) | none |
+| `graph` | `graph` | `direction` (`LR`, `TB`) |
+| `text` | `text` | none |
+| `fallback` | any (internal; not allowed in a View_Spec) | none |
+
+**Validation (`views/validate.py`).** A View_Spec is accepted only if it parses; every `kind` is in the registry and is not `fallback`; containers have no `bind` and data kinds have a `bind` and no children; every `bind` names a Data_Catalog entry of the scope whose shape the kind accepts; `props` match the kind's schema; every `alternatives` kind accepts the same shape; keys are unique; and the limits hold: depth ≤ 8 and ≤ 200 nodes. Resolvers cut data to ≤ 500 points per series, ≤ 200 rows or items, ≤ 100 nodes and ≤ 300 edges per graph, and then set `truncated`. A rejected View_Spec is replaced by the scope's default View_Template and the reason is logged (Req 26.4). Every shipped View_Template must validate; a test checks this. Validation is a total function: it returns accepted or a reason, and never raises (Property A34).
+
+**Data_Catalog, session entries (`views/catalog.py`).** Pure functions of stored rows; rows are ordered by `(timestamp, seq)` before use, so insertion order does not matter (Property A36).
+
+| Entry | Shape | From |
+|---|---|---|
+| `session.facts_tiles` | `metrics` | Turn_Facts of all turns: files changed, commands, approvals, declines, Ungated_Actions, credits |
+| `session.files_changed` | `file_changes` | the session's Work_Diffs, latest change per path |
+| `session.checks` | `table` | latest Check_Run per Check_Command, with STALE |
+| `session.usage_per_turn` | `series` (category) | credits or tokens per turn |
+| `session.timeline` | `timeline` | prompts, turn ends, decisions, Check_Runs, notices |
+| `session.ungated` | `list` | Ungated_Actions with status |
+
+**View_Compiler (`src/desktop/src/views/compile.ts`).** `compileView(doc, cell, settings {tz}) -> ViewPlan`, pure. For each node: a container compiles its children; a data kind with resolved data gets props built only from that data through `format.ts` (`formatNumber`, `formatDuration`, `formatTime` in the given time zone, `formatBytes`; fixed locale `en-GB`); an unresolved binding gives `unavailable {bind}`; an unknown kind gives a `fallback` table of the data. GLANCEABLE_DESKTOP collapses `full` nodes to `{title, count}`; DEEP_AUDIT_DESKTOP expands all; other Render_Cells are not used (Req 26.12). Actions are `{kind: OPEN_TURN | OPEN_SPAN | OPEN_DIFF | RUN_CHECK, ref}` and go to the existing routes; no action approves, declines or pins (Req 26.8). `text` uses the Markdown settings of A12 and shows its author.
+
+**Drawing.** `charts/svg.ts`: linear and band scales, rounded ticks and fixed sizes per density, all pure. `graph/layout.ts`: layered layout (longest-path layers, nodes in a layer ordered by id, straight edges), pure. Components live in `views/components/`, one file per kind.
+
+**Desktop placement.** The session view (task 26.2) gets a Summary tab that renders `session_summary`. The Agent_View (A12) and the Android_App are unchanged.
+
+**Adding a view later.** A new view is a new View_Template (JSON) over existing entries; a new kind of data is a new Data_Catalog entry; a new kind of drawing is one registry row plus one component. A model-composed View_Spec, if added later, goes through the same validator (DA-18).
+
+### A27. Project_Report and the Report_Arranger
+
+**Implements:** Req 27.1–27.11; DA-18, E-5, E-6.
+
+**Storage (L3 migration `0003_reports.sql`).**
+
+```sql
+CREATE TABLE view_markers (
+  project_id TEXT NOT NULL, client_id TEXT NOT NULL, last_viewed_at TEXT NOT NULL,
+  PRIMARY KEY (project_id, client_id));
+CREATE TABLE project_reports (
+  report_id TEXT PRIMARY KEY, project_id TEXT NOT NULL, client_id TEXT NOT NULL,
+  window_start TEXT NOT NULL, window_end TEXT NOT NULL, template_id TEXT NOT NULL,
+  spec_json TEXT NOT NULL, arrangement_json TEXT, data_json TEXT NOT NULL,
+  data_sha256 TEXT NOT NULL,
+  layout TEXT NOT NULL CHECK (layout IN ('ARRANGED', 'DEFAULT')),
+  created_at TEXT NOT NULL);
+```
+
+`client_id` is the id the Desktop_Client keeps in IndexedDB. With no marker, the window starts at the Project's creation.
+
+**Routes.** `GET /api/projects/{id}/unseen?client_id=` (the counts of Req 27.2); `POST /api/projects/{id}/reports {client_id, window: "since_marker" | "range", start?, end?, template_id?}`; `GET /api/projects/{id}/reports`; `GET /api/reports/{report_id}`; `POST /api/reports/{report_id}/seen`, which sets the marker to `max(last_viewed_at, window_end)` (Req 27.1).
+
+**Window.** A record is inside `(window_start, window_end]` by its own timestamp: turn `ended_at`, Check_Run `finished_at`, ledger `created_at`, notice `sent_at`, and for usage the Project-local day. `window_end` is fixed when generation starts, so records written during generation fall into the next window.
+
+**Data_Catalog, project entries.**
+
+| Entry | Shape |
+|---|---|
+| `project.summary_tiles` | `metrics` (sessions, turns, files changed, Check_Commands failing now, Ungated_Actions, credits) |
+| `project.turns_by_session` | `table` |
+| `project.files_by_session` | `file_changes` (each file's ref is its last Work_Diff entry) |
+| `project.check_results` | `series` (time; failing Check_Runs per day) |
+| `project.fail_fix_chains` | `graph` (per Check_Command: first failing Check_Run → the turns in between → first passing Check_Run; a chain still failing ends in a `fail` node) |
+| `project.crashes` | `list` |
+| `project.ungated` | `list` |
+| `project.approvals` | `table` (outcome, count, median and longest wait) |
+| `project.usage_per_day` | `series` (time) |
+| `project.budget_warnings` | `list` |
+| `project.open_items` | `list` |
+
+**View_Templates.** `catch_up` (sections `needs_you`, `failures`, `changes`, `activity`, `cost`), `failures_and_fixes`, `what_changed` and `cost`, in `views/templates/`. Each section is a `section` node with data children; some children list `alternatives` (for example `table` or `bar_chart` for approvals).
+
+**Report_Arranger (`views/arranger.py`).** One request to the LLM_Provider of the Presenter (default Muse_Provider), counted by the Budget_Guard as Presenter usage. Input: the template's section keys, each data node's key, shape and alternatives, and per-entry counts computed by code (rows, failing items, nodes). No record text is sent. Output:
+
+```python
+class Arrangement(_Model):
+    template_id: Id
+    order: list[Id]             # section keys, each at most once
+    hidden: list[Id]
+    choices: dict[Id, str]      # node key -> kind from that node's alternatives
+    narratives: dict[Id, Annotated[str, StringConstraints(max_length=600)]]
+```
+
+It is accepted only if it parses, every key exists in the template, every choice is in that node's `alternatives`, and no narrative has a character `0`–`9` outside inline code spans (Req 27.6). Applying it reorders and hides sections, swaps kinds, and adds one `text` node per narrative, bound to `narrative.<section>` with `author: "MODEL"`; the result is validated again by A26. It changes no other data entry, so the data of the arranged and the default report are equal apart from the narrative entries (Req 27.11, Property A38).
+
+**Default arrangement.** Template order; sections whose data is empty are hidden; `needs_you` and `failures` come first when they have items; no narratives. Used when the Arrangement is rejected, the provider fails, or a Budget is exhausted; the report is stored with `layout = DEFAULT` and labelled "default layout".
+
+**Reopen.** `GET /api/reports/{id}` returns the stored View_Spec and data; the desktop compiles them with A26. Nothing is recomputed and no model is called (Req 27.8).
+
+**Desktop (`views/ReportPage.tsx`).** Project home shows the unseen counts; the report page has window and template pickers, the narrative label "Written by the model, not verified", the "default layout" label, links from each item's ref through the A16 navigation, the list of stored reports, and "Mark as seen".
+
+**Mermaid (`views/mermaid.tsx`).** Fenced `mermaid` blocks in agent text (Agent_View timeline, and `text` nodes with `author: "AGENT"`) render through a lazily loaded, pinned `mermaid` with `securityLevel: 'strict'` and `htmlLabels: false`, under the label "Diagram drawn by the agent". A parse or render error shows the block as code.
+
 ## Data Models
 
 ### Project and session records
@@ -1250,6 +1432,21 @@ For all turns of ROUTINE and YOLO Projects, every completed TOOL_CALL of kind ed
 ### Property A33: Profile and policy agree
 For all Projects at ROUTINE and YOLO and all generated actions with a single command segment and no wrapper (and all file actions), the verdict of the rendered Policy_Profile under kiro's rule semantics as documented (deny wins over allow; no matching rule asks), computed by a reference matcher in the test, is ALLOW only if `decide` returns ALLOW, and is never ALLOW for a Hard_Stop. Compound and wrapped commands are outside this property; Property A32 covers them after the turn. *Validates: Req 25.2, 25.3.* Python.
 
+### Property A34: View_Spec validation is total and closed
+For all generated JSON documents and Data_Catalog scopes, `validate_view_spec` returns accepted or a reason and never raises; an accepted View_Spec has only registry kinds other than `fallback`, unique keys, depth ≤ 8 and ≤ 200 nodes, layout props that match the kind's schema, and every `bind` names an entry of the scope whose shape the kind (and each of its `alternatives`) accepts; every shipped View_Template is accepted; a rejected View_Spec is served as the scope's default View_Template. *Validates: Req 26.1, 26.3, 26.4.* Python.
+
+### Property A35: Shown values come from bindings
+For all accepted View_Specs, generated View_Data (including unresolved bindings and unknown kinds) and Render_Cells GLANCEABLE_DESKTOP and DEEP_AUDIT_DESKTOP, every value in the props of a data-bound component of `compileView` equals a value of that component's bound data after the `format.ts` function for its type; an unresolved binding yields `unavailable` with the binding name and no value; an unknown kind yields `fallback` with the bound data; GLANCEABLE_DESKTOP collapses exactly the `full` nodes; no plan contains an approve, decline or pin action; and compiling twice yields equal plans. *Validates: Req 26.5, 26.6, 26.7, 26.8, 26.11.* TypeScript.
+
+### Property A36: Data_Catalog entries are deterministic
+For all generated stored states of a session or Project and time windows, each Data_Catalog entry returns equal output for equal input, the output does not change when the stored rows are inserted in a different order, every value has the shape declared for the entry, and cut data is marked `truncated`. *Validates: Req 26.2, 27.3.* Python.
+
+### Property A37: Report window and rehydration
+For all generated Projects with records across sessions, Last_Viewed_Markers and windows, a generated Project_Report includes exactly the records of that Project whose timestamp lies inside `(window_start, window_end]`; marking it seen never moves the marker backwards; and reopening a stored report returns the stored View_Spec and data byte for byte without calling the Data_Catalog or a model. *Validates: Req 27.1, 27.8, 27.11.* Python.
+
+### Property A38: The Arrangement changes layout only
+For all generated templates, data and Arrangements (valid and invalid), an Arrangement is accepted only under Req 27.6; an accepted one gives a View_Spec that A34 accepts, contains every non-hidden section exactly once, and leaves every non-narrative data entry and its hash unchanged; any rejection, provider failure or exhausted Budget gives the default arrangement with `layout = DEFAULT`. *Validates: Req 27.5, 27.6, 27.11.* Python.
+
 ## Error Handling
 
 | Condition | Detected by | Result | Notice code | Req |
@@ -1284,6 +1481,10 @@ For all Projects at ROUTINE and YOLO and all generated actions with a single com
 | Unknown config key / out of range | startup | refuse to start | (startup error with key and line) | 23.2 |
 | Span sink message for an unknown span | gateway | dropped, logged | (none) | E-3 |
 | Export finds a secret after redaction | export | export aborted | EXPORT_REDACTION_FAILED | 17.5, 20.6 |
+| View_Spec fails validation | view route | default View_Template served, reason logged | (none) | 26.4 |
+| View_Data binding not resolved | View_Compiler | component shown as unavailable | (none; view label) | 26.6 |
+| Arrangement rejected, provider failed, or Budget exhausted | Report_Arranger | default arrangement, `layout = DEFAULT` | (none; "default layout" label) | 27.6 |
+| Mermaid block fails to parse or render | desktop | block shown as code | (none) | 27.10 |
 
 ## Testing Strategy
 
@@ -1313,7 +1514,7 @@ Tests follow `.kiro/steering/memory-budget.md`: one heavy job at a time; `kiro` 
 
 ### Tier assignment
 
-Tier 2 (locked harness): components carrying Properties A1–A33 on truth or safety paths. Tier 1: wiring, REST, UI logic with unit tests. Tier 0: layout-only UI tasks (with the engine Property 21 viewport harness for `ui-layout` tasks). The tier of each task is set in `tasks.md`.
+Tier 2 (locked harness): components carrying Properties A1–A38 on truth or safety paths. Tier 1: wiring, REST, UI logic with unit tests. Tier 0: layout-only UI tasks (with the engine Property 21 viewport harness for `ui-layout` tasks). The tier of each task is set in `tasks.md`.
 
 ## Requirements coverage
 
@@ -1344,3 +1545,5 @@ Tier 2 (locked harness): components carrying Properties A1–A33 on truth or saf
 | 23 | A23 |
 | 24 | A24 |
 | 25 | A25, A2, A6, A7 |
+| 26 | A26 |
+| 27 | A27, A26 |

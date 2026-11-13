@@ -99,6 +99,17 @@ Subsystems by requirement:
 - **Hard_Stop**: An action the Autonomy_Policy denies at Autonomy_Level ROUTINE and YOLO and that no Project setting can allow (Requirement 25 criterion 4).
 - **Policy_Allowed**: Said of an agent action that ran without a permission request, or was answered, because the Autonomy_Policy decided ALLOW for it.
 - **Trusted_Tools**: The per-Project list of agent tool names whose permission requests the Permission_Bridge answers `allow_once` automatically (Requirement 3 criterion 2); only tools in CAPME's read-only tool table may appear.
+- **View_Spec**: A versioned JSON document that describes a data-centric view as a tree of View_Components with bindings to Data_Catalog entries; it holds layout, titles and labels, never data values.
+- **View_Component**: One node of a View_Spec, of a `kind` declared in the Component_Registry.
+- **Component_Registry**: The table of View_Component kinds with, for each kind, the View_Data shapes it accepts, the schema of its layout properties and its renderer.
+- **Data_Catalog**: The set of named resolvers that compute View_Data from stored records by deterministic code.
+- **View_Data**: A typed value produced by a Data_Catalog entry, of one of the shapes `scalar`, `metrics`, `series`, `table`, `list`, `timeline`, `file_changes`, `graph` or `text`.
+- **View_Template**: A View_Spec shipped and reviewed with the code.
+- **View_Compiler**: The pure TypeScript function from a View_Spec, its resolved View_Data and a Render_Cell to a render plan of the Desktop_Client.
+- **Project_Report**: A stored, combined data-centric report over all Agent_Sessions of a Project for one time window.
+- **Last_Viewed_Marker**: The time, per Project and per Desktop_Client, up to which the user has marked agent work as seen.
+- **Report_Arranger**: The component that asks an LLM_Provider to arrange a Project_Report from a View_Template and to write its section narratives.
+- **Arrangement**: The validated output of the Report_Arranger: the View_Template, the section order, the hidden sections, the chosen alternative kinds, and one narrative per section.
 
 ## Requirements
 
@@ -481,3 +492,44 @@ Subsystems by requirement:
 12. FOR ALL Projects, Autonomy_Levels and Agent_Actions, the Autonomy_Policy SHALL NOT decide ALLOW for a Hard_Stop, and its decision SHALL be a deterministic function of the Project configuration and the Agent_Action (hard-stop invariant).
 13. WHERE a Project's `autonomy` is ROUTINE or YOLO, WHEN an Agent_Turn ends with `stop_reason` END_TURN, the prompt queue is empty, and the last non-empty line of the agent's final message text ends with a question mark, THE Agent_Gateway SHALL send a `notice` with code RUN_NEEDS_YOU and reason AGENT_QUESTION in place of RUN_FINISHED; the notice text SHALL be fixed and SHALL NOT contain agent text (Requirement 20 criterion 2).
 14. WHERE a Project's `autonomy` is ROUTINE or YOLO, THE Agent_Gateway SHALL accept a Max_Hold of up to 1440 min for that Project (default 720 min at those levels) in place of the range of Requirement 9 criterion 8, and SHALL send the RUN_NEEDS_YOU notice of criterion 6 again when half of the Max_Hold has passed without an answer.
+
+### Requirement 26: Data-centric views on the desk
+
+Added 2026-11-13 (user-approved): a minimal, extensible generative view layer for the Desktop_Client. The Android_App is not changed by this requirement.
+
+**User Story:** As the operator at the desk, I want agent work shown in the form that fits the data (tables and charts for numbers, diffs for changes, timelines for events, diagrams for relationships), so that I understand a lot of work quickly, and I want new kinds of view to be addable later without rewriting the screens.
+
+#### Acceptance Criteria
+
+1. THE CAPME SHALL describe each data-centric view as a View_Spec: a versioned JSON document holding a tree of View_Components, each with a `kind` from the Component_Registry, layout properties, an optional title, and at most one binding that names a Data_Catalog entry; a View_Spec SHALL carry no data value other than titles and labels.
+2. THE Data_Catalog SHALL compute each entry by deterministic code from stored records only (Turn_Records, Turn_Facts, Work_Checks, ledger entries, usage and Budget records), with no model call, and SHALL type each entry as one View_Data shape.
+3. THE Component_Registry SHALL declare for each View_Component kind the View_Data shapes it accepts and the schema of its layout properties; the kinds SHALL include `stack`, `grid`, `section`, `metric`, `metric_tiles`, `table`, `file_list`, `timeline`, `bar_chart`, `line_chart`, `sparkline`, `graph` and `text`.
+4. WHEN the backend serves a view, THE CAPME SHALL validate the View_Spec against its schema, the Component_Registry and the limits of design A26, resolve every binding, and send the View_Spec with the resolved View_Data and the SHA-256 of that data; IF validation fails, THEN THE CAPME SHALL serve the built-in default View_Template for the same scope instead and log the reason.
+5. THE View_Compiler SHALL be a pure function of the View_Spec, the resolved View_Data, the Render_Cell and the display settings, and every value it shows in a data-bound View_Component SHALL come from that component's binding through the formatting functions of design A26.
+6. IF a binding is not resolved, THEN THE View_Compiler SHALL show that View_Component as unavailable with the binding name and SHALL NOT show a substitute value; IF a View_Component kind is not in the client's Component_Registry, THEN THE View_Compiler SHALL show the component's bound data in the generic fallback table.
+7. WHILE the Render_Cell is GLANCEABLE_DESKTOP, THE View_Compiler SHALL show View_Components marked `full` collapsed to their title and item count; WHILE the Render_Cell is DEEP_AUDIT_DESKTOP, THE View_Compiler SHALL show every View_Component expanded.
+8. THE View_Components SHALL offer only the actions open turn, open source span, open Work_Diff entry and run Check_Command, through the existing routes; THE View_Compiler SHALL NOT produce an approve, decline or pin control, and approvals SHALL stay in the Agent_View of Requirement 14.
+9. THE View_Compiler SHALL render `text` View_Data as sanitized Markdown under Requirement 14 criterion 7, and SHALL label text written by an agent or a model with its author.
+10. THE CAPME SHALL ship the View_Template `session_summary` (Turn_Facts tiles, files changed, Check_Runs, usage per turn, timeline, Ungated_Actions); THE Desktop_Client session view SHALL show it as a Summary tab beside the Agent_View.
+11. FOR ALL View_Specs, resolved View_Data, Render_Cells and display settings, compiling twice SHALL produce equal output (view determinism).
+12. THE Android_App SHALL keep the Agent_View of Requirement 14 and SHALL NOT be required to render View_Specs.
+
+### Requirement 27: Catch-up report
+
+Added 2026-11-13 (user-approved).
+
+**User Story:** As the operator coming back to the desk after unattended agent work, I want one combined report of everything I have not seen across a Project's sessions (what was done, what failed and was fixed, what needs me, what it cost), arranged to fit the content, so that I do not have to open each turn.
+
+#### Acceptance Criteria
+
+1. THE CAPME SHALL keep a Last_Viewed_Marker per Project and per Desktop_Client, and SHALL move it only forward and only when the user marks a Project_Report as seen.
+2. WHEN the user opens a Project at the desk, THE Desktop_Client SHALL show how many Agent_Turns, failing Check_Runs, Ungated_Actions and pending approvals are newer than its Last_Viewed_Marker, and SHALL offer a Project_Report for that window or for a date range the user picks.
+3. THE Data_Catalog SHALL provide, for a Project and a time window, entries for: turns per session, files changed per session, Check_Run results over time, the fail-then-pass chain of each Check_Command as a `graph`, crashed and FAILED sessions, Ungated_Actions, approvals by outcome with wait times, credits and tokens per day, Budget warnings, and open items (failing Check_Runs, pending approvals, and RUN_NEEDS_YOU notices with no later Agent_Turn).
+4. THE CAPME SHALL ship the Project_Report View_Templates `catch_up` (the default), `failures_and_fixes`, `what_changed` and `cost`.
+5. WHEN a Project_Report is generated, THE Report_Arranger SHALL request one Arrangement from the LLM_Provider configured for the Presenter, giving it only the View_Template's section keys, the shapes and allowed alternative kinds of its View_Components, and item counts computed by code, with all record text treated as data and not as instructions (Requirement 20 criterion 5).
+6. THE Report_Arranger SHALL accept an Arrangement only if it validates against its schema, names only sections and alternatives of the chosen View_Template, and every narrative is at most 600 characters with no digit outside inline code spans; IF the Arrangement is rejected, the LLM_Provider fails, or a Budget governing the Project is exhausted, THEN THE CAPME SHALL use the deterministic default arrangement of design A27 and label the Project_Report "default layout".
+7. THE Desktop_Client SHALL label every Project_Report narrative as model-written and SHALL NOT style it with the styling of any EpistemicDerivation.
+8. THE CAPME SHALL store each Project_Report with its window, View_Spec, Arrangement, resolved View_Data and the SHA-256 of that data; opening a stored Project_Report SHALL render it from the stored data with no recomputation and no model call.
+9. THE Desktop_Client SHALL link every row, point and node of a Project_Report to its Agent_Turn, Check_Run, Work_Diff entry or ledger entry through the navigation of Requirement 17 criterion 4.
+10. WHERE an agent message contains a fenced `mermaid` block, THE Desktop_Client SHALL render it as a diagram labelled as drawn by the agent, with the renderer's strict security level and no HTML labels, and SHALL show the block as code if rendering fails.
+11. FOR ALL Projects, time windows and stored records, a Project_Report SHALL include exactly the records of that Project whose timestamp lies inside the window, and the Arrangement SHALL NOT change the resolved View_Data (report soundness).

@@ -35,9 +35,10 @@ DEFAULT_SPEC = ROOT / ".kiro" / "specs" / DEFAULT_SPEC_NAME
 TASK_RE = re.compile(r"^(\s*)- \[.\]\*? (\d+(?:\.\d+)*)\.? (.*)$")
 REQ_HEAD_RE = re.compile(r"^### Requirement (\d+):")
 CRIT_RE = re.compile(r"^(\d+)\.\s")
-COMPONENT_RE = re.compile(r"\(components? ([\d, and]+)\)")
-PROPERTY_RE = re.compile(r"Propert(?:y|ies)\s+([\d, and]+)")
+COMPONENT_RE = re.compile(r"\(components? ([A\d, and]+)\)")
+PROPERTY_RE = re.compile(r"Propert(?:y|ies)\s+([A\d, and]+)")
 NUM_RE = re.compile(r"\d+")
+ID_RE = re.compile(r"A?\d+")   # engine ids are numbers (11); this spec's are prefixed (A26)
 
 
 class NotFound(Exception):
@@ -53,6 +54,15 @@ def read_lines(path):
 
 def numbers(text):
     return [int(n) for n in NUM_RE.findall(text)]
+
+
+def ids(text):
+    """Component or property ids in a list such as '11, 12 and 13' or 'A25, A6'."""
+    return ID_RE.findall(text)
+
+
+def id_key(ident):
+    return (ident.startswith("A"), int(ident.lstrip("A")))
 
 
 # ---------- tasks.md ----------
@@ -273,9 +283,9 @@ def main():
             cited = cited_requirements(header) or cited_requirements(header_parent)
             top = " ".join(header_parent + header)
             for m in COMPONENT_RE.finditer(top):
-                comps += numbers(m.group(1))
+                comps += ids(m.group(1))
             for m in PROPERTY_RE.finditer(scope_text):
-                props += numbers(m.group(1))
+                props += ids(m.group(1))
         for tok in args.req:
             if "." in tok:
                 n, c = tok.split(".", 1)
@@ -283,8 +293,11 @@ def main():
                     cited.setdefault(int(n), set()).add(int(c))
             else:
                 cited[int(tok)] = None
-        comps += [int(x) for x in args.design]
-        props += [int(x) for x in args.property]
+        for tok in args.design + args.property:
+            if not ID_RE.fullmatch(tok):
+                raise NotFound(f"bad component or property id {tok!r} (use a number such as 11 or A26)")
+        comps += list(args.design)
+        props += list(args.property)
 
         for n in sorted(cited):
             a, b, text = render_requirement(req_lines, n, cited[n], args.full_req)
@@ -293,10 +306,10 @@ def main():
             if args.amendment:
                 a, b, text = design_amendment(design_lines)
                 parts.append((f"design.md Design Amendment A (lines {a}-{b})", text))
-            for n in sorted(set(comps)):
+            for n in sorted(set(comps), key=id_key):
                 a, b, text = design_component(design_lines, n)
                 parts.append((f"design.md component {n} (lines {a}-{b})", text))
-            for n in sorted(set(props)):
+            for n in sorted(set(props), key=id_key):
                 a, b, text = design_property(design_lines, n)
                 parts.append((f"design.md Property {n} (lines {a}-{b})", text))
     except NotFound as exc:
