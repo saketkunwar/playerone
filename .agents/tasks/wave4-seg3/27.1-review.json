@@ -1,0 +1,7 @@
+{"verdict": "APPROVED", "findings": [
+"OkHttp IllegalArgumentException (for example port 99999 or a non-ASCII token) is uncaught in ConnectionTest.run and would crash the app (possible); catch it and return a result.",
+"CapmeCallSession.start(scope, Connection) extension in CallStart.kt is not called by any production code yet (confirmed); a later task must use it.",
+"The change-connection page has no cancel or back (likely); consider one when a connection is already stored.",
+"Builder notes file 27.1-builder.md was not found at the given path.",
+"Manual USB-phone run over Tailscale: NOT DONE (out of scope for agents)."
+], "reviewDoc": "/home/saket/playerone/.agents/tasks/wave4-seg3/27.1-review.md"}

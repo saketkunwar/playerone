@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="3.914" timestamp="2026-11-13T17:07:45.224077+05:45" hostname="mutex"><properties><property name="hypothesis-statistics-tests/properties/python/capme-agent-frontend/28.2/test_milestone_scheduler_property.py::test_kinetic_milestones_follow_a21" value="dGVzdHMvcHJvcGVydGllcy9weXRob24vY2FwbWUtYWdlbnQtZnJvbnRlbmQvMjguMi90ZXN0X21pbGVzdG9uZV9zY2hlZHVsZXJfcHJvcGVydHkucHk6OnRlc3Rfa2luZXRpY19taWxlc3RvbmVzX2ZvbGxvd19hMjE6CgogIC0gZHVyaW5nIGdlbmVyYXRlIHBoYXNlICgxLjc5IHNlY29uZHMpOgogICAgLSBUeXBpY2FsIHJ1bnRpbWVzOiB+IDEtNjEgbXMsIG9mIHdoaWNoIH4gMC01IG1zIGluIGRhdGEgZ2VuZXJhdGlvbgogICAgLSA0OCBwYXNzaW5nLCAyNiBmYWlsaW5nLCBhbmQgNCBpbnZhbGlkIHRlc3QgY2FzZXMKICAgIC0gRm91bmQgMiBkaXN0aW5jdCBlcnJvcnMgaW4gdGhpcyBwaGFzZQoKICAtIGR1cmluZyBzaHJpbmsgcGhhc2UgKDEuOTcgc2Vjb25kcyk6CiAgICAtIFR5cGljYWwgcnVudGltZXM6IH4gNS0zMyBtcywgb2Ygd2hpY2ggfiAwLTEgbXMgaW4gZGF0YSBnZW5lcmF0aW9uCiAgICAtIDEzIHBhc3NpbmcsIDUxIGZhaWxpbmcsIGFuZCAwIGludmFsaWQgdGVzdCBjYXNlcwogICAgLSBUcmllZCA2NCBzaHJpbmtzIG9mIHdoaWNoIDU5IHdlcmUgc3VjY2Vzc2Z1bAoKICAtIFN0b3BwZWQgYmVjYXVzZSBub3RoaW5nIGxlZnQgdG8gZG8=" /></properties><testcase classname="tests.properties.python.capme-agent-frontend.28.2.test_milestone_scheduler_property" name="test_kinetic_milestones_follow_a21" time="3.798"><failure message="ExceptionGroup: Hypothesis found 2 distinct failures. (2 sub-exceptions)">+ Exception Group Traceback (most recent call last):
+  |   File "/tmp/capme-wt-jg03i89a/wt/tests/properties/python/capme-agent-frontend/28.2/test_milestone_scheduler_property.py", line 286, in test_kinetic_milestones_follow_a21
+  |     @given(_events())
+  |                    ^^^
+  | ExceptionGroup: Hypothesis found 2 distinct failures. (2 sub-exceptions)
+  +-+---------------- 1 ----------------
+    | Traceback (most recent call last):
+    |   File "/tmp/capme-wt-jg03i89a/wt/tests/properties/python/capme-agent-frontend/28.2/test_milestone_scheduler_property.py", line 315, in test_kinetic_milestones_follow_a21
+    |     assert not any(
+    | AssertionError: assert not True
+    |  +  where True = any(&lt;generator object test_kinetic_milestones_follow_a21.&lt;locals&gt;.&lt;genexpr&gt; at 0x7a0540cc7240&gt;)
+    | Failing test case: test_kinetic_milestones_follow_a21(
+    |     events=[_InputEvent(kind='PERMISSION_REQUEST', text='0', at=0.0),
+    |      _InputEvent(kind='MESSAGE_CHUNK', text='0', at=0.0)],
+    | )
+    | Explanation:
+    |     These lines were always and only run by failing test cases:
+    |         /tmp/capme-wt-jg03i89a/wt/tests/properties/python/capme-agent-frontend/28.2/test_milestone_scheduler_property.py:318
+    | 
+    | You can reproduce this test case by temporarily adding @reproduce_failure('6.170.15', b'AAFBAAFBBwBBAEEAgTCBMA==') as a decorator on your test function
+    +---------------- 2 ----------------
+    | Traceback (most recent call last):
+    |   File "/tmp/capme-wt-jg03i89a/wt/tests/properties/python/capme-agent-frontend/28.2/test_milestone_scheduler_property.py", line 311, in test_kinetic_milestones_follow_a21
+    |     assert all(
+    | AssertionError: assert False
+    |  +  where False = all(&lt;generator object test_kinetic_milestones_follow_a21.&lt;locals&gt;.&lt;genexpr&gt; at 0x7a05406a34c0&gt;)
+    | Failing test case: test_kinetic_milestones_follow_a21(
+    |     events=[_InputEvent(kind='PERMISSION_REQUEST', text='0', at=0.0),
+    |      _InputEvent(kind='TURN_END', text='0', at=0.0)],
+    | )
+    | Explanation:
+    |     These lines were always and only run by failing test cases:
+    |         /tmp/capme-wt-jg03i89a/wt/tests/properties/python/capme-agent-frontend/28.2/test_milestone_scheduler_property.py:314
+    | 
+    | You can reproduce this test case by temporarily adding @reproduce_failure('6.170.15', b'AAFBAAFBAgBBAEEAgTCBMA==') as a decorator on your test function
+    +------------------------------------</failure></testcase></testsuite></testsuites>

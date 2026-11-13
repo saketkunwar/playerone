@@ -68,12 +68,35 @@ export interface HitlProposal {
   human_rationale: string;
 }
 
+export type FactKind =
+  | "FILE_CHANGED"
+  | "FILE_UNCHANGED"
+  | "COMMAND_RAN"
+  | "COMMAND_SUCCEEDED"
+  | "COMMAND_FAILED"
+  | "CHECK_PASSED"
+  | "CHECK_FAILED"
+  | "ACTION_APPROVED"
+  | "ACTION_DECLINED";
+
+/** CSP 1.1.0: what a Presenter claim says happened. */
+export interface FactAssertion {
+  kind: FactKind;
+  subject: string;
+}
+
+export interface AuditClaimView {
+  cited_span_ids: string[];
+  /** CSP 1.1.0; absent on 1.0.0 payloads. */
+  fact_assertion?: FactAssertion | null;
+}
+
 export interface CspView {
   epistemic_summary: EpistemicSummary;
   spoken_projection: SpokenProjection;
   message_id: string;
   provenance_ledger: ProvenanceSpan[];
-  audit_claims?: Array<{ cited_span_ids: string[] }>;
+  audit_claims?: AuditClaimView[];
   visual_topology?: VisualTopology | null;
   comparative_matrix?: ComparativeMatrix | null;
   hitl_proposal?: HitlProposal | null;

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="3" failures="0" errors="0" time="0.327445743">
+    <testsuite name="tests/properties/desktop/capme-agent-frontend/25.9/view_compiler.property.test.ts" timestamp="2026-11-13T11:09:42.960Z" hostname="mutex" tests="3" failures="0" errors="0" skipped="0" time="0.327445743">
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.9/view_compiler.property.test.ts" name="Property A35: View_Compiler binding provenance &gt; shows only bound values, applies density rules, and is deterministic" time="0.303489879">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.9/view_compiler.property.test.ts" name="Property A35: View_Compiler binding provenance &gt; marks an unresolved binding unavailable without substituting data" time="0.011641784">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.9/view_compiler.property.test.ts" name="Property A35: View_Compiler binding provenance &gt; uses the generic fallback table for an unknown kind and keeps its bound data" time="0.010442222">
+        </testcase>
+    </testsuite>
+</testsuites>

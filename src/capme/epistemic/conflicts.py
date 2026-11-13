@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import copy
 import time
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import combinations
+from typing import Any
 
 from capme.csp.models import (
     CSP,
@@ -35,6 +37,7 @@ __all__ = [
     "conflicting_span_ids",
     "enrich_conflicts",
     "enrich_with_open_conflicts",
+    "mark_claim_conflict",
     "is_unresolved",
 ]
 
@@ -76,6 +79,18 @@ class KeyResolution:
 
     unresolved: bool
     span_ids: frozenset[str] = frozenset()
+
+
+def mark_claim_conflict(claim: Any) -> Any:
+    """Copy of ``claim`` with derivation CONFLICT_DETECTED (Req 8.5: a fact contradiction).
+
+    This is the only place the Presenter's fact check assigns CONFLICT_DETECTED.
+    """
+    if hasattr(claim, "model_copy"):
+        return claim.model_copy(update={"derivation": EpistemicDerivation.CONFLICT_DETECTED})
+    clone = copy.copy(claim)
+    clone.derivation = EpistemicDerivation.CONFLICT_DETECTED
+    return clone
 
 
 def enrich_conflicts(csp: CSP, *, resolutions: Mapping[Key, KeyResolution] | None = None) -> CSP:

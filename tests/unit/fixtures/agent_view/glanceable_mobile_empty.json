@@ -1,0 +1,57 @@
+{
+  "input": {
+    "session": {
+      "status": "IDLE",
+      "title": "Fix parser"
+    },
+    "turns": [],
+    "pending_approvals": [],
+    "facts_by_turn": {},
+    "csp_by_turn": {},
+    "check_runs": [],
+    "usage": {
+      "credits": 1.5,
+      "tokens": 12000,
+      "context_percent": 10
+    },
+    "raw_events": [
+      {
+        "kind": "tool_call",
+        "id": "c1"
+      }
+    ],
+    "viewport": {
+      "widthPx": 400,
+      "heightPx": 800,
+      "density": 2
+    },
+    "render_cell": "GLANCEABLE_MOBILE"
+  },
+  "expected_plan": [
+    {
+      "type": "StatusLabel",
+      "status": "IDLE",
+      "text": "Idle"
+    },
+    {
+      "type": "Headline",
+      "text": "",
+      "derivation": null,
+      "turn_id": null
+    },
+    {
+      "type": "Counters",
+      "files_changed": 0,
+      "pending_approvals": 0,
+      "ungated": 0,
+      "checks_pass": 0,
+      "checks_fail": 0,
+      "checks_stale": 0
+    },
+    {
+      "type": "UngatedBanner",
+      "count": 0,
+      "first": null
+    }
+  ]
+}

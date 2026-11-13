@@ -354,3 +354,86 @@ Only `.kiro/specs/capme-agent-frontend/design.md`, component A7:
 ### Recording
 
 `record_arbiter_resolution` is not available in this session; the catalogue offers only `lock_harness`, `log_oracle_event`, `run_locked_harness` and `run_mutation_gate`. It was not called. The orchestrator records BOTH for capme-agent-frontend 20.2.
+
+---
+
+## Task 25.3: Kotlin Agent_View_Compiler (design component A12, Property A20 Kotlin side)
+
+- **Gate status before arbitration:** ARBITRATING (`.kiro/workflow-output/capme-agent-frontend/25.3/gate.json`; `verification/gate_status.json` timestamp 2026-11-13T10:34:50Z), three consecutive FAILED results, reason "locked harness failed".
+- **Failing oracle:** `kotlin.runner` only.
+- **Harness file:** `tests/properties/android/capme-agent-frontend/25.3/AgentViewCompilerPropertyTest.kt` (locked by task 25.1).
+- **Implementation read:** `src/android/app/src/main/kotlin/com/example/capme/agent/AgentViewCompiler.kt`.
+- **Resolution:** TEST_UPDATED.
+
+### Failure history, checked
+
+- `runner.py` reports `kotlin.runner` only when Gradle exits non-zero and no JUnit case reports a failure, so no Kotest test ran in any attempt. `verification/runs/capme-agent-frontend/25.3/{1,2,3}/` are empty and the Verification_Log has no 25.3 row. The raw Gradle message is NOT YET MEASURED (open pipeline issue F23).
+- The package is `capme.properties.`25_3``, as design requires, so the runner filter is not the cause.
+
+### Cause 1: the harness did not compile
+
+The second test called `int(0..fixtures.lastIndex)` with no receiver. `io.kotest.property.arbitrary.int` is an extension on `Arb.Companion` (Kotest 5.9.1), and `Arb` was not imported. That is an unresolved reference, so `compileDebugUnitTestKotlin` failed and no test ran, whatever the Builder wrote. Every other Kotlin harness in the repo calls `Arb.int(...)`. I found this by reading the code; the compiler message is NOT YET MEASURED.
+
+### Cause 2: the fixture lookup could never find the fixtures
+
+`fixtureFiles()` tried `tests/...`, `../tests/...` and `../../tests/...` relative to the working directory. `src/android/app/build.gradle.kts` sets no `workingDir`, so Gradle runs unit tests from `src/android/app`, three levels below the repository root. None of the three paths resolves there. With cause 1 fixed, both tests would have failed on `fixtures.shouldNotBeEmpty()` for any implementation.
+
+### Spec check
+
+Design A12 names `com.example.capme.agent.AgentViewCompiler` and the shared fixtures in `tests/unit/fixtures/agent_view/` with `input` and `expected_plan`. Property A20 says both ports return the fixture's `expected_plan`, compiling twice gives equal plans, and agent text carries the unverified label. This is clear and agrees with Req 14.1, 8.7 and 17.3. `design.md` is unchanged. Hence TEST_UPDATED, not SPEC_UPDATED or BOTH.
+
+The implementation fits the harness bridge. `AgentViewCompiler` is a Kotlin `object` (an `INSTANCE` field) with one public one-argument `compile(Map<String, Any?>)`, so the bridge passes the parsed `input` map unchanged. Integral numbers come out as `Int` or `Long` and the parser reads fixture integers as `Long`, so both serialize the same way (for example the `ApprovalDock` rect values 20, 140, 640). Whether all seven fixtures match is NOT YET MEASURED.
+
+### What changed
+
+The only file changed is the harness file named above:
+- Added `import io.kotest.property.Arb` and changed `int(0..fixtures.lastIndex)` to `Arb.int(0..fixtures.lastIndex)`.
+- `fixtureFiles()` now walks up from `user.dir` until it finds `tests/unit/fixtures/agent_view` (the same approach as the engine 25.4 harness's `repoRoot()`).
+- No assertion, seed, iteration count, fixture or expected value was changed or removed.
+
+`src/`, `design.md`, `requirements.md` and the fixtures are unchanged.
+
+### Re-lock
+
+The Arbiter re-locked the harness with `lock_harness` (spec `capme-agent-frontend`, task 25.3). Old sha256: `5732c17d2430b36c806d2825c10256149b114627d2ef12895b9de9123bdd9d3c`. New sha256: `a363a9e68ef50862f60c200ae2b0bd5ff9c7238091c51906324df16d2032da7b`.
+
+The Arbiter did not call `run_locked_harness`. It starts a Gradle build, which is a heavy job, and the Arbiter has no shell to run `free -h` first (memory-budget rule 4). The harness results are NOT YET MEASURED.
+
+### Next steps for the orchestrator
+
+1. Stop any idle Gradle daemon, check `free -h`, then rerun the 25.3 gate (pre, then post) under the 6G cap. Run one heavy job at a time.
+2. A future harness check for Kotlin should compile the harness (`compileDebugUnitTestKotlin`) and confirm that any fixture directory it reads resolves from `src/android/app`.
+
+### Recording
+
+`record_arbiter_resolution` is not in this session's tool catalogue (it offers only `lock_harness`, `log_oracle_event`, `run_locked_harness` and `run_mutation_gate`), so it was not called. The orchestrator records TEST_UPDATED for capme-agent-frontend 25.3.
+
+---
+
+## Task 28.2: Agent voice and milestone scheduler (design component A14, Property A21)
+
+- **Gate status before arbitration:** ARBITRATING, three consecutive FAILED results (attempts 1 to 3, seeds 1860965741, 1373935236, 2045291298), reason "locked harness failed".
+- **Failing oracle:** `test_kinetic_milestones_follow_a21` (the only entry in `failing_oracles` of `verification/gate_status.json`).
+- **Harness file:** `tests/properties/python/capme-agent-frontend/28.2/test_milestone_scheduler_property.py`.
+- **Resolution:** TEST_UPDATED.
+
+### Diagnosis
+
+1. **Counterexamples.** The junit files in `verification/runs/capme-agent-frontend/28.2/{1,2,3}/` show two shrunk counterexamples:
+   - `[PERMISSION_REQUEST "0" @0, TURN_END "0" @0]`: the 15 s spacing check (`all(...)`) failed.
+   - `[PERMISSION_REQUEST "0" @0, MESSAGE_CHUNK "0" @0]`: the "no MESSAGE_CHUNK text reaches `say`" check (`assert not any(...)`) failed.
+2. **Both are false positives from text collisions.** The harness generated event texts independently, so two events of different kinds could share a text. The secondary checks pick out `say` calls by text alone. In the first case the permission call `(0, "0")` was counted as an ordinary call, so two "ordinary" calls 0 s apart were found. In the second case the permission text "0" was taken to be the MESSAGE_CHUNK text. For both inputs the right output under Property A21 is `[(0.0, "0")]`, the permission milestone only.
+3. **The main oracle passed.** `assert sink.calls == expected` (the oracle comparison) runs before both failing checks and passed in all three counterexamples. Only the text-based checks after it failed.
+4. **The implementation matches the spec.** `MilestoneScheduler` in `src/capme/agent/voice.py` speaks PERMISSION_REQUEST and UNGATED at once in arrival order. It spaces TURN_END, STALLED, FAILED, BUDGET_WARNING and BUDGET_EXHAUSTED at least 15 s apart, keeps only the latest pending one, and drops all other kinds, including MESSAGE_CHUNK. This is the scheduler pseudocode of design A14 and Property A21.
+
+The Arbiter has no shell. This diagnosis comes from the logged counterexamples and from reading the code. The test was not rerun.
+
+### Spec check
+
+Design A14 (milestone scheduler) and Property A21 agree with Req 15.3 and 15.4 and are clear on every point this oracle covers. `design.md` is unchanged. Hence TEST_UPDATED, not SPEC_UPDATED or BOTH.
+
+### What changed
+
+The only file changed is `tests/properties/python/capme-agent-frontend/28.2/test_milestone_scheduler_property.py`. In the `_events()` strategy each event's text is now `f"{text}#{index}"`, where `index` is the event's position in the list. The trailing index makes every text unique, so each `say` call maps to exactly one input event. No assertion, oracle, kind list, timing rule or `max_examples` setting was changed or removed.
+
+The harness hash changes. The orchestrator must re-lock the harness and rerun the gate. The updated test is NOT YET MEASURED.

@@ -110,7 +110,7 @@ def test_rest_status_reports_versions_and_counts(parts: AppParts, client: TestCl
     assert res.status_code == 200
     assert res.json() == {
         "protocol_version": PROTOCOL_VERSION,
-        "csp_version": "1.0.0",
+        "csp_version": "1.1.0",
         "active_sessions": 0,
         "connected_clients": 0,
     }

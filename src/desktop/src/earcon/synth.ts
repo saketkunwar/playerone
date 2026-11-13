@@ -49,6 +49,20 @@ export const EARCON_SPECS: Readonly<Record<EarconCue, EarconSpec>> = {
       { freqs: [784], wave: "sine", startMs: 560 / 3, durationMs: 280 / 3, amplitude: PEAK },
     ],
   },
+  AGENT_DONE: {
+    totalMs: 180,
+    segments: [
+      { freqs: [784], wave: "sine", startMs: 0, durationMs: 90, amplitude: PEAK },
+      { freqs: [523], wave: "sine", startMs: 90, durationMs: 90, amplitude: PEAK },
+    ],
+  },
+  AGENT_FAILED: {
+    totalMs: 380,
+    segments: [
+      { freqs: [220], wave: "triangle", startMs: 0, durationMs: 150, amplitude: PEAK },
+      { freqs: [220], wave: "triangle", startMs: 230, durationMs: 150, amplitude: PEAK },
+    ],
+  },
 };
 
 export interface AudioParamLike {

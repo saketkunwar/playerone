@@ -189,5 +189,41 @@
       "path": "tests/properties/python/capme-agent-frontend/21.2/test_budget_guard_a17.py",
       "sha256": "ac1cdeaa6387ded21f09fa2a7f03ce0103305a92bc5e861be93778fade664a6a"
     }
+  ],
+  "capme-agent-frontend/24.2": [
+    {
+      "path": "tests/properties/python/capme-agent-frontend/24.2/test_facts_presenter_properties.py",
+      "sha256": "baaa59db84a5fd3f42b37075216f6eaa607a1c66ffecdba5e0c24a9790c6473e"
+    }
+  ],
+  "capme-agent-frontend/25.2": [
+    {
+      "path": "tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts",
+      "sha256": "5c87a8ae7d9bf5ea8e1aee89cc3d3334970edd287ba188d1daeca1b9e488cc48"
+    }
+  ],
+  "capme-agent-frontend/25.3": [
+    {
+      "path": "tests/properties/android/capme-agent-frontend/25.3/AgentViewCompilerPropertyTest.kt",
+      "sha256": "a363a9e68ef50862f60c200ae2b0bd5ff9c7238091c51906324df16d2032da7b"
+    }
+  ],
+  "capme-agent-frontend/25.6": [
+    {
+      "path": "tests/properties/python/capme-agent-frontend/25.6/test_view_spec_catalog_properties.py",
+      "sha256": "527d6b2bea1fbc5b57bbadaca95a0858846d86ac8fb5eec7811dd02adb11539a"
+    }
+  ],
+  "capme-agent-frontend/25.9": [
+    {
+      "path": "tests/properties/desktop/capme-agent-frontend/25.9/view_compiler.property.test.ts",
+      "sha256": "d12c6fbd5ae558db1ca1849805651ee4db8806333685505f3c4d5e170b7213a0"
+    }
+  ],
+  "capme-agent-frontend/28.2": [
+    {
+      "path": "tests/properties/python/capme-agent-frontend/28.2/test_milestone_scheduler_property.py",
+      "sha256": "82b1cec551eb330d54a8cdab228294352c00dcab900f341fd534ec2daeac7d15"
+    }
   ]
 }

@@ -50,6 +50,8 @@ class Earcon(_NameEnum):
     TONE_SPECULATIVE = auto()
     ALERT_CONFLICT = auto()
     PROMPT_HITL = auto()
+    AGENT_DONE = auto()
+    AGENT_FAILED = auto()
 
 
 class NodeStatus(_NameEnum):
@@ -168,11 +170,31 @@ class ProvenanceSpan(_Model):
     recorded_at: UtcInstant | None = None
 
 
+class FactKind(StrEnum):
+    FILE_CHANGED = "FILE_CHANGED"
+    FILE_UNCHANGED = "FILE_UNCHANGED"
+    COMMAND_RAN = "COMMAND_RAN"
+    COMMAND_SUCCEEDED = "COMMAND_SUCCEEDED"
+    COMMAND_FAILED = "COMMAND_FAILED"
+    CHECK_PASSED = "CHECK_PASSED"
+    CHECK_FAILED = "CHECK_FAILED"
+    ACTION_APPROVED = "ACTION_APPROVED"
+    ACTION_DECLINED = "ACTION_DECLINED"
+
+
+class FactAssertion(_Model):
+    """What a Presenter claim says happened (CSP 1.1.0, DA-5)."""
+
+    kind: FactKind
+    subject: str  # path relative to the root, command line, check name, or proposal summary
+
+
 class AuditClaim(_Model):
     statement: Annotated[str, StringConstraints(min_length=1, max_length=1000)]
     derivation: EpistemicDerivation
     cited_span_ids: list[Id]
     confidence: Unit | None = None  # computed; any LLM value is discarded
+    fact_assertion: FactAssertion | None = None  # CSP 1.1.0; checked against Turn_Facts
 
 
 class TopologyNode(_Model):

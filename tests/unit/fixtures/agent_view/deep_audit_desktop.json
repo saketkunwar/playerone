@@ -1,0 +1,319 @@
+{
+  "input": {
+    "session": {
+      "status": "AWAITING_APPROVAL",
+      "title": "Fix parser"
+    },
+    "turns": [
+      {
+        "turn_id": "t1",
+        "prompt": "Fix the parser",
+        "agent_text": "Done, tests pass.",
+        "plan": [
+          {
+            "text": "Edit parser",
+            "status": "completed"
+          }
+        ],
+        "tool_calls": [
+          {
+            "id": "c1",
+            "title": "edit parser.py",
+            "status": "completed",
+            "output": "ok"
+          }
+        ],
+        "decisions": [
+          {
+            "proposal_id": "p0",
+            "outcome": "APPROVED"
+          }
+        ]
+      },
+      {
+        "turn_id": "t2",
+        "prompt": "Now add a test",
+        "agent_text": "Added test.",
+        "plan": [],
+        "tool_calls": [],
+        "decisions": []
+      }
+    ],
+    "pending_approvals": [
+      {
+        "proposal_id": "p2",
+        "created_at": "2026-01-01T10:05:00Z",
+        "summary": "Write test_x.py",
+        "allowed_surfaces": [
+          "DESKTOP_DIFF"
+        ],
+        "files": [
+          {
+            "path": "tests/test_x.py",
+            "diff": "+def test_x(): pass"
+          }
+        ]
+      },
+      {
+        "proposal_id": "p1",
+        "created_at": "2026-01-01T10:01:00Z",
+        "summary": "Edit parser.py",
+        "allowed_surfaces": [
+          "TAP",
+          "VOICE"
+        ],
+        "files": [
+          {
+            "path": "parser.py",
+            "diff": "-a\n+b"
+          }
+        ]
+      }
+    ],
+    "facts_by_turn": {
+      "t1": {
+        "rows": [
+          {
+            "label": "Files changed",
+            "value": "1"
+          }
+        ],
+        "files_changed": [
+          "parser.py"
+        ],
+        "ungated": [
+          "rm build/"
+        ]
+      },
+      "t2": {
+        "rows": [
+          {
+            "label": "Files changed",
+            "value": "1"
+          }
+        ],
+        "files_changed": [
+          "tests/test_x.py",
+          "parser.py"
+        ],
+        "ungated": []
+      }
+    },
+    "csp_by_turn": {
+      "t1": {
+        "system_error": false,
+        "bluf_headline": "Parser fixed",
+        "derivation": "DIRECT_EXTRACTION",
+        "csp": null
+      },
+      "t2": {
+        "system_error": true
+      }
+    },
+    "check_runs": [
+      {
+        "command": "pytest",
+        "status": "PASS"
+      },
+      {
+        "command": "mypy",
+        "status": "FAIL"
+      },
+      {
+        "command": "lint",
+        "status": "STALE"
+      }
+    ],
+    "usage": {
+      "credits": 1.5,
+      "tokens": 12000,
+      "context_percent": 82
+    },
+    "raw_events": [
+      {
+        "kind": "tool_call",
+        "id": "c1"
+      }
+    ],
+    "viewport": {
+      "widthPx": 400,
+      "heightPx": 800,
+      "density": 2
+    },
+    "render_cell": "DEEP_AUDIT_DESKTOP"
+  },
+  "expected_plan": [
+    {
+      "type": "StatusLabel",
+      "status": "AWAITING_APPROVAL",
+      "text": "Waiting for your approval"
+    },
+    {
+      "type": "UngatedBanner",
+      "count": 1,
+      "first": "rm build/"
+    },
+    {
+      "type": "ApprovalCard",
+      "proposal_id": "p1",
+      "summary": "Edit parser.py",
+      "diff_mode": "SIDE_BY_SIDE",
+      "allowed_surfaces": [
+        "TAP",
+        "VOICE"
+      ],
+      "files": [
+        {
+          "path": "parser.py",
+          "diff": "-a\n+b"
+        }
+      ]
+    },
+    {
+      "type": "ApprovalCard",
+      "proposal_id": "p2",
+      "summary": "Write test_x.py",
+      "diff_mode": "SIDE_BY_SIDE",
+      "allowed_surfaces": [
+        "DESKTOP_DIFF"
+      ],
+      "files": [
+        {
+          "path": "tests/test_x.py",
+          "diff": "+def test_x(): pass"
+        }
+      ]
+    },
+    {
+      "type": "Timeline",
+      "items": [
+        {
+          "type": "Prompt",
+          "turn_id": "t1",
+          "text": "Fix the parser"
+        },
+        {
+          "type": "Plan",
+          "turn_id": "t1",
+          "text": "Edit parser",
+          "status": "completed"
+        },
+        {
+          "type": "ToolCall",
+          "turn_id": "t1",
+          "id": "c1",
+          "title": "edit parser.py",
+          "status": "completed",
+          "output": "ok",
+          "output_collapsed": false
+        },
+        {
+          "type": "AgentText",
+          "turn_id": "t1",
+          "label": "Agent says (unverified)",
+          "text": "Done, tests pass."
+        },
+        {
+          "type": "Decision",
+          "turn_id": "t1",
+          "proposal_id": "p0",
+          "outcome": "APPROVED"
+        },
+        {
+          "type": "Prompt",
+          "turn_id": "t2",
+          "text": "Now add a test"
+        },
+        {
+          "type": "AgentText",
+          "turn_id": "t2",
+          "label": "Agent says (unverified)",
+          "text": "Added test."
+        }
+      ]
+    },
+    {
+      "type": "FactsPanel",
+      "turns": [
+        {
+          "turn_id": "t1",
+          "rows": [
+            {
+              "label": "Files changed",
+              "value": "1"
+            }
+          ]
+        },
+        {
+          "turn_id": "t2",
+          "rows": [
+            {
+              "label": "Files changed",
+              "value": "1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "CspPanel",
+      "engine_cell": "DEEP_AUDIT_DESKTOP",
+      "layout": "FULL",
+      "turns": [
+        {
+          "turn_id": "t1",
+          "state": "VERIFIED",
+          "csp": null
+        },
+        {
+          "turn_id": "t2",
+          "state": "UNVERIFIED",
+          "facts": [
+            {
+              "label": "Files changed",
+              "value": "1"
+            }
+          ],
+          "final_message": {
+            "label": "Agent says (unverified)",
+            "text": "Added test."
+          }
+        }
+      ]
+    },
+    {
+      "type": "ChecksPanel",
+      "runs": [
+        {
+          "command": "pytest",
+          "status": "PASS",
+          "stale": false
+        },
+        {
+          "command": "mypy",
+          "status": "FAIL",
+          "stale": false
+        },
+        {
+          "command": "lint",
+          "status": "STALE",
+          "stale": true
+        }
+      ]
+    },
+    {
+      "type": "UsageBar",
+      "credits": 1.5,
+      "tokens": 12000,
+      "context_percent": 82,
+      "warning": true
+    },
+    {
+      "type": "RawPanel",
+      "collapsed": true,
+      "events": [
+        "{\"kind\":\"tool_call\",\"id\":\"c1\"}"
+      ]
+    }
+  ]
+}

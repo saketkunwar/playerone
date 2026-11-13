@@ -8,7 +8,10 @@ import kotlin.math.sin
 
 /** Earcon synthesis: 32-bit float PCM at 44,100 Hz (Req 9.1, 9.3 to 9.8). Port of desktop/src/earcon/synth.ts. */
 
-enum class EarconCue { CHIME_VERIFIED, TONE_INFERRED, TONE_SPECULATIVE, ALERT_CONFLICT, PROMPT_HITL }
+enum class EarconCue { CHIME_VERIFIED, TONE_INFERRED, TONE_SPECULATIVE, ALERT_CONFLICT, PROMPT_HITL, AGENT_DONE, AGENT_FAILED }
+
+/** Deduplication key for agent cues, used in place of the message id (Req 15.6, design A15). */
+fun agentTurnDedupeKey(agentSessionId: String, turnIndex: Int): String = "$agentSessionId:$turnIndex"
 
 enum class EarconWave { SINE, TRIANGLE }
 
@@ -52,6 +55,20 @@ object EarconSynth {
                 EarconSegment(listOf(784.0), EarconWave.SINE, 560.0 / 3, 280.0 / 3, PEAK),
             ),
             280.0,
+        ),
+        EarconCue.AGENT_DONE to EarconSpec(
+            listOf(
+                EarconSegment(listOf(784.0), EarconWave.SINE, 0.0, 90.0, PEAK),
+                EarconSegment(listOf(523.0), EarconWave.SINE, 90.0, 90.0, PEAK),
+            ),
+            180.0,
+        ),
+        EarconCue.AGENT_FAILED to EarconSpec(
+            listOf(
+                EarconSegment(listOf(220.0), EarconWave.TRIANGLE, 0.0, 150.0, PEAK),
+                EarconSegment(listOf(220.0), EarconWave.TRIANGLE, 230.0, 150.0, PEAK),
+            ),
+            380.0,
         ),
     )
 

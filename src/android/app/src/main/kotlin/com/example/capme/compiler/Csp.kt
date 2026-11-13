@@ -23,7 +23,13 @@ data class ProvenanceSpan(
     @Json(name = "byte_start") val byteStart: Double,
 )
 
-data class AuditClaim(@Json(name = "cited_span_ids") val citedSpanIds: List<String> = emptyList())
+/** CSP 1.1.0: what a Presenter claim says happened. [kind] is a FactKind name, kept as text. */
+data class FactAssertion(val kind: String, val subject: String)
+
+data class AuditClaim(
+    @Json(name = "cited_span_ids") val citedSpanIds: List<String> = emptyList(),
+    @Json(name = "fact_assertion") val factAssertion: FactAssertion? = null,
+)
 
 data class MatrixEntity(
     @Json(name = "entity_id") val entityId: String,

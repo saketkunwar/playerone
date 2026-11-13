@@ -275,6 +275,48 @@
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null
+    },
+    "capme-agent-frontend/24.2": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-13T10:12:03.394014+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "capme-agent-frontend/25.2": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-13T10:23:46.797899+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "capme-agent-frontend/25.3": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-13T10:40:45.479613+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "capme-agent-frontend/25.6": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-13T10:59:13.483607+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "capme-agent-frontend/25.9": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-13T11:09:43.443174+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "capme-agent-frontend/28.2": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-13T11:50:38.894484+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
     }
   }
 }

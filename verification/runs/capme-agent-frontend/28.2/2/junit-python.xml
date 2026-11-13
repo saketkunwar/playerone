@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="0.827" timestamp="2026-11-13T17:06:36.341528+05:45" hostname="mutex"><properties><property name="hypothesis-statistics-tests/properties/python/capme-agent-frontend/28.2/test_milestone_scheduler_property.py::test_kinetic_milestones_follow_a21" value="dGVzdHMvcHJvcGVydGllcy9weXRob24vY2FwbWUtYWdlbnQtZnJvbnRlbmQvMjguMi90ZXN0X21pbGVzdG9uZV9zY2hlZHVsZXJfcHJvcGVydHkucHk6OnRlc3Rfa2luZXRpY19taWxlc3RvbmVzX2ZvbGxvd19hMjE6CgogIC0gZHVyaW5nIGdlbmVyYXRlIHBoYXNlICgwLjQ5IHNlY29uZHMpOgogICAgLSBUeXBpY2FsIHJ1bnRpbWVzOiB+IDAtMzEwIG1zLCBvZiB3aGljaCB+IDAtMjQzIG1zIGluIGRhdGEgZ2VuZXJhdGlvbgogICAgLSA5IHBhc3NpbmcsIDEgZmFpbGluZywgYW5kIDIgaW52YWxpZCB0ZXN0IGNhc2VzCiAgICAtIEZvdW5kIDEgZGlzdGluY3QgZXJyb3IgaW4gdGhpcyBwaGFzZQoKICAtIGR1cmluZyBzaHJpbmsgcGhhc2UgKDAuMTQgc2Vjb25kcyk6CiAgICAtIFR5cGljYWwgcnVudGltZXM6IH4gMy0xNyBtcywgb2Ygd2hpY2ggPCAxbXMgaW4gZGF0YSBnZW5lcmF0aW9uCiAgICAtIDYgcGFzc2luZywgMyBmYWlsaW5nLCBhbmQgMCBpbnZhbGlkIHRlc3QgY2FzZXMKICAgIC0gVHJpZWQgOSBzaHJpbmtzIG9mIHdoaWNoIDIgd2VyZSBzdWNjZXNzZnVsCgogIC0gU3RvcHBlZCBiZWNhdXNlIG5vdGhpbmcgbGVmdCB0byBkbw==" /></properties><testcase classname="tests.properties.python.capme-agent-frontend.28.2.test_milestone_scheduler_property" name="test_kinetic_milestones_follow_a21" time="0.667"><failure message="assert False&#10; +  where False = all(&lt;generator object test_kinetic_milestones_follow_a21.&lt;locals&gt;.&lt;genexpr&gt; at 0x7e0f384df760&gt;)&#10;Failing test case: test_kinetic_milestones_follow_a21(&#10;    events=[_InputEvent(kind='PERMISSION_REQUEST', text='0', at=0.0),&#10;     _InputEvent(kind='TURN_END', text='0', at=0.0)],&#10;)&#10;Explanation:&#10;    These lines were always and only run by failing test cases:&#10;[+3 more lines; full report in element text]">@settings(max_examples=60, deadline=None)
+&gt;   @given(_events())
+                   ^^^
+
+tests/properties/python/capme-agent-frontend/28.2/test_milestone_scheduler_property.py:286: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+events = [_InputEvent(kind='PERMISSION_REQUEST', text='0', at=0.0), _InputEvent(kind='TURN_END', text='0', at=0.0)]
+
+    @settings(max_examples=60, deadline=None)
+    @given(_events())
+    def test_kinetic_milestones_follow_a21(events: list[_InputEvent]) -&gt; None:
+        """Permission/ungated priority, 15-second ordinary spacing, latest-only."""
+        from capme.agent import voice
+    
+        clock = _Clock()
+        sink = _VoiceSink(clock)
+        scheduler = _make_scheduler(voice, sink, clock)
+    
+        for event in events:
+            clock.value = event.at
+            _flush(scheduler, event.at)
+            _submit(scheduler, event, event.at)
+            _flush(scheduler, event.at)
+        clock.value = events[-1].at + 15
+        _flush(scheduler, clock.value)
+    
+        expected = _oracle(events)
+        assert sink.calls == expected
+    
+        ordinary_calls = [
+            (at, text)
+            for at, text in sink.calls
+            if text in {event.text for event in events if event.kind in _ORDINARY}
+        ]
+&gt;       assert all(
+            later_at - earlier_at &gt;= 15
+            for (earlier_at, _), (later_at, _) in zip(ordinary_calls, ordinary_calls[1:])
+        )
+E       assert False
+E        +  where False = all(&lt;generator object test_kinetic_milestones_follow_a21.&lt;locals&gt;.&lt;genexpr&gt; at 0x7e0f384df760&gt;)
+E       Failing test case: test_kinetic_milestones_follow_a21(
+E           events=[_InputEvent(kind='PERMISSION_REQUEST', text='0', at=0.0),
+E            _InputEvent(kind='TURN_END', text='0', at=0.0)],
+E       )
+E       Explanation:
+E           These lines were always and only run by failing test cases:
+E               /tmp/capme-wt-6nlekvcy/wt/tests/properties/python/capme-agent-frontend/28.2/test_milestone_scheduler_property.py:314
+E       
+E       You can reproduce this test case by temporarily adding @reproduce_failure('6.170.15', b'AAFBAAFBAgBBAEEAgTCBMA==') as a decorator on your test function
+
+tests/properties/python/capme-agent-frontend/28.2/test_milestone_scheduler_property.py:311: AssertionError</failure></testcase></testsuite></testsuites>

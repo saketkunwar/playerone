@@ -13,6 +13,11 @@ _CUE_FOR_DERIVATION: dict[EpistemicDerivation, Earcon] = {
 _ACTIONABLE_TIERS = frozenset({RiskTier.LOW, RiskTier.MEDIUM, RiskTier.HIGH_CRITICAL})
 
 
+def agent_turn_dedupe_key(agent_session_id: str, turn_index: int) -> str:
+    """Deduplication key for agent cues, used in place of ``message_id`` (Req 15.6, design A15)."""
+    return f"{agent_session_id}:{turn_index}"
+
+
 def verified_cue(csp: CSP) -> Earcon | None:
     """The cue the Earcon_Engine plays once derivations and risk are known; none for SYSTEM_ERROR."""
     summary = csp.epistemic_summary

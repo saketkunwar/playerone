@@ -39,5 +39,6 @@ include = ["capme*", "capme_verification*"]
 [tool.setuptools.package-data]
 "capme_verification.harness" = ["templates/*.tmpl"]
 "capme.memory" = ["migrations/*/*.sql"]
+"capme.views" = ["templates/*.json"]
 [tool.mypy]
 strict = true

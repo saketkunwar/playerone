@@ -5,7 +5,14 @@ export type EarconCue =
   | "TONE_INFERRED"
   | "TONE_SPECULATIVE"
   | "ALERT_CONFLICT"
-  | "PROMPT_HITL";
+  | "PROMPT_HITL"
+  | "AGENT_DONE"
+  | "AGENT_FAILED";
+
+/** Deduplication key for agent cues, used in place of `message_id` (Req 15.6, design A15). */
+export function agentTurnDedupeKey(agentSessionId: string, turnIndex: number): string {
+  return `${agentSessionId}:${turnIndex}`;
+}
 
 export interface EarconOptions {
   /** Starts playback of `cue` for `messageId`. */

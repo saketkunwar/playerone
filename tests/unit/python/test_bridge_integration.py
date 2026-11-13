@@ -560,7 +560,7 @@ def test_idle_clock_starts_when_the_last_client_leaves(
     assert parts.sessions.get(sid) is None
     assert client.get("/api/status", headers=AUTH).json() == {
         "protocol_version": PROTOCOL_VERSION,
-        "csp_version": "1.0.0",
+        "csp_version": "1.1.0",
         "active_sessions": 0,
         "connected_clients": 0,
     }

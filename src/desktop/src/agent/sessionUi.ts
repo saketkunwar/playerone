@@ -1,0 +1,60 @@
+/** Pure helpers for the desktop session view (Req 9.12, 14.2, 18.7, 26.10). */
+import type { ViewAction } from "../views";
+
+export interface SideBySide {
+  before: string;
+  after: string;
+}
+
+/** Split a unified diff into the before pane (context and removed lines) and the after pane (context and added). */
+export function splitUnifiedDiff(diff: string): SideBySide {
+  const before: string[] = [];
+  const after: string[] = [];
+  for (const line of diff.split("\n")) {
+    if (line.startsWith("---") || line.startsWith("+++") || line.startsWith("@@")) continue;
+    if (line.startsWith("-")) before.push(line.slice(1));
+    else if (line.startsWith("+")) after.push(line.slice(1));
+    else {
+      const ctx = line.startsWith(" ") ? line.slice(1) : line;
+      before.push(ctx);
+      after.push(ctx);
+    }
+  }
+  return { before: before.join("\n"), after: after.join("\n") };
+}
+
+export interface SessionCapabilities {
+  usage: boolean;
+  modes: boolean;
+  available_modes: readonly string[];
+  /** True only when the backend advertises a compaction method (Req 18.7). */
+  compaction: boolean;
+}
+
+export interface SessionActions {
+  stop: () => void;
+  stopAndClear: () => void;
+  setMode: (mode: string) => void;
+  runCheck: (command: string) => void;
+  compact: () => void;
+  openTurn: (turnId: string) => void;
+}
+
+/** Route a Summary-tab action. RUN_CHECK runs the check; OPEN_TURN opens the turn; others are not handled here. */
+export function dispatchViewAction(action: ViewAction, actions: Pick<SessionActions, "runCheck" | "openTurn">): boolean {
+  if (action.kind === "RUN_CHECK") {
+    actions.runCheck(action.ref);
+    return true;
+  }
+  if (action.kind === "OPEN_TURN") {
+    actions.openTurn(action.ref);
+    return true;
+  }
+  return false;
+}
+
+export const SUMMARY_TEMPLATE_ID = "session_summary";
+
+export function summaryUrl(sessionId: string): string {
+  return `/api/agent/sessions/${encodeURIComponent(sessionId)}/views/${SUMMARY_TEMPLATE_ID}`;
+}

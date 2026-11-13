@@ -1,0 +1,17 @@
+{
+  "schema_version": "1",
+  "template_id": "session_summary",
+  "root": {
+    "kind": "stack",
+    "key": "root",
+    "props": {"gap": 12},
+    "children": [
+      {"kind": "metric_tiles", "key": "facts", "title": "Turn facts", "bind": "session.facts_tiles", "props": {"max_tiles": 12}},
+      {"kind": "file_list", "key": "files", "title": "Files changed", "bind": "session.files_changed", "props": {"group_by_dir": true}},
+      {"kind": "table", "key": "checks", "title": "Check runs", "bind": "session.checks", "props": {"max_rows": 200}},
+      {"kind": "bar_chart", "key": "usage", "title": "Usage per turn", "bind": "session.usage_per_turn", "alternatives": ["line_chart"]},
+      {"kind": "timeline", "key": "timeline", "title": "Timeline", "bind": "session.timeline", "density": "compact", "props": {"max_items": 200}},
+      {"kind": "item_list", "key": "ungated", "title": "Ungated actions", "bind": "session.ungated"}
+    ]
+  }
+}

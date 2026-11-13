@@ -30,7 +30,8 @@ from capme.csp.models import (
 )
 from capme.csp.sources import SourceReader
 
-SUPPORTED_CSP_VERSION = "1.0.0"
+SUPPORTED_CSP_VERSION = "1.1.0"
+BASE_CSP_VERSION = "1.0.0"  # SYSTEM_ERROR CSPs carry no 1.1.0 field, so they stay 1.0.0
 SUPPORTED_MAJOR = 1
 SUPPORTED_MIN_MINOR = 0
 KOKORO_WPM = 165
@@ -231,7 +232,7 @@ def make_system_error(kind: SystemErrorKind, reason: str) -> CSP:
         spoken_projection=SpokenProjection(
             bluf_headline=HEADLINES[kind], voice_options_prompt="", grammar_triggers=[]
         ),
-        csp_version=SUPPORTED_CSP_VERSION,
+        csp_version=BASE_CSP_VERSION,
         message_id=uuid4(),
         provenance_ledger=[],
         audit_claims=[],

@@ -463,123 +463,123 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
   - _Requirements: 24.7, 24.8_
 ### Wave 4: Presentation and voice
 
-- [ ] 24. Turn_Facts and the Presenter (component A11)
+- [x] 24. Turn_Facts and the Presenter (component A11)
   - _Tier: 2_
   - _Requirements: 8.1, 8.5_
 
-  - [ ] 24.1 (a) Write locked tests for Turn_Facts and the fact check
+  - [x] 24.1 (a) Write locked tests for Turn_Facts and the fact check
     - Harness for task 24.2; Properties A18, A19
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 8.1, 8.2, 8.5_
 
-  - [ ] 24.2 (b) Implement Turn_Facts, CSP 1.1.0 and the Presenter
+  - [x] 24.2 (b) Implement Turn_Facts, CSP 1.1.0 and the Presenter
     - `agent/facts.py` (facts and the `facts/` source), Python CSP model `fact_assertion` and `SUPPORTED_CSP_VERSION = "1.1.0"`, `agent/presenter.py` (sources, segment budget, prompt section, fact check, Belnap and earcon recompute, `csp_citations`, failure and budget-blocked states, `on_demand`)
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.8, 17.1, 20.5_
 
-  - [ ] 24.3 (c) Write vanilla tests for the Presenter
+  - [x] 24.3 (c) Write vanilla tests for the Presenter
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 8.5, 8.6_
 
-  - [ ] 24.4 Client CSP 1.1.0 models
+  - [x] 24.4 Client CSP 1.1.0 models
     - TypeScript and Kotlin CSP models accept the optional `fact_assertion`; existing engine client tests and render fixtures still pass
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 8.4_
 
-- [ ] 25. Agent_View_Compiler and data-centric views (components A12, A26)
+- [x] 25. Agent_View_Compiler and data-centric views (components A12, A26)
   - Amended 2026-11-13 (user-approved, Requirement 26): tasks 25.5 to 25.10 add the View_Spec, the Data_Catalog and the desktop View_Compiler before the desktop screens of task 26 are built on them.
   - _Tier: 2_
   - _Requirements: 14.1, 17.3, 26.4, 26.5_
 
-  - [ ] 25.1 (a) Write locked tests for the Agent_View_Compiler ports
+  - [x] 25.1 (a) Write locked tests for the Agent_View_Compiler ports
     - Harness for tasks 25.2 and 25.3; Property A20 (TypeScript and Kotlin) on shared fixtures in `tests/unit/fixtures/agent_view/`
     - _Tier: 2_
     - _Tags: locked-tests, ui-layout_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 8.7, 14.1, 14.2, 14.3, 14.4, 14.5, 17.3_
 
-  - [ ] 25.2 (b) Implement the TypeScript Agent_View_Compiler
+  - [x] 25.2 (b) Implement the TypeScript Agent_View_Compiler
     - `src/desktop/src/agent/compiler.ts`, `model.ts`; mobile cells through the engine Viewport_Verifier
     - _Tier: 2_
     - _Tags: ui-layout_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 8.6, 8.7, 10.6, 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 18.7_
 
-  - [ ] 25.3 (b) Implement the Kotlin Agent_View_Compiler
+  - [x] 25.3 (b) Implement the Kotlin Agent_View_Compiler
     - `com.example.capme.agent.AgentViewCompiler` and model; same fixtures as task 25.2
     - _Tier: 2_
     - _Tags: ui-layout_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 8.6, 8.7, 10.6, 14.1, 14.3, 14.4, 14.5, 14.6, 18.7_
 
-  - [ ] 25.4 (c) Write vanilla tests for the Agent_View_Compiler ports
+  - [x] 25.4 (c) Write vanilla tests for the Agent_View_Compiler ports
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 14.1, 14.4_
 
-  - [ ] 25.5 (a) Write locked tests for the View_Spec validator and the Data_Catalog
+  - [x] 25.5 (a) Write locked tests for the View_Spec validator and the Data_Catalog
     - Harness for task 25.6; Properties A34, A36 (session entries of design A26)
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 26.1, 26.2, 26.3, 26.4_
 
-  - [ ] 25.6 (b) Implement the View_Spec, the Component_Registry, the session Data_Catalog and the view route
+  - [x] 25.6 (b) Implement the View_Spec, the Component_Registry, the session Data_Catalog and the view route
     - `capme/views/spec.py` (models of design A26, `export_schemas()` so the TypeScript types are generated), `registry.py` (kinds, accepted shapes, layout prop schemas, exported as `component_registry.json` for the desktop build), `catalog.py` (the six session entries), `validate.py` (schema, registry and limit checks, default-template fallback, never raises), `templates/session_summary.json`, `GET /api/agent/sessions/{sid}/views/{template_id}` returning the View_Document with `data_sha256`
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 26.1, 26.2, 26.3, 26.4, 26.10_
 
-  - [ ] 25.7 (c) Write vanilla tests for the View_Spec validator and the Data_Catalog
+  - [x] 25.7 (c) Write vanilla tests for the View_Spec validator and the Data_Catalog
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 26.2, 26.4_
 
-  - [ ] 25.8 (a) Write locked tests for the View_Compiler
+  - [x] 25.8 (a) Write locked tests for the View_Compiler
     - Harness for task 25.9; Property A35 (TypeScript, fast-check), with the View_Spec and View_Data types generated by task 25.6
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 26.5, 26.6, 26.7, 26.8, 26.11_
 
-  - [ ] 25.9 (b) Implement the View_Compiler and the View_Components
+  - [x] 25.9 (b) Implement the View_Compiler and the View_Components
     - `src/desktop/src/views/compile.ts` (pure `compileView`), `format.ts`, `components/` with one component per registry kind and the `fallback` table, `charts/svg.ts` (scales and ticks; no chart dependency), `graph/layout.ts` (layered layout), view actions to the existing routes (no approve, decline or pin), `text` through the Markdown settings of design A12 with an author label
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 26.5, 26.6, 26.7, 26.8, 26.9, 26.11, 26.12_
 
-  - [ ] 25.10 (c) Write vanilla tests for the View_Compiler
+  - [x] 25.10 (c) Write vanilla tests for the View_Compiler
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 26.5, 26.6, 26.8_
 
-- [ ] 26. Desktop_Client agent screens
+- [x] 26. Desktop_Client agent screens
   - _Tier: 1_
   - _Requirements: 14.2, 14.7, 14.8_
 
-  - [ ] 26.1 Project home and Project editor
+  - [x] 26.1 Project home and Project editor
     - Project list, create, edit, archive, Source_Folders with labels, Critical_Scopes (defaults shown read-only), Check_Commands, budgets, ignore lists; session list per Project; pending approval counts
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 1.6, 14.8, 20.3_
 
-  - [ ] 26.2 Session view and approvals
+  - [x] 26.2 Session view and approvals
     - Renders the Agent_View plan: timeline, side-by-side diff approval cards with the engine DESKTOP_DIFF two-step confirm, facts, CSP panel, checks with "run check", usage bar with compaction, raw panel; sanitized Markdown (`markdown-it`, `html: false`); `desk.open` banner; stop and stop-and-clear; mode picker from advertised modes; a Summary tab that renders the `session_summary` View_Template through the View_Compiler of task 25.9
     - _Tier: 0_
     - _Tags: ui-layout_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 2.8, 4.3, 4.6, 9.12, 14.2, 14.7, 16.3, 16.4, 18.7, 26.10_
 
-  - [ ] 26.3 Sources page, budget page and ungated review
+  - [x] 26.3 Sources page, budget page and ungated review
     - Source list with skips and reasons; budget usage and limits with the "turn can overrun" note; UNGATED_ACTION review and resolve
     - _Tier: 0_
     - _Tags: ui-layout_
@@ -597,43 +597,43 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 16.5, 16.6, 16.7, 16.8, 20.1_
 
-  - [ ] 27.2 Project list and session start
+  - [x] 27.2 Project list and session start
     - Non-archived Projects, start or open sessions, backend choice; no create or edit
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 1.6, 2.8, 16.1, 16.2_
 
-  - [ ] 27.3 GLANCEABLE_MOBILE and DEEP_AUDIT_MOBILE session views
+  - [x] 27.3 GLANCEABLE_MOBILE and DEEP_AUDIT_MOBILE session views
     - Compose rendering of the Agent_View plan: status label, headline, counters, thumb-zone approval dock, bottom-sheet deep audit with unified diffs, "Open on desk" sending `desk.open.request`
     - _Tier: 0_
     - _Tags: ui-layout_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 14.3, 14.4, 14.6, 14.7, 16.3_
 
-- [ ] 28. Voice and earcons (components A14, A15)
+- [x] 28. Voice and earcons (components A14, A15)
   - _Tier: 2_
   - _Requirements: 15.3, 15.4_
 
-  - [ ] 28.1 (a) Write locked tests for the milestone scheduler
+  - [x] 28.1 (a) Write locked tests for the milestone scheduler
     - Harness for task 28.2; Property A21
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 15.3, 15.4_
 
-  - [ ] 28.2 (b) Implement agent voice
+  - [x] 28.2 (b) Implement agent voice
     - `agent/voice.py`: read-back controller with the 2 s send and stop phrases, fixed acknowledgements within the engine Req 15.15 budget, agent intents (stop, status, approve, decline, pin), milestone scheduler, Direct_Backend fallback when no session is open
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 15.7_
 
-  - [ ] 28.3 Earcons AGENT_DONE and AGENT_FAILED
+  - [x] 28.3 Earcons AGENT_DONE and AGENT_FAILED
     - Enum values in Python, TypeScript and Kotlin; synthesis per design A15 on both clients; agent dedupe keys; earcon duration tests extended
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 15.6_
 
-  - [ ] 28.4 (c) Write vanilla tests for agent voice
+  - [x] 28.4 (c) Write vanilla tests for agent voice
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
