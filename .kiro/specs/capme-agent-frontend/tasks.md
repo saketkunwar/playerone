@@ -313,28 +313,55 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
 
 ### Wave 3: Safety and work verification
 
-- [ ] 18. Permission_Bridge (component A6)
+- [ ] 18. Autonomy_Policy and Permission_Bridge (components A25, A6)
+  - Amended 2026-11-13 (user-approved autonomy levels, Requirement 25): the Autonomy_Policy and its Policy_Profile come first, because the Permission_Bridge and ungated detection use its decisions.
   - _Tier: 2_
-  - _Requirements: 9.1, 9.5, 9.7, 9.13, 19.7_
+  - _Requirements: 9.1, 9.5, 9.7, 9.13, 19.7, 25.4, 25.12_
 
-  - [ ] 18.1 (a) Write locked tests for the Permission_Bridge
-    - Harness for task 18.2; Properties A7, A8, A9, A10, A11
+  - [ ] 18.1 Settle the Policy_Profile facts (tests marked `kiro`)
+    - Against kiro-cli in a temporary git repo, with `CAPME_KIRO_TEST_MODEL=claude-haiku-5.5`: a generated JSON profile in `~/.kiro/agents/` (name `capme-probe-<uuid>`, deleted afterwards) is listed as a mode and applied by `session/set_config_option`; whether a changed profile is re-read when the mode is re-selected in a running session; whether `effect: ask` exists; how relative and absolute globs are anchored; that allowed actions still arrive as `tool_call` events with their input
+    - Record results in `acp-spike.md` and update the NOT YET VERIFIED items of design.md "Facts this design relies on" and A25 before task 18.3 starts
+    - _Tier: 1_
+    - _Model: Builder (Claude Sonnet 5.5)_
+    - _Requirements: 25.2, 25.11_
+
+  - [ ] 18.2 (a) Write locked tests for the Autonomy_Policy
+    - Harness for task 18.3; Properties A31, A33
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
-    - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.13, 19.5, 19.7, 20.2_
+    - _Requirements: 25.2, 25.3, 25.4, 25.5, 25.12_
 
-  - [ ] 18.2 (b) Implement the Permission_Bridge
-    - `agent/permission.py`: Agent_Action builder, HITL_Proposal digest and `clip300`, rationale templates, floors around `classify_risk`, `AgentPermissionExecutor` under `agent:`, decline callback, holds and expiry, request state machine with record-then-send ordering, approval views
+  - [ ] 18.3 (b) Implement the Autonomy_Policy and the Policy_Profile
+    - `agent/autonomy.py`: `decide`, `split_commands`, `render_profile`, `write_profile` (atomic, mode 0600, under `~/.kiro/agents/`); Project fields `autonomy`, `routine_commands`, `hard_stop_commands`, `unlisted_action`, `max_turn_min` with validation and desk-only edits; Kiro_ACP_Backend handshake step 3c applies and checks the profile (AGENT_POLICY_UNAVAILABLE, fail closed) and re-applies it after an autonomy change
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
-    - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.11, 9.12, 9.13, 19.5, 19.7, 20.2_
+    - _Requirements: 3.2, 25.1, 25.2, 25.3, 25.4, 25.5, 25.11, 25.12_
 
-  - [ ] 18.3 (c) Write vanilla tests for the Permission_Bridge
+  - [ ] 18.4 (c) Write vanilla tests for the Autonomy_Policy
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
-    - _Requirements: 9.5, 9.8, 9.13_
+    - _Requirements: 25.3, 25.4, 25.5_
+
+  - [ ] 18.5 (a) Write locked tests for the Permission_Bridge
+    - Harness for task 18.6; Properties A7, A8, A9, A10, A11
+    - _Tier: 2_
+    - _Tags: locked-tests_
+    - _Model: Verifier (GPT-5.6 Luna)_
+    - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.13, 19.5, 19.7, 20.2, 25.6_
+
+  - [ ] 18.6 (b) Implement the Permission_Bridge
+    - `agent/permission.py`: Agent_Action builder, HITL_Proposal digest and `clip300`, rationale templates, floors around `classify_risk`, `AgentPermissionExecutor` under `agent:`, decline callback, holds and expiry, request state machine with record-then-send ordering, approval views; autonomy decisions before the gate (DENY → `reject_once` and HARD_STOP_BLOCKED, ALLOW and `unlisted_action` ALLOW below HIGH_CRITICAL → `allow_once`, deferral → RUN_NEEDS_YOU), each decision recorded in the Turn_Record with the profile hash
+    - _Tier: 2_
+    - _Model: Builder (Claude Sonnet 5.5)_
+    - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.11, 9.12, 9.13, 19.5, 19.7, 20.2, 25.6, 25.7_
+
+  - [ ] 18.7 (c) Write vanilla tests for the Permission_Bridge
+    - _Tier: 2_
+    - _Tags: vanilla-tests_
+    - _Model: Builder (Claude Sonnet 5.5)_
+    - _Requirements: 9.5, 9.8, 9.13, 25.6_
 
 - [ ] 19. Work_Verifier (component A8)
   - _Tier: 2_
@@ -361,26 +388,26 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
 
 - [ ] 20. Ungated action detection (component A7)
   - _Tier: 2_
-  - _Requirements: 10.1, 10.2_
+  - _Requirements: 10.1, 10.2, 25.8_
 
   - [ ] 20.1 (a) Write locked tests for ungated detection
-    - Harness for task 20.2; Property A12
+    - Harness for task 20.2; Properties A12, A32
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
-    - _Requirements: 10.1, 10.2_
+    - _Requirements: 10.1, 10.2, 25.8, 25.9_
 
   - [ ] 20.2 (b) Implement ungated detection
-    - `agent/ungated.py`: tool-call and diff checks, ledger entries with UNGATED_ACTION, notice and ALERT_CONFLICT, `suspend` and `alert` handling in the gateway
+    - `agent/ungated.py`: tool-call and diff checks, ledger entries with UNGATED_ACTION, notice and ALERT_CONFLICT, `suspend` and `alert` handling in the gateway; at ROUTINE and YOLO, classification of every completed state-changing tool call as BRIDGE_APPROVED, POLICY_ALLOWED or UNGATED with the turn's Autonomy_Policy, Hard_Stop matches recorded as Ungated_Actions, no notice for Policy_Allowed actions, RUN_FINISHED at turn end, and the `max_turn_min` turn limit (TURN_TIME_LIMIT)
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
-    - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5_
+    - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 25.8, 25.9, 25.10_
 
   - [ ] 20.3 (c) Write vanilla tests for ungated detection
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
-    - _Requirements: 10.1, 10.2, 10.4_
+    - _Requirements: 10.1, 10.2, 10.4, 25.8_
 
 - [ ] 21. Budget_Guard and resource limits (component A17)
   - _Tier: 2_
@@ -412,10 +439,10 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
   - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.5, 19.6_
 
 - [ ] 23. Checkpoint: Wave 3
-  - Run all gates and tests for the wave; run one `kiro` test with an approved write, a declined write, an approved command and an ungated check; ask the user if questions arise.
+  - Run all gates and tests for the wave; run one `kiro` test with an approved write, a declined write, an approved command and an ungated check; run one `kiro` test of a YOLO Project in which a write and a command run without a permission request, a Hard_Stop command is blocked, no Ungated_Action is recorded for the allowed actions, and RUN_FINISHED is sent; ask the user if questions arise.
   - _Tier: 0_
   - _Model: Builder (Claude Sonnet 5.5)_
-  - _Requirements: 9.13, 10.1, 24.6_
+  - _Requirements: 9.13, 10.1, 24.6, 25.8, 25.9_
 
 ### Wave 4: Presentation and voice
 

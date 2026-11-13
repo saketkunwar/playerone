@@ -22,6 +22,8 @@ From the Meta Model API check (2026-11-11): `GET https://api.meta.ai/v1/models` 
 
 Settled by task 2.1 and 2.2 (2026-11-12, kiro-cli 3.2.1; results in `acp-spike.md`): `session/load` replay marking, `session/cancel` behaviour, shell command permission requests, `mcpServers` in `session/new`, MCP tool output in `tool_call_update`, `systemd-run --scope` keeping stdio pipes, Muse streaming. Still NOT verified: Muse 403/429/5xx behaviour, and whether the unmarked `session_info_update` during a replay repeats earlier credits.
 
+From the autonomy probe (2026-11-13, kiro-cli 3.2.1, v3 engine, model `claude-haiku-5.5`, two runs, ACP client CAPME's probe helper): an agent profile file in `.kiro/agents/` of the working folder is listed in `session/new` `modes` and is selected with `session/set_config_option` (`mode`); with that mode, `permissions.rules` entries `fs_write` allow `**`, `fs_read` allow `**`, `shell` allow `["echo *", ...]` made the file write and `echo ok` run with no `session/request_permission`; `shell` deny `["rm *", ...]` blocked `rm -rf ./x` with no request (the agent reported the block); a command matching no rule (`date`) sent the normal permission request. Policy-allowed actions still arrive as `tool_call` / `tool_call_update` events. NOT YET VERIFIED: a generated profile in the global `~/.kiro/agents/` directory in JSON form (the kirocrew JSON profiles there are listed as modes, but none with these rules was tested); whether kiro-cli re-reads a changed profile when the mode is re-selected in a running session; the `effect: ask` value; how relative globs are anchored (absolute globs are used below).
+
 ### Key design decisions
 
 | Id | Decision | Why |
@@ -39,6 +41,7 @@ Settled by task 2.1 and 2.2 (2026-11-12, kiro-cli 3.2.1; results in `acp-spike.m
 | DA-11 | The Spec_Inspector has its own parser in `capme.inspect`, kept equal to `capme_verification.tiers.parse_tasks_md` by a differential property | The product package must not import the verification package; the property stops them drifting |
 | DA-12 | Per-session Agent_Event `seq` is assigned when the event is stored in L3 table `agent_events`; replay reads from that table | One source of truth for replay, gaps and the Turn_Record |
 | DA-13 | The Muse_Provider reuses the `anthropic` SDK with `base_url` set; if the streaming check fails, the fallback is the OpenAI-compatible Chat Completions path with the `openai` SDK | No new dependency on the happy path |
+| DA-15 | Autonomy (Req 25) is enforced first by kiro-cli itself through a CAPME-generated Policy_Profile selected as the session mode, and second by CAPME: the Permission_Bridge decides the requests that still arrive, and ungated detection re-evaluates every completed tool call against the same Autonomy_Policy | kiro-cli already enforces allow and deny rules natively; CAPME does not reimplement them, but a profile glob is not a sandbox, so CAPME re-checks |
 | DA-14 | The verification pipeline keys tasks by `"<spec>/<task_id>"`; engine entries migrate to `capme-engine/<task_id>`; engine harness paths stay as they are; new-spec harness paths add a `<spec>` segment | Req 24 without moving any locked engine harness |
 
 ### Design extensions flagged for review
@@ -46,6 +49,8 @@ Settled by task 2.1 and 2.2 (2026-11-12, kiro-cli 3.2.1; results in `acp-spike.m
 - **E-1 (Req 8.5).** The contradiction rule is guaranteed for claims that carry a `fact_assertion`. A claim about an action that the Presenter writes without one falls back to engine Req 11: it is DIRECT_EXTRACTION only if its cited spans entail it, so a false action claim ends up SPECULATIVE_EXTRAPOLATION rather than CONFLICT_DETECTED. The Presenter prompt requires `fact_assertion` on action claims, and the Agent_View shows "unchecked action claim" for any claim whose statement matches the action-verb lexicon but has no `fact_assertion`.
 - **E-2 (Req 8.3).** The Presenter's sources include the `facts/…` source of DA-7. It is a deterministic rendering of the Turn_Record and Work_Checks, so it adds no new information.
 - **E-3 (Req 13.5).** The span sink of DA-8 is a write path from the Span_Tool to the Agent_Gateway. It carries only span coordinates the Span_Tool just served; the gateway checks each against the SourceStore before recording it.
+
+- **E-4 (Req 25).** CAPME writes the Policy_Profile into `~/.kiro/agents/`, a Critical_Scope the agent may not write (Req 25.11). This is the first place CAPME writes outside its own CAPME_Data_Dir. Profile globs match command strings, so a command that hides a Hard_Stop (a script file written and then run, an alias, `find -delete`) is not blocked by kiro-cli; the post-turn re-check (A7, Req 25.8) catches only what the tool call input shows. The autonomy page states this: ROUTINE and YOLO are not a sandbox.
 
 ## Architecture
 
@@ -321,7 +326,7 @@ proc = await asyncio.create_subprocess_exec(*cmd, cwd=project.root, env=scrubbed
 3. Session configuration (Req 3.2), after both `session/new` and `session/load`, in this order, each with a 30 s timeout. Whether the settings survive a `session/load` is NOT YET MEASURED, so they are always sent again; the calls are idempotent.
    a. Model: if `project.kiro_model` is set and is not among the `options[].value` of the `model` entry of `configOptions`, do not send it. Send notice AGENT_MODEL_UNAVAILABLE naming the advertised values; the session continues on the Kiro default. Otherwise send `session/set_config_option {sessionId, configId: "model", value}` and confirm `currentValue` in the returned `configOptions`. A JSON-RPC error or a different `currentValue` gives the same notice.
    b. Autopilot: always `session/set_config_option {sessionId, configId: "autopilot", value: "on"}`. With `on`, every write and shell command arrives as its own permission request and no turn-level "Review changes" request follows. A "Review changes" request that arrives anyway has no table `kind`, so A6 maps it to OTHER (HIGH_CRITICAL). If this call errors, log WARNING and continue, because `on` is the default.
-   c. Mode: the wanted mode is `project.kiro_agent` if set, else `project.kiro_mode` (agents are modes on v3).
+   c. Mode: the wanted mode is `project.kiro_agent` if set, else `project.kiro_mode` (agents are modes on v3). For a Project at ROUTINE or YOLO the wanted mode is the Policy_Profile `capme-<project_id>`, written first by `autonomy.write_profile`, and a mismatch after setting it is AGENT_POLICY_UNAVAILABLE with the session FAILED (A25, Req 25.2). Under a Policy_Profile, writes and commands the profile allows run without a permission request; only the rest arrive as requests (autonomy probe, 2026-11-13).
    A timeout in a, b or c sets the session FAILED with AGENT_UNAVAILABLE, the same as an `initialize` timeout.
 
    If the wanted mode differs from the current mode, set it with `session/set_mode {sessionId, modeId}`; if the method is not supported, fall back to `session/set_config_option {sessionId, configId: "mode", value}`. kiro-cli 3.2.1 accepts both (task 2.1); use `session/set_mode` and confirm with the `config_option_update` that follows. The agent does not reject an unknown mode (it falls back to `vibe`), so the check against `modes.availableModes` is the only guard. A mode not in the advertised `modes.availableModes` is rejected before sending (Req 4.3).
@@ -486,6 +491,8 @@ The bridge never maps to `allow_always` or `reject_always`; the option resolver 
 
 **Trusted read-only requests (Req 3.2, amendment 2026-11-12).** These replace the v2-only `--trust-tools`. When a PERMISSION_REQUEST arrives, the bridge first computes the request's trust key (A2). If the key is in `project.trusted_tools` and also in `tool_table.READ_ONLY_TOOLS` (checked again at runtime, not only at save), the bridge builds no HITL_Proposal and makes no Jev call. It answers `allow_once` with the usual ordering: (1) one L3 transaction stores the `permission_requests` row as ALLOWED with surface `trusted_tools` and no `proposal_id`, (2) a Turn_Record `decision` line with `"surface":"trusted_tools","proposal_id":null`, (3) the answer goes to stdin. The failure paths are the same as for gated answers. Every other request, including one whose key matches only one of the two sets, takes the normal gate path. This path sends only `allow_once`, so Property A11 still holds.
 
+**Autonomy decisions (Req 25.6).** For a Project at ROUTINE or YOLO, after the trusted-tools check and before the gate, the bridge calls `autonomy.decide(project_snapshot, action)` (A25). DENY: answer `reject_once`, record surface `autonomy` with the matched Hard_Stop, notice HARD_STOP_BLOCKED, no HITL_Proposal. ALLOW: answer `allow_once`, surface `autonomy`, no HITL_Proposal and no Jev call. ASK with `unlisted_action = ALLOW`: compute the risk tier with `classify_risk` plus the floors above but do not route; below HIGH_CRITICAL answer `allow_once` with surface `autonomy_unlisted`, otherwise take the normal gate path. Every other ASK takes the normal gate path; when the gate defers, notice RUN_NEEDS_YOU (once per request). The ordering of record and answer is the same as for gated answers. These paths send only `allow_once` or `reject_once`, so Property A11 holds; a HIGH_CRITICAL action is never answered here, so Property A9 holds.
+
 **Holds (Req 9.8).** When the gate defers (ledger entry created with HIGH_CRITICAL_DEFERRED, APPROVAL_TIMEOUT or GATE_UNAVAILABLE), the bridge starts a hold timer for `project.max_hold_s`. On expiry: CAS HELD → EXPIRED, ledger PINNED_UNRESOLVED → DECLINED, `reject_once`, notice APPROVAL_HOLD_EXPIRED. A later desk approval of an expired proposal is rejected by the gate's "already decided" path (engine Req 13.18).
 
 **Withdrawal (Req 9.11).** Every terminal transition broadcasts `hitl.request.withdrawn {proposal_id}` to all subscribers of the session. Clients drop the approval UI on receipt. (This is an additive event type, Req 6.1.)
@@ -500,8 +507,8 @@ The bridge never maps to `allow_always` or `reject_always`; the option resolver 
 
 At turn end, after the Work_Diff:
 
-1. **Tool-call check.** For each `tool_call_id` seen in the turn, take its last TOOL_CALL or TOOL_CALL_UPDATE. If `kind` ∈ {edit, delete, move, execute, fetch} and `status == "completed"` and no ALLOWED decision exists for a request with that `tool_call_id`, record UNGATED (source `tool_call`).
-2. **Diff check.** For each path in the Work_Diff: covered if it equals the target (or move destination) of an ALLOWED FILE_WRITE/FILE_DELETE/FILE_MOVE in the turn; covered if any ALLOWED COMMAND_EXEC exists in the turn (commands can change arbitrary files, and the user approved the command); covered if it matches `project.diff_ignore`. Otherwise record UNGATED (source `work_diff`).
+1. **Tool-call check.** For each `tool_call_id` seen in the turn, take its last TOOL_CALL or TOOL_CALL_UPDATE. If `kind` ∈ {edit, delete, move, execute, fetch} and `status == "completed"`: classify it BRIDGE_APPROVED if an ALLOWED decision exists for a request with that `tool_call_id`; else POLICY_ALLOWED if the Project was at ROUTINE or YOLO for the turn and `autonomy.decide(turn_policy_snapshot, build_action_from_tool_call(tc))` is ALLOW; else UNGATED (source `tool_call`). Independently, any completed call whose action matches a Hard_Stop is recorded UNGATED with `hard_stop` set, even if it was BRIDGE_APPROVED or POLICY_ALLOWED (it means a glob or a rule was bypassed). Classification is written to the Turn_Record (Req 25.7, 25.8; Property A32).
+2. **Diff check.** For each path in the Work_Diff: covered if it equals the target (or move destination) of an ALLOWED FILE_WRITE/FILE_DELETE/FILE_MOVE in the turn; covered if any ALLOWED or POLICY_ALLOWED COMMAND_EXEC exists in the turn (commands can change arbitrary files, and the user or the user's autonomy setting allowed the command); covered if it matches `project.diff_ignore`. Otherwise record UNGATED (source `work_diff`).
 
 The rule for commands is deliberately coarse: an approved command explains any change. The approval view for commands says so.
 
@@ -719,7 +726,7 @@ The engine Earcon enum gains the two values in Python, TypeScript and Kotlin. Ga
 - Budgets: `budgets.kiro_credits_per_day`, `budgets.muse_tokens_per_day` (input + output). Null means unlimited.
 - `may_prompt(project, backend)`: false if the governing metric's sum ≥ budget (Req 18.3). The Presenter checks the Muse budget before each request; a blocked Presenter run is recorded as `presenter_status = BUDGET_BLOCKED` and the view falls back to Turn_Facts.
 - Warning once per day per budget at ≥ 80% (`budget_warnings (project_id, local_date, metric)` unique row, Req 18.2). Property A22.
-- Kiro reports credits only at turn end, so a single turn can overrun the budget. The guard stops the next prompt; it cannot stop a running turn. This is stated on the budget page.
+- Kiro reports credits only at turn end, so a single turn can overrun the budget. The guard stops the next prompt; it cannot stop a running turn. This is stated on the budget page. For ROUTINE and YOLO Projects the per-turn wall-clock limit `max_turn_min` (Req 25.10) bounds a single turn instead; it is enforced by the gateway's turn loop, which cancels the turn under Req 4.6.
 - Limits: `limits.max_agent_processes` (default 2, 1–4), `limits.agent_memory_max` (default `2G`), `limits.memory_floor` (default `2G`, read from `MemAvailable` in `/proc/meminfo`), `limits.check_memory_max` default `4G`.
 
 ### A18. Spec_Inspector
@@ -868,6 +875,39 @@ Environment variables override the file for the engine names already used (`CAPM
 - `.kiro/workflows/scripts/capme_step.py` reads the spec from a `spec` input (default `capme-engine`); the workflow recipe gains a `spec` input. The Verifier_Compiler, Vanilla_Baseline_Agent and Arbiter_Agent definitions list both specs' requirements and design files as readable, and their prompts name the spec of the task. The Arbiter's write allow-list adds the new spec's `design.md` and a `DISPUTE_RESOLUTION.md` in the new spec directory.
 - Backward compatibility (Req 24.6): the existing engine gate tests run unchanged after migration and must pass; one extra test replays a recorded engine gate run and compares the result.
 
+### A25. Autonomy_Policy and the Policy_Profile
+
+**Implements:** Req 25.1–25.12; amends Req 3.2, 9.4, 10.1, 10.2 (A2, A6, A7).
+
+**Module.** `src/capme/agent/autonomy.py`, pure functions, no I/O except `write_profile`:
+
+```python
+class Decision(StrEnum): ALLOW = "ALLOW"; ASK = "ASK"; DENY = "DENY"
+@dataclass(frozen=True)
+class PolicyDecision: decision: Decision; rule: str          # e.g. "hard_stop:git_push_force", "routine:write_under_root"
+def decide(p: PolicySnapshot, a: AgentAction) -> PolicyDecision: ...
+def split_commands(command: str) -> list[list[str]]: ...     # Req 25.5; shlex, then unwrap sh -c / bash -c / env / nohup / timeout / xargs
+def render_profile(p: PolicySnapshot) -> tuple[str, str]: ... # (profile JSON text, sha256)
+def write_profile(p: PolicySnapshot) -> ProfileRef: ...       # atomic write, mode 0600
+```
+
+`PolicySnapshot` is the frozen per-turn copy of `autonomy`, `root`, `effective_scopes(project)`, `critical_scopes`, `routine_commands`, `hard_stop_commands`, `check_commands`, `unlisted_action` and the Budget state, taken with the other per-turn copies (Req 1.8).
+
+**Decision order** (Req 25.3, 25.4). (1) ASK level → ASK. (2) Hard_Stop → DENY: write/delete/move whose realpath target intersects a fixed Critical_Scope (Req 1.5); a command segment whose argv0 is `sudo`; `git push` with `--force`, `-f`, `--force-with-lease[=…]`, or a refspec whose destination is `main` or `master` (`main`, `HEAD:main`, `refs/heads/main`); a pipe segment `curl|wget …` followed by a segment whose argv0 is a shell or interpreter (`sh`, `bash`, `zsh`, `dash`, `python*`, `perl`, `node`); `rm` with `-r`, `-R` or `--recursive` and any operand that resolves outside `root` (including `/`, `~`, `$HOME`, `..` escapes; unresolvable variables count as outside); a match of `hard_stop_commands` (glob on the joined segment); budget exhausted. (3) Project `critical_scopes` intersect → ASK. (4) ROUTINE: write/delete/move under root → ALLOW; every command segment matches `routine_commands` or a Check_Command → ALLOW; else ASK. (5) YOLO → ALLOW. Unknown Action_Kind OTHER is ASK at every level (fails safe).
+
+**Policy_Profile** (Req 25.2, 25.11). Name `capme-<project_id>`, written to `~/.kiro/agents/capme-<project_id>.json` (a fixed Critical_Scope). The rules are compiled from the same configuration, with absolute globs:
+
+| Level | `fs_write` | `shell` | `web` | deny (first, deny wins) |
+|---|---|---|---|---|
+| ROUTINE | allow `<root>/**` | allow `routine_commands` + Check_Commands | none (asks) | fixed Critical_Scopes and Project `critical_scopes` as `fs_write` deny; Hard_Stop command globs as `shell` deny |
+| YOLO | allow `<root>/**` | allow `*` | allow `*` | as ROUTINE |
+
+`tools` is `["read", "write", "shell", "web", "@capme-sources"]`; `includeMcpJson` false; the prompt body is the `kiro_mode` built-in default prompt reference when Kiro exposes one, otherwise empty. Project `critical_scopes` are written as deny, so kiro-cli blocks them without a request; the decision table above still says ASK for the bridge, which matters only when a request does arrive. The profile glob layer is a first filter; `decide` is authoritative (DA-15). The profile hash is stored in `agent_sessions.mode` as `capme-<project_id>@<sha256[:12]>` and in the Turn_Record `policy` line (Req 25.7).
+
+**Applying it** (A2 handshake step 3c, Req 25.2). For ROUTINE and YOLO: `write_profile` → `session/set_config_option {configId: "mode", value: "capme-<project_id>"}` → check `currentValue`. Failure at any step: AGENT_POLICY_UNAVAILABLE, session FAILED, no prompt (fails closed). `kiro_mode` and `kiro_agent` are not applied at these levels. Before each turn, if the per-turn snapshot hash differs from the session's applied hash, re-write and re-select (whether kiro-cli re-reads the file on re-selection is NOT YET VERIFIED; until it is, an autonomy change restarts the child before the next turn, using resume under Req 4.7).
+
+**Notices** (Req 25.9). RUN_FINISHED at turn end with an empty queue; RUN_NEEDS_YOU when a request is deferred; HARD_STOP_BLOCKED on DENY; TURN_TIME_LIMIT. No notice for POLICY_ALLOWED actions.
+
 ## Data Models
 
 ### Project and session records
@@ -887,6 +927,10 @@ class Project(BaseModel):
     max_hold_min: Annotated[int, Field(ge=1, le=240)]; idle_timeout_min: Annotated[int, Field(ge=1, le=240)]
     stall_timeout_s: Annotated[int, Field(ge=30, le=3600)]
     allow_uncapped_checks: bool = False
+    autonomy: Literal["ASK", "ROUTINE", "YOLO"] = "ASK"
+    routine_commands: list[str] = []; hard_stop_commands: list[str] = []
+    unlisted_action: Literal["HOLD", "ALLOW"] = "HOLD"
+    max_turn_min: Annotated[int, Field(ge=5, le=1440)] = 120
     archived: bool = False; created_at: int; updated_at: int
 
 class AgentSessionRecord(BaseModel):
@@ -1181,6 +1225,15 @@ For all Project configurations, `kiro_argv` returns exactly `[kiro_bin, "acp", "
 ### Property A30: Audit verify detects any change
 For all generated bundles and any single change to a record, CSP, snapshot or manifest, `verify` exits non-zero; for unchanged bundles it exits zero. *Validates: Req 17.6.* Python.
 
+### Property A31: Hard-stop invariant
+For all Projects, Autonomy_Levels and generated Agent_Actions (including compound and wrapped commands), `decide` never returns ALLOW for an action that is a Hard_Stop, and returns the same decision for the same inputs. *Validates: Req 25.3, 25.4, 25.5, 25.12.* Python.
+
+### Property A32: Every completed state-changing tool call is classified exactly once
+For all turns of ROUTINE and YOLO Projects, every completed TOOL_CALL of kind edit, delete, move, execute or fetch is exactly one of BRIDGE_APPROVED, POLICY_ALLOWED or UNGATED, every Hard_Stop match is recorded as an Ungated_Action, and a POLICY_ALLOWED call produces no notice. *Validates: Req 10.1, 25.8, 25.9.* Python.
+
+### Property A33: Profile and policy agree
+For all Projects at ROUTINE and YOLO and all generated actions with a single command segment and no wrapper (and all file actions), the verdict of the rendered Policy_Profile under kiro's rule semantics as documented (deny wins over allow; no matching rule asks), computed by a reference matcher in the test, is ALLOW only if `decide` returns ALLOW, and is never ALLOW for a Hard_Stop. Compound and wrapped commands are outside this property; Property A32 covers them after the turn. *Validates: Req 25.2, 25.3.* Python.
+
 ## Error Handling
 
 | Condition | Detected by | Result | Notice code | Req |
@@ -1196,6 +1249,11 @@ For all generated bundles and any single change to a record, CSP, snapshot or ma
 | Process limit reached | gateway | start refused | AGENT_LIMIT_REACHED | 18.4 |
 | Memory below floor | limits | start or check refused | LOW_MEMORY | 18.6 |
 | Budget at 80% / 100% | Budget_Guard | warning / prompts blocked | BUDGET_WARNING / BUDGET_EXHAUSTED | 18.2, 18.3 |
+| Policy_Profile not written, advertised or applied | handshake step 3c | session FAILED, no prompt | AGENT_POLICY_UNAVAILABLE | 25.2 |
+| Hard_Stop requested | Permission_Bridge | `reject_once` | HARD_STOP_BLOCKED | 25.6 |
+| Request deferred at ROUTINE or YOLO | Permission_Bridge | held under Req 9.8 | RUN_NEEDS_YOU | 25.6 |
+| Turn longer than `max_turn_min` | gateway | turn cancelled | TURN_TIME_LIMIT | 25.10 |
+| Turn ended, queue empty, ROUTINE or YOLO | gateway | none | RUN_FINISHED | 25.9 |
 | Max_Hold expired | Permission_Bridge | `reject_once`, ledger DECLINED | APPROVAL_HOLD_EXPIRED | 9.8 |
 | Answer for decided request | gate | discarded | PROPOSAL_ALREADY_DECIDED (engine) | 9.10 |
 | L3 write failure on agent records | gateway, bridge | `reject_once`, session paused | AGENT_RECORD_WRITE_FAILED | 19.5 |
@@ -1238,7 +1296,7 @@ Tests follow `.kiro/steering/memory-budget.md`: one heavy job at a time; `kiro` 
 
 ### Tier assignment
 
-Tier 2 (locked harness): components carrying Properties A1–A30 on truth or safety paths. Tier 1: wiring, REST, UI logic with unit tests. Tier 0: layout-only UI tasks (with the engine Property 21 viewport harness for `ui-layout` tasks). The tier of each task is set in `tasks.md`.
+Tier 2 (locked harness): components carrying Properties A1–A33 on truth or safety paths. Tier 1: wiring, REST, UI logic with unit tests. Tier 0: layout-only UI tasks (with the engine Property 21 viewport harness for `ui-layout` tasks). The tier of each task is set in `tasks.md`.
 
 ## Requirements coverage
 
@@ -1268,3 +1326,4 @@ Tier 2 (locked harness): components carrying Properties A1–A30 on truth or saf
 | 22 | A22 |
 | 23 | A23 |
 | 24 | A24 |
+| 25 | A25, A2, A6, A7 |

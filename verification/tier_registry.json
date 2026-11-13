@@ -2,7 +2,7 @@
   "version": 2,
   "specs": {
     "capme-agent-frontend": {
-      "tasks_md_sha256": "d4a5f94f7ab5bb5753c1959efd1cdd763349a9a9e3afb688ffa1cc63d6cb8cbd",
+      "tasks_md_sha256": "a20d069286c1c5c50ecc520e003a2dde22f9d96a36bc515e3c9e167e0a12e697",
       "tasks": [
         {
           "task_id": "1",
@@ -729,7 +729,7 @@
         },
         {
           "task_id": "18",
-          "title": "Permission_Bridge (component A6)",
+          "title": "Autonomy_Policy and Permission_Bridge (components A25, A6)",
           "tier": 2,
           "tags": [],
           "requirement_ids": [
@@ -737,12 +737,72 @@
             "9.5",
             "9.7",
             "9.13",
-            "19.7"
+            "19.7",
+            "25.4",
+            "25.12"
           ],
           "stubs": []
         },
         {
           "task_id": "18.1",
+          "title": "Settle the Policy_Profile facts (tests marked `kiro`)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "25.2",
+            "25.11"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "18.2",
+          "title": "(a) Write locked tests for the Autonomy_Policy",
+          "tier": 2,
+          "tags": [
+            "locked-tests"
+          ],
+          "requirement_ids": [
+            "25.2",
+            "25.3",
+            "25.4",
+            "25.5",
+            "25.12"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "18.3",
+          "title": "(b) Implement the Autonomy_Policy and the Policy_Profile",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "3.2",
+            "25.1",
+            "25.2",
+            "25.3",
+            "25.4",
+            "25.5",
+            "25.11",
+            "25.12"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "18.4",
+          "title": "(c) Write vanilla tests for the Autonomy_Policy",
+          "tier": 2,
+          "tags": [
+            "vanilla-tests"
+          ],
+          "requirement_ids": [
+            "25.3",
+            "25.4",
+            "25.5"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "18.5",
           "title": "(a) Write locked tests for the Permission_Bridge",
           "tier": 2,
           "tags": [
@@ -762,12 +822,13 @@
             "9.13",
             "19.5",
             "19.7",
-            "20.2"
+            "20.2",
+            "25.6"
           ],
           "stubs": []
         },
         {
-          "task_id": "18.2",
+          "task_id": "18.6",
           "title": "(b) Implement the Permission_Bridge",
           "tier": 2,
           "tags": [],
@@ -787,12 +848,14 @@
             "9.13",
             "19.5",
             "19.7",
-            "20.2"
+            "20.2",
+            "25.6",
+            "25.7"
           ],
           "stubs": []
         },
         {
-          "task_id": "18.3",
+          "task_id": "18.7",
           "title": "(c) Write vanilla tests for the Permission_Bridge",
           "tier": 2,
           "tags": [
@@ -801,7 +864,8 @@
           "requirement_ids": [
             "9.5",
             "9.8",
-            "9.13"
+            "9.13",
+            "25.6"
           ],
           "stubs": []
         },
@@ -869,7 +933,8 @@
           "tags": [],
           "requirement_ids": [
             "10.1",
-            "10.2"
+            "10.2",
+            "25.8"
           ],
           "stubs": []
         },
@@ -882,7 +947,9 @@
           ],
           "requirement_ids": [
             "10.1",
-            "10.2"
+            "10.2",
+            "25.8",
+            "25.9"
           ],
           "stubs": []
         },
@@ -896,7 +963,10 @@
             "10.2",
             "10.3",
             "10.4",
-            "10.5"
+            "10.5",
+            "25.8",
+            "25.9",
+            "25.10"
           ],
           "stubs": []
         },
@@ -910,7 +980,8 @@
           "requirement_ids": [
             "10.1",
             "10.2",
-            "10.4"
+            "10.4",
+            "25.8"
           ],
           "stubs": []
         },
@@ -990,7 +1061,9 @@
           "requirement_ids": [
             "9.13",
             "10.1",
-            "24.6"
+            "24.6",
+            "25.8",
+            "25.9"
           ],
           "stubs": []
         },
