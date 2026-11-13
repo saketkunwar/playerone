@@ -208,14 +208,14 @@
     },
     "capme-agent-frontend/12.2": {
       "status": "PASSED",
-      "ts_utc": "2026-11-12T13:23:25.427536+00:00",
+      "ts_utc": "2026-11-13T02:01:08.126833+00:00",
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null
     },
     "capme-agent-frontend/13.2": {
       "status": "PASSED",
-      "ts_utc": "2026-11-12T13:23:35.421581+00:00",
+      "ts_utc": "2026-11-13T02:01:55.387708+00:00",
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null
@@ -236,7 +236,7 @@
     },
     "capme-agent-frontend/16.2": {
       "status": "PASSED",
-      "ts_utc": "2026-11-12T13:25:24.127853+00:00",
+      "ts_utc": "2026-11-13T02:03:02.704106+00:00",
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null

@@ -57,6 +57,21 @@ class SessionStore(Protocol):
 Subscriber = Callable[[AgentEvent], Awaitable[None]]
 
 
+class QueuedPrompt(str):
+    """A queued prompt text that remembers its input kind and the prompting Device_Class."""
+
+    input_kind: str | None
+    device_class: str | None
+
+    def __new__(
+        cls, text: str, input_kind: str | None = None, device_class: str | None = None
+    ) -> QueuedPrompt:
+        obj = super().__new__(cls, text)
+        obj.input_kind = input_kind
+        obj.device_class = device_class
+        return obj
+
+
 def clamp_idle_minutes(value: object) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         return DEFAULT_IDLE_MINUTES
@@ -78,6 +93,11 @@ class SessionRuntime:
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     cancelled: bool = False
     pending_permissions: set[Any] = field(default_factory=set)  # request ids awaiting an answer
+    turn: Any = None  # the open TurnContext (agent/turns.py), or None between turns
+    emit_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    emit_owner: asyncio.Task[Any] | None = None  # task inside emit_lock (re-entrancy)
+    span_sink: Any = None  # the session's SpanSink while the session has a child
+    abort_reason: str | None = None  # stop reason for a drain cancelled from outside
 
     @property
     def running(self) -> bool:

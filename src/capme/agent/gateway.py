@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 import time
 import uuid
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any
 
 from capme.agent.backend import AgentBackend
@@ -26,18 +28,29 @@ from capme.agent.sessions import (
     MAX_QUEUED_PROMPTS,
     TITLE_MAX_CHARS,
     GatewayNotice,
+    QueuedPrompt,
     SessionRecord,
     SessionRuntime,
     SessionStore,
     Subscriber,
     clamp_idle_minutes,
 )
+from capme.agent.span_tool.sink import SpanReport, SpanSink, span_tool_server_entry
 from capme.agent.tool_table import validate_trusted_tools
+from capme.agent.turns import TurnRecorder, emit_guard
+from capme.memory.l3 import L3Store
+from capme.sources.store import LocalFileSourceStore
+
+log = logging.getLogger(__name__)
 
 DEFAULT_MAX_PROCESSES = 2
 DEFAULT_MEMORY_FLOOR = 2 * 1024**3
 
 _TERMINAL = (SessionStatus.CLOSED, SessionStatus.FAILED)
+
+#: Longest Unix socket path the kernel accepts is 107 bytes; a sink name is 16 hex + ".sock".
+_SINK_NAME_LEN = 21
+_MAX_SOCKET_PATH = 104
 
 
 def _now_ms() -> int:
@@ -82,18 +95,38 @@ class _FanoutSink:
 
 
 class _PermissionTrackingSink:
-    """Wraps a sink and records the ids of PERMISSION_REQUEST events (Req 4.6, 9.9)."""
+    """Wraps a sink: records PERMISSION_REQUEST ids (Req 4.6, 9.9) and feeds the open Turn_Record.
 
-    def __init__(self, runtime: SessionRuntime, inner: Any) -> None:
+    Delivery and the Turn_Record append happen under one lock, so lines land in ``seq`` order
+    (Req 7.2). ``raw_message`` is the raw-message tap the Kiro backend looks for.
+    """
+
+    def __init__(self, runtime: SessionRuntime, inner: Any, recorder: TurnRecorder | None = None) -> None:
         self._runtime = runtime
         self._inner = inner
+        self._recorder = recorder
 
     async def emit(
         self, turn_index: int, kind: AgentEventKind, payload: dict[str, Any], received_at: int
     ) -> Any:
         if kind is AgentEventKind.PERMISSION_REQUEST and "request_id" in payload:
             self._runtime.pending_permissions.add(payload["request_id"])
-        return await self._inner.emit(turn_index, kind, payload, received_at)
+        if self._recorder is None:
+            return await self._inner.emit(turn_index, kind, payload, received_at)
+        async with emit_guard(self._runtime):
+            result = await self._inner.emit(turn_index, kind, payload, received_at)
+            try:
+                await self._recorder.record_event(self._runtime, result, kind, payload, received_at)
+            except Exception:
+                log.exception("could not record an event in the turn record")
+            return result
+
+    def raw_message(self, message: dict[str, Any]) -> None:
+        if self._recorder is not None:
+            try:
+                self._recorder.record_raw(self._runtime, message)
+            except Exception:
+                log.exception("could not record a raw message in the turn record")
 
 
 class AgentGateway:
@@ -105,7 +138,23 @@ class AgentGateway:
         memory_floor: int = DEFAULT_MEMORY_FLOOR,
         available_bytes_fn: Callable[[], int] = available_memory_bytes,
         kiro_delete: Callable[[str], Awaitable[None]] | None = None,
+        *,
+        turn_db: L3Store | None = None,
+        turn_sources: Callable[[Any], LocalFileSourceStore] | None = None,
+        span_socket_dir: Path | None = None,
+        data_dir: Path | None = None,
     ) -> None:
+        """Without ``turn_db`` and ``turn_sources`` no Turn_Record is kept; without ``span_socket_dir``
+        no Span_Tool sink runs. ``turn_sources(project)`` returns the Project's SourceStore.
+        ``span_socket_dir`` should be short: a socket path is limited to about 104 bytes.
+        """
+        if (turn_db is None) != (turn_sources is None):
+            raise ValueError("turn_db and turn_sources are given together or not at all")
+        if span_socket_dir is not None and len(str(span_socket_dir)) + 1 + _SINK_NAME_LEN > _MAX_SOCKET_PATH:
+            raise ValueError("span_socket_dir is too long for a Unix socket path")
+        self._recorder = TurnRecorder(turn_db, turn_sources) if turn_db is not None and turn_sources is not None else None
+        self._span_dir = Path(span_socket_dir) if span_socket_dir is not None else None
+        self._data_dir = Path(data_dir) if data_dir is not None else None
         self._backend = backend
         self._store = store
         self._max = max(1, min(4, max_agent_processes))
@@ -130,6 +179,97 @@ class AgentGateway:
             validate_trusted_tools(list(getattr(project, "trusted_tools", None) or ()))
         except ValueError as exc:
             raise GatewayNotice("TRUSTED_TOOL_REJECTED", str(exc)) from exc
+
+    def _id_kwargs(self, agent_id: str) -> dict[str, Any]:
+        """Name the session to the backend when a Span_Tool sink path depends on the name."""
+        return {"agent_session_id": uuid.UUID(agent_id)} if self._span_dir is not None else {}
+
+    def _wrap_sink(self, runtime: SessionRuntime, inner: Any) -> _PermissionTrackingSink:
+        return _PermissionTrackingSink(runtime, inner, self._recorder)
+
+    # ----- Span_Tool sink (Req 13.1, 13.5) -----
+
+    def span_sink_path(self, agent_session_id: str) -> Path:
+        """Socket path of one session's Span_Tool sink."""
+        if self._span_dir is None:
+            raise ValueError("no span_socket_dir is configured")
+        return self._span_dir / (str(agent_session_id).replace("-", "")[:16] + ".sock")
+
+    def span_tool_entry(self, project: Any, agent_session_id: Any) -> dict[str, Any]:
+        """``mcpServers`` entry for a session; give it to ``KiroAcpBackend(session_span_tool_server=...)``."""
+        if self._data_dir is None:
+            raise ValueError("no data_dir is configured")
+        project_id = str(getattr(project, "project_id", None) or getattr(project, "id", ""))
+        return span_tool_server_entry(
+            project_id, self._data_dir, self.span_sink_path(str(agent_session_id))
+        )
+
+    async def _start_span_sink(self, runtime: SessionRuntime) -> None:
+        if self._span_dir is None or runtime.span_sink is not None:
+            return
+        sink = SpanSink(
+            self.span_sink_path(runtime.record.agent_session_id),
+            lambda report: self._on_span(runtime, report),
+        )
+        try:
+            await sink.start()
+        except OSError:
+            log.exception("could not start the span sink for %s", runtime.record.agent_session_id)
+            return
+        runtime.span_sink = sink
+
+    async def _stop_span_sink(self, runtime: SessionRuntime) -> None:
+        sink, runtime.span_sink = runtime.span_sink, None
+        if sink is not None:
+            with contextlib.suppress(Exception):
+                await sink.close()
+
+    def _on_span(self, runtime: SessionRuntime, report: SpanReport) -> None:
+        """A span the Span_Tool returned goes into the open Turn_Record (Req 13.5)."""
+        if self._recorder is None:
+            return
+        self._recorder.record_span(runtime, report)
+
+    # ----- Turn_Record (Req 7) -----
+
+    async def _open_turn(self, runtime: SessionRuntime, text: str) -> None:
+        if self._recorder is None:
+            return
+        try:
+            await self._recorder.open_turn(
+                runtime,
+                str(text),
+                getattr(text, "input_kind", None),
+                getattr(text, "device_class", None),
+            )
+        except Exception:
+            log.exception("could not open a turn record for %s", runtime.record.agent_session_id)
+            runtime.turn = None
+
+    async def _finish_turn(self, runtime: SessionRuntime, default_stop: str) -> None:
+        if self._recorder is None or runtime.turn is None:
+            return
+        try:
+            await self._recorder.finish(runtime, default_stop)
+        except Exception:
+            log.exception("could not close the turn record for %s", runtime.record.agent_session_id)
+            runtime.turn = None
+
+    async def record_decision(
+        self,
+        session_id: str,
+        request_id: Any,
+        option_kind: str,
+        proposal_id: str | None = None,
+        surface: str = "gateway",
+    ) -> None:
+        """Append a permission decision to the open Turn_Record (Req 7.2).
+
+        The Permission_Bridge calls this before it answers the agent. No-op between turns.
+        """
+        runtime = self._runtime(session_id)
+        if self._recorder is not None:
+            await self._recorder.record_decision(runtime, request_id, proposal_id, surface, option_kind)
 
     def _reserve_slot(self) -> None:
         if self._live >= self._max:
@@ -189,6 +329,7 @@ class AgentGateway:
                     await self._backend.close_session(started)
         finally:
             self._release_slot(runtime)
+            await self._stop_span_sink(runtime)
 
     async def _cancel_drain(self, runtime: SessionRuntime) -> None:
         task, runtime.drain = runtime.drain, None
@@ -219,13 +360,13 @@ class AgentGateway:
             last_activity_at=now,
         )
         runtime = SessionRuntime(record=placeholder, project=project, sink=None, has_slot=True)
-        runtime.sink = _PermissionTrackingSink(
-            runtime, sink if sink is not None else _FanoutSink(runtime)
-        )
+        runtime.sink = self._wrap_sink(runtime, sink if sink is not None else _FanoutSink(runtime))
+        await self._start_span_sink(runtime)
         try:
-            started = await self._backend.start_session(project, runtime.sink)
+            started = await self._backend.start_session(project, runtime.sink, **self._id_kwargs(agent_id))
         except BaseException:
             self._release_slot(runtime)
+            await self._stop_span_sink(runtime)
             raise
         runtime.started = started
         placeholder.backend_session_id = started.backend_session_id
@@ -252,13 +393,18 @@ class AgentGateway:
             if project is not None:
                 runtime.project = project
             if sink is not None:
-                runtime.sink = _PermissionTrackingSink(runtime, sink)
+                runtime.sink = self._wrap_sink(runtime, sink)
+            await self._start_span_sink(runtime)
             try:
                 runtime.started = await self._backend.load_session(
-                    runtime.project, runtime.record.backend_session_id, runtime.sink
+                    runtime.project,
+                    runtime.record.backend_session_id,
+                    runtime.sink,
+                    **self._id_kwargs(runtime.record.agent_session_id),
                 )
             except BaseException:
                 self._release_slot(runtime)
+                await self._stop_span_sink(runtime)
                 raise
             await self._set_status(runtime, SessionStatus.IDLE)
             if runtime.queue:
@@ -278,6 +424,7 @@ class AgentGateway:
         runtime = self._runtime(session_id)
         if runtime.record.status in _TERMINAL:
             raise GatewayNotice("SESSION_CLOSED", runtime.record.agent_session_id)
+        prompt = QueuedPrompt(prompt, input_kind, device_class)
         if runtime.running or runtime.started is None:
             if len(runtime.queue) >= MAX_QUEUED_PROMPTS:
                 raise GatewayNotice("PROMPT_QUEUE_FULL", f"{MAX_QUEUED_PROMPTS} prompts queued")
@@ -312,18 +459,24 @@ class AgentGateway:
                 started = runtime.started
                 if started is None:
                     break
-                await self._set_status(runtime, SessionStatus.RUNNING)
                 try:
+                    await self._open_turn(runtime, text)
+                    await self._set_status(runtime, SessionStatus.RUNNING)
                     await self._backend.prompt(started, text)
                 except asyncio.CancelledError:
+                    await self._finish_turn(runtime, runtime.abort_reason or "CANCELLED")
                     raise
                 except Exception:
                     await self._set_status(runtime, SessionStatus.FAILED)
+                    await self._finish_turn(runtime, "BACKEND_ERROR")
                     return
+                await self._finish_turn(runtime, "END_TURN")
                 text = runtime.queue.popleft() if runtime.queue else None
             if runtime.started is not None:
                 await self._set_status(runtime, SessionStatus.IDLE)
         finally:
+            if runtime.turn is not None:  # no open record is left behind
+                await self._finish_turn(runtime, runtime.abort_reason or "BACKEND_ERROR")
             if runtime.drain is asyncio.current_task():
                 runtime.drain = None
 
@@ -344,14 +497,30 @@ class AgentGateway:
             return
         for request_id in sorted(pending, key=str):
             with contextlib.suppress(Exception):
+                await self.record_decision(
+                    runtime.record.agent_session_id, request_id, "cancelled"
+                )
+            with contextlib.suppress(Exception):
                 await self._backend.answer_permission(started, request_id, Cancelled())
 
     async def answer_permission(
-        self, session_id: str, request_id: Any, outcome: PermissionOutcome
+        self,
+        session_id: str,
+        request_id: Any,
+        outcome: PermissionOutcome,
+        *,
+        proposal_id: str | None = None,
+        surface: str = "gateway",
     ) -> None:
         runtime = self._runtime(session_id)
         if runtime.started is None:
             raise GatewayNotice("SESSION_NOT_RUNNING", runtime.record.agent_session_id)
+        if request_id in runtime.pending_permissions:
+            # The decision is recorded and flushed before the answer is sent (design A6).
+            option_kind = getattr(outcome, "option_kind", None) or "cancelled"
+            await self.record_decision(
+                session_id, request_id, option_kind, proposal_id=proposal_id, surface=surface
+            )
         await self._backend.answer_permission(runtime.started, request_id, outcome)
         runtime.pending_permissions.discard(request_id)
 
@@ -378,7 +547,9 @@ class AgentGateway:
         runtime = self._runtime(session_id)
         runtime.queue.clear()
         await self.cancel(session_id, clear=True)
+        runtime.abort_reason = "CANCELLED"
         await self._cancel_drain(runtime)
+        runtime.abort_reason = None
         await self._stop_child(runtime)
         await self._set_status(runtime, SessionStatus.CLOSED)
         return runtime.record
@@ -388,7 +559,9 @@ class AgentGateway:
         runtime = self._runtime(session_id)
         if runtime.record.status in _TERMINAL or runtime.started is None:
             return
+        runtime.abort_reason = "BACKEND_CRASHED"
         await self._cancel_drain(runtime)
+        runtime.abort_reason = None
         await self._stop_child(runtime)
         await self._set_status(runtime, SessionStatus.INTERRUPTED)
 

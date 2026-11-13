@@ -13,6 +13,7 @@ import asyncio
 import json
 import os
 import shutil
+import tempfile
 from pathlib import Path
 from uuid import uuid4
 
@@ -23,6 +24,10 @@ from capme.agent.backends.kiro.backend import KiroAcpBackend
 from capme.agent.gateway import AgentGateway
 from capme.agent.models import AgentEvent, AgentEventKind, SessionStatus
 from capme.agent.projects import Project
+from capme.agent.turn_record import ZERO_HASH
+from capme.memory.l3 import L3Store
+from capme.memory.l4 import L4Store
+from capme.sources.store import LocalFileSourceStore
 
 pytestmark = [
     pytest.mark.kiro,
@@ -50,7 +55,19 @@ async def test_gateway_session_resumes_and_stays_usable(tmp_path: Path) -> None:
         project_id=uuid4(), name="resume-checkpoint", root=str(repo),
         kiro_model=MODEL, created_at=1, updated_at=1,
     )
-    gateway = AgentGateway(KiroAcpBackend(stall_timeout_s=170.0))
+    l3 = await L3Store.open(tmp_path / "l3.db")
+    l4 = await L4Store.open(tmp_path / "l4.db")
+    sources = LocalFileSourceStore("resume-checkpoint", tmp_path / "snap", tmp_path / "l4.db", l4=l4, l3=l3)
+    sink_dir = Path(tempfile.mkdtemp(prefix="ckpt", dir="/tmp"))
+    holder: list[AgentGateway] = []
+    gateway = AgentGateway(
+        KiroAcpBackend(
+            stall_timeout_s=170.0,
+            session_span_tool_server=lambda p, s: holder[0].span_tool_entry(p, s),
+        ),
+        turn_db=l3, turn_sources=lambda p: sources, span_socket_dir=sink_dir, data_dir=tmp_path / "data",
+    )
+    holder.append(gateway)
     events: list[AgentEvent] = []
 
     async def collect(event: AgentEvent) -> None:
@@ -82,5 +99,23 @@ async def test_gateway_session_resumes_and_stays_usable(tmp_path: Path) -> None:
         text = " ".join(
             json.dumps(e.payload).lower() for e in later if e.kind is AgentEventKind.MESSAGE_CHUNK)
         assert "pineapple" in text, text[:300]
+
+        # Task 17.1: each turn left a stored Turn_Record, chained by hash (Req 7.1, 7.3, 7.5).
+        rows = await l3.fetchall(
+            "SELECT turn_index, record_sha256, prev_record_sha256 FROM turn_records"
+            " WHERE agent_session_id = ? ORDER BY turn_index", (sid,))
+        assert [r[0] for r in rows] == [1, 2]
+        first, second = rows
+        assert len(first[1]) == 64 and first[2] == ZERO_HASH
+        assert len(second[1]) == 64 and second[2] == first[1]
+        header = json.loads((await l3.fetchone(
+            "SELECT line FROM turn_record_lines WHERE agent_session_id = ? AND turn_index = 1"
+            " AND line_no = 1", (sid,)))[0])  # type: ignore[index]
+        assert header["type"] == "header" and header["prompt"].startswith("Remember this code word")
+        assert await sources.resolve(f"turn/{sid}/1") is not None
+        assert await sources.resolve(f"turn/{sid}/2") is not None
     finally:
         await gateway.close_session(sid)
+        await l3.close()
+        await l4.close()
+        shutil.rmtree(sink_dir, ignore_errors=True)

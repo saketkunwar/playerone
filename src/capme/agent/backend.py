@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Protocol
+from uuid import UUID
 
 from pydantic import JsonValue
 
@@ -44,10 +45,19 @@ class EventSink(Protocol):
 class AgentBackend(Protocol):
     async def capabilities(self) -> Capabilities: ...
 
-    async def start_session(self, project: Project, sink: EventSink) -> StartedSession: ...
+    async def start_session(
+        self, project: Project, sink: EventSink, *, agent_session_id: UUID | None = None
+    ) -> StartedSession:
+        """``agent_session_id`` lets the gateway name the session (the Span_Tool sink path uses it)."""
+        ...
 
     async def load_session(
-        self, project: Project, backend_session_id: str, sink: EventSink
+        self,
+        project: Project,
+        backend_session_id: str,
+        sink: EventSink,
+        *,
+        agent_session_id: UUID | None = None,
     ) -> StartedSession: ...
 
     async def prompt(self, session: StartedSession, text: str) -> None:

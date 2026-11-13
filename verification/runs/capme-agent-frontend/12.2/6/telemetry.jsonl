@@ -1,0 +1,4 @@
+{"language": "python", "oracle_name": "test_property_a6_turn_record_hash_chain_detects_tampering", "property_id": 0, "examples_tried": 40, "shrink_steps": 0, "counterexample": null, "seed": "797900854", "wall_clock_ms": 1039, "outcome": "PASSED"}
+{"language": "python", "oracle_name": "test_property_a25_redaction_in_records_and_bundles", "property_id": 0, "examples_tried": 40, "shrink_steps": 0, "counterexample": null, "seed": "797900854", "wall_clock_ms": 132, "outcome": "PASSED"}
+{"language": "python", "oracle_name": "test_turn_record_truncates_oversized_event_payload", "property_id": 0, "examples_tried": null, "shrink_steps": null, "counterexample": null, "seed": "797900854", "wall_clock_ms": 29, "outcome": "PASSED"}
+{"language": "python", "oracle_name": "test_closed_turn_record_rejects_changes", "property_id": 0, "examples_tried": null, "shrink_steps": null, "counterexample": null, "seed": "797900854", "wall_clock_ms": 0, "outcome": "PASSED"}

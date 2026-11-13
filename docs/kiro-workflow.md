@@ -1351,3 +1351,34 @@ The repo root holds `AGENTS.md`, `LICENSE`, `config`, `docs`, `node_modules`, `p
 - `BudgetGuardUsage` in `direct.py` is a Protocol; whoever builds `budget.py` must implement or adapt it.
 - The Req 6.4 desktop `hitl.request` validation and the Req 9.11 Android withdrawn test from `f14-4-followup.md`: the step reports available here do not confirm they were applied.
 - Live Muse tests NOT RUN. The Tier_Registry stale warning remains. Cost and time NOT YET MEASURED. Wave 2 is not committed.
+
+## W2.12 Task 17.1 addendum
+
+Task 17.1 (Tier 1, Builder claude-sonnet-5.5 medium) wired the Turn_Record and Span_Tool into the Agent_Gateway turn loop. Not committed.
+
+**Wired**
+- Turn_Record open at turn start, append of Agent_Events (in `seq` order), raw upstream messages and permission decisions, close at turn end with stop reason, usage and `ended_at`. The hash chain continues across suspend, resume and restart (index and previous hash come from stored `turn_records` rows). Closing registers the record in L3, the SourceStore (`turn/<sid>/<n>`) and L4.
+- Replay-marked messages and everything received during `session/load` are excluded (Req 4.7).
+- `SpanSink` starts with the session and is removed on suspend, close, delete, child exit and failed start or load. A span report is recorded in the open Turn_Record, or dropped with an info log when none is open.
+- `kiro_model` is now also applied on `session/load` when the result lists no `configOptions`.
+- Also added: a raw-message tap on `AcpConnection`, a per-session `session_span_tool_server`, an optional `agent_session_id` on the backend protocol.
+
+**Files changed** (`git status --short`): `src/capme/agent/{backend,gateway,sessions}.py`, `src/capme/agent/backends/kiro/{acp,backend}.py`, new `src/capme/agent/turns.py`; new tests `test_gateway_turn_record_wiring_unit.py` (19) and `test_kiro_gateway_load_model_rawtap_unit.py` (4); extended `test_capme_kiro_gateway_resume_checkpoint.py`; `tasks.md` (17.1 added and ticked); `verification/` gate status, log, tier registry, task state and run directories.
+
+**Gates (new PASSED attempts, no LLM calls):** 12.2 attempt 6, 13.2 attempt 7, 16.2 attempt 8.
+
+**Vanilla, 3 runs each:** 12.2, 13.2, 16.2 all passed 3 of 3 (31, 55 and 61 tests per run).
+
+**Tests**
+- mypy --strict: no issues in 133 files.
+- Targeted unit run: 92 passed (6 asyncio-mark warnings).
+- Broad non-tev1 run: 1703 passed, 2 skipped, 32 deselected, 322 s.
+- Real kiro-cli checkpoint test (model claude-haiku-5.5): 1 passed in 23.25 s.
+- Earlier Builder run: vanilla 12.2, 13.2, 11.2, 16.4 gave 1040 passed and 15 failed. The 15 are in the vanilla 12.2 `test_reclassify_12_10.py` and were identical before the change.
+
+**Not done / NOT YET MEASURED**
+- The `kiro` test's hash-chain assertions were not re-read by the verifier step.
+- Usage totals (last non-null value per field) were not checked against real Kiro output.
+- `tev1` tests and mutation runs were not run for this task. Cost and time NOT YET MEASURED.
+- The Permission_Bridge must pass `proposal_id` and `surface` to `answer_permission`.
+- A detached worktree `/tmp/capme-wt-sdi6v2p3/wt` may be a leftover gate worktree; left alone.

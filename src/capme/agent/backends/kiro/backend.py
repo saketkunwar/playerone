@@ -124,6 +124,7 @@ class KiroAcpBackend:
         scope_available: bool | None = None,
         secrets: Callable[[], Iterable[str]] = secret_values_in_use,
         span_tool_server: Callable[[Project], dict[str, Any]] | None = None,
+        session_span_tool_server: Callable[[Project, UUID], dict[str, Any]] | None = None,
         recorder: ProcessRecorder | None = None,
         env: dict[str, str] | None = None,
     ) -> None:
@@ -133,6 +134,9 @@ class KiroAcpBackend:
         self._scope_available = scope_available
         self._secrets = secrets
         self._span_tool_server = span_tool_server
+        # Per-session variant: also gets the agent_session_id, so each session can have its
+        # own sink socket (Req 13.5). It wins over ``span_tool_server`` when both are given.
+        self._session_span_tool_server = session_span_tool_server
         self._recorder = recorder
         self._env = env
         self._states: dict[UUID, _State] = {}
@@ -300,6 +304,7 @@ class KiroAcpBackend:
             on_notification=lambda m: self._on_notification(holder[0], m),
             on_activity=lambda: self._on_activity(holder[0]),
             on_closed=lambda garbage: self._on_closed(holder[0], garbage),
+            on_message=lambda m: self._on_raw_message(holder[0], m),
         )
         st = _State(session=placeholder, project=project, sink=sink, process=proc, conn=conn)
         holder.append(st)
@@ -338,7 +343,11 @@ class KiroAcpBackend:
         if not isinstance(init, dict) or init.get("protocolVersion") != 1:
             raise await self._fail(st, AGENT_PROTOCOL_UNSUPPORTED, "kiro-cli speaks an unsupported ACP protocol version (need 1)")
 
-        mcp = [self._span_tool_server(project)] if self._span_tool_server else []
+        mcp: list[dict[str, Any]] = []
+        if self._session_span_tool_server is not None:
+            mcp = [self._session_span_tool_server(project, st.session.agent_session_id)]
+        elif self._span_tool_server is not None:
+            mcp = [self._span_tool_server(project)]
         params: dict[str, Any] = {"cwd": project.root, "mcpServers": mcp}
         try:
             if load_id is None:
@@ -384,7 +393,9 @@ class KiroAcpBackend:
         # a. model
         if project.kiro_model:
             advertised = _option_values(config_options, "model")
-            ok = advertised is not None and project.kiro_model in advertised
+            # A session/load result may omit configOptions; try the setter anyway and let the
+            # answer decide. A list that does not offer the model is final.
+            ok = advertised is None or project.kiro_model in advertised
             if ok:
                 try:
                     res = await conn.request(
@@ -465,6 +476,22 @@ class KiroAcpBackend:
 
     def _on_closed(self, st: _State, garbage: bool) -> None:
         st.crashed = True
+
+    def _on_raw_message(self, st: _State, message: Message) -> None:
+        """Hand every upstream message to a sink that wants raw messages (Req 7.2).
+
+        Messages replayed by ``session/load`` are never handed over (Req 4.7): none while the
+        load runs, and none that carry the replay mark.
+        """
+        if st.loading:
+            return
+        params = message.get("params")
+        update = params.get("update") if isinstance(params, dict) else None
+        if isinstance(update, dict) and mapping.is_replay(update):
+            return
+        tap = getattr(st.sink, "raw_message", None)
+        if callable(tap):
+            tap(message)
 
     def _on_notification(self, st: _State, message: Message) -> None:
         if message.get("method") != "session/update":

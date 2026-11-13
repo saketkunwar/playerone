@@ -305,6 +305,12 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
   - _Model: Builder (Claude Sonnet 5.5)_
   - _Requirements: 4.7, 24.6_
 
+- [x] 17.1 Wire the Turn_Record and Span_Tool into the Agent_Gateway turn loop (components A3, A5, A10)
+  - Added after checkpoint 17: tasks 12.2 and 16.2 built `agent/turn_record.py` and `span_tool/sink.py` in isolation, and nothing in 13.2 creates a Turn_Record. In `agent/gateway.py`: open a Turn_Record at turn start (Req 7.1), append every Agent_Event in `seq` order, raw upstream messages and permission decisions as the turn runs through `flush_turn_record_lines` (7.2), close it at turn end with TURN_END, USAGE and `ended_at` (7.3, 7.5 to 7.8); keep replayed messages out of Turn_Records (4.7); start the per-session `SpanSink` with the session and stop it with the session, and record each returned span in the open Turn_Record (13.5). Rerun the gates of 12.2, 13.2 and 16.2 and the 12.2, 13.2 and 16.2 vanilla suites afterwards; extend the Wave 2 `kiro` checkpoint test to assert a stored Turn_Record exists after a live turn
+  - _Tier: 1_
+  - _Model: Builder (Claude Sonnet 5.5)_
+  - _Requirements: 4.7, 7.1, 7.2, 7.3, 7.5, 7.6, 7.7, 7.8, 13.5_
+
 ### Wave 3: Safety and work verification
 
 - [ ] 18. Permission_Bridge (component A6)

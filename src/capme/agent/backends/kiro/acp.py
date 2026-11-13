@@ -70,6 +70,7 @@ class AcpConnection:
         on_notification: NotificationHandler | None = None,
         on_activity: Callable[[], None] | None = None,
         on_closed: Callable[[bool], None] | None = None,
+        on_message: NotificationHandler | None = None,
     ) -> None:
         self._reader = reader
         self._writer = writer
@@ -77,6 +78,7 @@ class AcpConnection:
         self._on_notification = on_notification
         self._on_activity = on_activity
         self._on_closed = on_closed
+        self._on_message = on_message
         self._next_id = 0
         self._pending: dict[int, asyncio.Future[Any]] = {}
         self._task: asyncio.Task[None] | None = None
@@ -181,6 +183,11 @@ class AcpConnection:
                     return
                 continue
             self._consecutive_invalid = 0
+            if self._on_message is not None:
+                try:
+                    self._on_message(message)  # raw tap: every parsed upstream message
+                except Exception:
+                    log.exception("ACP raw-message handler failed")
             await self._dispatch(message)
 
     async def _dispatch(self, message: Message) -> None:

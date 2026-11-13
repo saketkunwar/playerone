@@ -2,7 +2,7 @@
   "version": 2,
   "specs": {
     "capme-agent-frontend": {
-      "tasks_md_sha256": "9bfd736f295bea38b3a57120074fb391737677f1fe1f1d6cecb7d38e3a5e5a8f",
+      "tasks_md_sha256": "d4a5f94f7ab5bb5753c1959efd1cdd763349a9a9e3afb688ffa1cc63d6cb8cbd",
       "tasks": [
         {
           "task_id": "1",
@@ -706,6 +706,24 @@
           "requirement_ids": [
             "4.7",
             "24.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "17.1",
+          "title": "Wire the Turn_Record and Span_Tool into the Agent_Gateway turn loop (components A3, A5, A10)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "4.7",
+            "7.1",
+            "7.2",
+            "7.3",
+            "7.5",
+            "7.6",
+            "7.7",
+            "7.8",
+            "13.5"
           ],
           "stubs": []
         },
