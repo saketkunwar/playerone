@@ -678,7 +678,7 @@ Project home (Req 14.8): list of Projects with session list (status, title, last
 
 ### A13. Agent events on the Wire_Protocol
 
-**Implements:** Req 6.1–6.8, 9.11, 16.3, 16.4.
+**Implements:** Req 6.1–6.8, 9.11, 16.3, 16.4, 16.5–16.8.
 
 New pydantic payload models in `bridge/agent_events.py`, registered in the engine event registry so engine Req 3.11 validation applies. Payload schemas are in Data Models below.
 
@@ -687,6 +687,8 @@ New pydantic payload models in `bridge/agent_events.py`, registered in the engin
 - `hitl.request` gains `agent_session_id` and `action`; `message_id` becomes nullable when `agent_session_id` is set (Req 6.4). The engine TypeScript and Kotlin payload validators are updated accordingly.
 - `desk.open.request` from the phone → `desk.open` to every Desktop_Client connection (Req 16.3).
 - `hitl.request.withdrawn {proposal_id}` (Req 9.11).
+
+**Android connection setup (Req 16.5–16.8).** `com.example.capme.connect`: a connect screen (address, masked token, "Test connection"), a settings entry to change or delete it, and `ConnectionStore`. The token is encrypted with AES-GCM under a key generated in the Android Keystore (no new dependency; `androidx.security:security-crypto` is deprecated), and the ciphertext and address are kept in app-private preferences excluded from backup (`android:allowBackup` rules). The test sends `GET /api/status` (exists today, behind the bearer token) and maps the result: network error → UNREACHABLE; `SSLException` → TLS_FAILED; HTTP 401 → TOKEN_REJECTED; a 200 reply without `protocol_version` and `csp_version` → NOT_CAPME; otherwise CONNECTED. Only `https://` is accepted, validated by the platform trust store (a Tailscale address with a `tailscale cert` certificate passes). On success the stored address and token feed `CapmeCallSession.start(scope, baseUrl, token)`. The Device_Class stays MOBILE_PORTRAIT_TOUCH on every Android device, tablets included (engine Req 5.10).
 
 ### A14. Voice and kinetic operation
 

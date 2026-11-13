@@ -587,16 +587,23 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
     - _Requirements: 10.4, 12.4, 18.2, 18.3_
 
 - [ ] 27. Android_App agent screens
+  - Amended 2026-11-13 (user-approved): task 27.1 adds the connect screen first (Req 16.5–16.8), so the phone or a tablet can reach the backend; the former 27.1 and 27.2 are now 27.2 and 27.3.
   - _Tier: 1_
-  - _Requirements: 14.3, 14.4, 16.3_
+  - _Requirements: 14.3, 14.4, 16.3, 16.5_
 
-  - [ ] 27.1 Project list and session start
+  - [ ] 27.1 Connect screen and stored connection (component A13)
+    - `com.example.capme.connect` per the "Android connection setup" paragraph of design A13: connect screen (backend `https://` address, masked token, "Test connection" with CONNECTED, UNREACHABLE, TLS_FAILED, TOKEN_REJECTED, NOT_CAPME), `ConnectionStore` with the token encrypted under an Android Keystore AES-GCM key and excluded from backup, settings entry to change or delete; wire the stored values into `CapmeCallSession.start`; replace the `MainActivity` stub's start-up with "connect screen if no stored connection, else the Project list"; unit tests for the result mapping and the store (Keystore behind an interface); one manual run on the USB phone against the backend over Tailscale
+    - _Tier: 1_
+    - _Model: Builder (Claude Sonnet 5.5)_
+    - _Requirements: 16.5, 16.6, 16.7, 16.8, 20.1_
+
+  - [ ] 27.2 Project list and session start
     - Non-archived Projects, start or open sessions, backend choice; no create or edit
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 1.6, 2.8, 16.1, 16.2_
 
-  - [ ] 27.2 GLANCEABLE_MOBILE and DEEP_AUDIT_MOBILE session views
+  - [ ] 27.3 GLANCEABLE_MOBILE and DEEP_AUDIT_MOBILE session views
     - Compose rendering of the Agent_View plan: status label, headline, counters, thumb-zone approval dock, bottom-sheet deep audit with unified diffs, "Open on desk" sending `desk.open.request`
     - _Tier: 0_
     - _Tags: ui-layout_

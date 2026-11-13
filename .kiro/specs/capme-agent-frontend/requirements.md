@@ -365,6 +365,10 @@ Subsystems by requirement:
 2. THE Agent_Gateway SHALL accept prompts for a session from every subscribed client into the single queue of Requirement 4 criterion 4.
 3. WHEN the Android_App sends `desk.open.request`, THE CAPME_Bridge SHALL send `desk.open` to every connected Desktop_Client, and THE Desktop_Client SHALL show a banner that opens that session and turn in DEEP_AUDIT_DESKTOP when selected.
 4. WHEN an approval is pinned for the desk on any client, THE Desktop_Client SHALL show it under engine Req 14.15 with its approval view.
+5. WHEN the Android_App starts without a stored connection, THE Android_App SHALL show a connect screen that asks for the backend address (an `https://` URL) and the bearer token, and SHALL NOT open any other screen until a connection test succeeds.
+6. THE Android_App SHALL store the bearer token only encrypted with a key held in the Android Keystore, SHALL NOT write it to logs, backups or the clipboard, and SHALL show it masked.
+7. WHEN the user runs the connection test, THE Android_App SHALL report one of CONNECTED, UNREACHABLE, TLS_FAILED, TOKEN_REJECTED (HTTP 401) or NOT_CAPME (a reply that is not the CAPME_Bridge), and SHALL accept only `https://` addresses with certificate validation by the platform trust store.
+8. WHILE the Android_App has a stored connection, THE Android_App SHALL let the user change or delete it from a settings screen, and deleting it SHALL remove the stored token and return to the connect screen.
 
 ### Requirement 17: Hydration, audit trail and export
 

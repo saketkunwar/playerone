@@ -2,7 +2,7 @@
   "version": 2,
   "specs": {
     "capme-agent-frontend": {
-      "tasks_md_sha256": "1bb7900be2383dba0b8e23410d36f605e7dc5d73040b8203ab5920f572138ce7",
+      "tasks_md_sha256": "7027f3e9b001a8e58b68051b007ce92653f9829ea0a0b3091d7522b1feea9a2a",
       "tasks": [
         {
           "task_id": "1",
@@ -1473,12 +1473,27 @@
           "requirement_ids": [
             "14.3",
             "14.4",
-            "16.3"
+            "16.3",
+            "16.5"
           ],
           "stubs": []
         },
         {
           "task_id": "27.1",
+          "title": "Connect screen and stored connection (component A13)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "16.5",
+            "16.6",
+            "16.7",
+            "16.8",
+            "20.1"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "27.2",
           "title": "Project list and session start",
           "tier": 1,
           "tags": [],
@@ -1491,7 +1506,7 @@
           "stubs": []
         },
         {
-          "task_id": "27.2",
+          "task_id": "27.3",
           "title": "GLANCEABLE_MOBILE and DEEP_AUDIT_MOBILE session views",
           "tier": 0,
           "tags": [
