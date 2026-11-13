@@ -97,6 +97,7 @@ class ProcessRow:
     pid: int
     pgid: int
     unit: str
+    agent_session_id: str = ""  # the session the child belongs to; "" when unknown
 
 
 ProcessRecorder = Callable[[ProcessRow], Awaitable[None]]
@@ -118,6 +119,7 @@ class KiroProcess:
         env: dict[str, str],
         unit: str,
         recorder: ProcessRecorder | None = None,
+        agent_session_id: str = "",
     ) -> KiroProcess:
         proc = await asyncio.create_subprocess_exec(
             *argv,
@@ -132,7 +134,7 @@ class KiroProcess:
         child = cls(proc, unit)
         if recorder is not None:
             try:
-                await recorder(ProcessRow(proc.pid, os.getpgid(proc.pid), unit))
+                await recorder(ProcessRow(proc.pid, os.getpgid(proc.pid), unit, agent_session_id))
             except Exception:
                 await child.terminate()
                 raise

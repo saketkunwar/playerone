@@ -98,6 +98,8 @@ class SessionRuntime:
     emit_owner: asyncio.Task[Any] | None = None  # task inside emit_lock (re-entrancy)
     span_sink: Any = None  # the session's SpanSink while the session has a child
     abort_reason: str | None = None  # stop reason for a drain cancelled from outside
+    crashed: bool = False  # the open turn ended with BACKEND_CRASHED (Req 19.1)
+    guard: Any = None  # per-turn state of the AgentOrchestrator (agent/orchestrator.py), or None
 
     @property
     def running(self) -> bool:

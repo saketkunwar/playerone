@@ -240,3 +240,117 @@ The Arbiter searched `tests/` and `src/` for every user of the registry: `config
 - `run_locked_harness` for capme-agent-frontend 12.2: passed, `harness_tampered: false`, all 4 oracles PASSED (seed 100476920).
 - `run_locked_harness` for capme-engine 4.2: passed, `harness_tampered: false`, all 10 oracles PASSED (seed 1639342762).
 - Each run executes one harness alone, so neither shows the ordering fix. The Arbiter has no shell, so two runs are NOT YET RUN: the paired run in the failing order (the 4.2 file, then the 12.2 file, in one pytest invocation) and the targeted unit run `pytest tests/unit/python -q -p no:cacheprovider -x -k 'redact or secret or turn_record or muse'`. The orchestrator should run both, one at a time, under `systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0`.
+
+---
+
+## Task 18.6: Permission_Bridge (design component A6, Properties A7 to A11)
+
+- **Gate status before arbitration:** ARBITRATING, three consecutive FAILED results (attempts 1 to 3; attempt 1 seed 50544025, attempt 2 seed 372705210, attempt 3 seed 400338446; gate status timestamp 2026-11-13T04:14:05Z), reason "locked harness failed".
+- **Failing oracles:** `test_a7_agent_prose_cannot_change_deterministic_action` and `test_a8_tool_kind_mapping_is_fixed_and_fails_closed` (both entries in `failing_oracles` of `verification/gate_status.json`). A9, A10 and A11 PASSED in all three attempts.
+- **Harness file:** `tests/properties/python/capme-agent-frontend/18.6/test_permission_bridge.py` (locked by task 18.5).
+- **Resolution:** TEST_UPDATED.
+
+### Diagnosis
+
+1. **Function-scoped fixture under `@given`.** Both tests took pytest's function-scoped `tmp_path` fixture as a parameter of a `@given` test. `verification/runs/capme-agent-frontend/18.6/{1,2,3}/junit-python.xml` show `hypothesis.errors.FailedHealthCheck` (`function_scoped_fixture`) for both tests in every attempt. Telemetry for attempt 3 records `examples_tried: null` and `wall_clock_ms: 0`, so no example ran and `build_action` was never exercised by these oracles. This is the same fault as engine task 14.2 and frontend tasks 5.2 and 7.2.
+2. **A shared directory would also be weaker.** Each example writes `tracked.txt`, and `build_action` reads it into `state_before`. A fresh directory per example keeps one example's filesystem state out of the next, so suppressing the health check was not chosen.
+3. **The implementation fits the oracles.** I read `build_action(request, root, fs)` in `src/capme/agent/permission.py`. It reads only `tool_call.kind`, `raw_input`, locations and MCP identity, never the agent message, and maps edit, delete, move, execute and fetch to FILE_WRITE, FILE_DELETE, FILE_MOVE, COMMAND_EXEC and NETWORK, with OTHER for unknown or incomplete data. That is what A7 and A8 assert.
+
+### Spec check
+
+Req 9.1 to 9.3 and 20.2 and design A6 and Property A7 are clear on the points these oracles cover and agree with each other. `design.md` is unchanged. Hence TEST_UPDATED, not SPEC_UPDATED or BOTH. No change is needed in `src/`.
+
+### What changed
+
+The only file changed is the harness file named above:
+- Removed the `tmp_path` parameter from both `@given` tests.
+- Added `_fresh_dir()`, a context manager over `tempfile.TemporaryDirectory` (path resolved, as `tmp_path` is), so each Hypothesis example gets a new empty directory that is removed afterwards.
+- The test bodies moved unchanged into `_check_a7` and `_check_a8`, which the tests call with the fresh directory.
+- No assertion, strategy, `max_examples` setting or expected value was changed or removed. No health check is suppressed.
+
+### Re-lock and run
+
+The Arbiter re-locked the harness with `lock_harness` (spec `capme-agent-frontend`, task 18.6). New sha256: `4142d8bed3a1a3df16d60a2fcedb625dac4d3e45ec0e4f59d715edb8f85f0a32`. `run_locked_harness` then reported all five oracles PASSED and the harness not tampered (seed 400338446; A7 200 examples, A8 6, A9 56, A10 6, A11 3). The full gate (mutation and vanilla stages) was not rerun by the Arbiter and is NOT YET MEASURED.
+
+### Recording
+
+`record_arbiter_resolution` is not available in this session, so it was not called. The orchestrator records TEST_UPDATED and reruns the 18.6 gate (pre then post).
+
+---
+
+## Task 19.2: Work_Verifier (design component A8, Properties A13 and A14)
+
+- **Gate status before arbitration:** ARBITRATING (`.kiro/workflow-output/capme-agent-frontend/19.2/gate.json`), three consecutive FAILED results (attempts 1 to 3; attempt 3 seed 2121218642), reason "locked harness failed".
+- **Failing oracles:** `test_a13_non_git_diff_is_the_hash_reference` and `test_a13_git_diff_uses_the_work_tree_snapshot`. The other three oracles (`test_a13_tracks_rename_binary_and_symlink_changes`, `test_a13_non_git_limit_marks_diff_unavailable`, `test_a14_stale_iff_later_same_session_mutation`) PASSED in all three attempts.
+- **Harness file:** `tests/properties/python/capme-agent-frontend/19.2/test_work_verifier_properties.py` (locked by task 19.1).
+- **Resolution:** TEST_UPDATED.
+
+### Diagnosis
+
+1. **Function-scoped fixture under `@given`.** `test_a13_non_git_diff_is_the_hash_reference` took pytest's `tmp_path` as a parameter of a `@given` test. `verification/runs/capme-agent-frontend/19.2/{1,2,3}/junit-python.xml` show `hypothesis.errors.FailedHealthCheck` (`function_scoped_fixture`) in every attempt, so no example ran. Suppressing the health check would not work either: the body calls `root.mkdir()` on a fixed path, so the second example would hit `FileExistsError`, and files from one example would leak into the next. This is the same fault resolved for tasks 5.2, 7.2 and 18.6.
+2. **Git fixture setup depended on the operator's global git config.** `test_a13_git_diff_uses_the_work_tree_snapshot` failed in every attempt at the fixture's `git commit` with exit status 128, before the Work_Verifier was called. The machine's `~/.gitconfig` sets `commit.gpgsign = true` with a signing key. A non-interactive gate run cannot sign, so the commit fails. The test passed `user.name` and `user.email` but did not isolate itself from the rest of the global config. I inferred the gpg cause from the config and the exit code; stderr was not captured in the JUnit file.
+3. **The implementation was not the cause.** `snapshot` and `compute_work_diff` in `src/capme/agent/work/diff.py` run only read-only git commands (`rev-parse`, `status --porcelain`, `ls-files --modified --others --exclude-standard`), so signing config does not affect them. The adapter names (`snapshot`, `compute_work_diff`, `available`, `reason`, `changes[].path`) match.
+
+### Spec check
+
+Req 11.1, 11.2 and 11.6 and design A8 with Properties A13 and A14 are clear on what these oracles check. `design.md` is unchanged. Hence TEST_UPDATED, not SPEC_UPDATED or BOTH. No change is needed in `src/`.
+
+### What changed
+
+The only file changed is `tests/properties/python/capme-agent-frontend/19.2/test_work_verifier_properties.py`:
+- Removed `tmp_path` from the `@given` test. Added `_fresh_dir()`, a context manager over `tempfile.TemporaryDirectory`, so each example gets a new empty directory. The body moved unchanged into `_check_a13_non_git`.
+- The git fixture's `init`, `add` and `commit` calls run with `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1`, and the commit also passes `-c commit.gpgsign=false`. This affects only fixture setup. The Work_Verifier calls still run in the normal environment.
+- No assertion, strategy, `max_examples` setting or expected value was changed or removed. No health check is suppressed.
+
+### Re-lock and run
+
+The Arbiter re-locked the harness with `lock_harness` (spec `capme-agent-frontend`, task 19.2). Old sha256: `ca57fe17649b885934e83075fcfaf22cc2c848a1165c5aadf8a7c6d6d0fd5e79`. New sha256: `ae6dfe450fc14a086f69adcbe7d43ae584eafd7ae4e949d3eaf510eb10c2019a`. `run_locked_harness` then reported all five oracles PASSED and the harness not tampered (seed 2121218642; 35 examples for the non-git A13 oracle, 50 for A14). The Arbiter did not rerun the full gate (mutation and vanilla stages), so those results are NOT YET MEASURED.
+
+### Process note
+
+A locked harness that creates git commits should isolate its setup from global and system git config. This machine signs commits by default.
+
+### Recording
+
+`record_arbiter_resolution` is not available to the Arbiter step, so it was not called. The orchestrator records TEST_UPDATED for 19.2 and reruns the gate (pre then post).
+
+---
+
+## Task 20.2: Ungated action detection (design component A7, Properties A12 and A32)
+
+- **Gate status before arbitration:** ARBITRATING (`.kiro/workflow-output/capme-agent-frontend/20.2/gate.json`), three consecutive FAILED results (attempt 1 seed 29565131, attempt 2 seed 232527713, attempt 3 seed 1613865633), reason "locked harness failed".
+- **Failing oracles:** `test_a12_ungated_detection_is_complete_and_sound` and `test_a32_completed_state_changing_calls_are_classified_exactly_once`, CAUGHT_BUG in all three attempts (`verification/log/verification_log.jsonl`).
+- **Harness file:** `tests/properties/python/capme-agent-frontend/20.2/test_ungated.py` (locked by task 20.1).
+- **Implementation read:** `src/capme/agent/ungated.py`, `detect_ungated_actions`.
+- **Resolution:** BOTH.
+
+### Diagnosis
+
+The three shrunk counterexamples each show a different fault. None is an implementation bug.
+
+1. **The oracle depends on inputs the detector never receives (harness fault).** Attempt 1, A12: ASK, no tool calls, Work_Diff `[a]`, `approved_command=True`. The reference treats `a` as explained by an approved command. But `Case.approved_command`, `policy_command`, `approved_targets` and `policy_targets` are drawn independently and never passed to `detect_ungated_actions`. The decisions passed in all have `action_kind` FILE_WRITE and target `target/<id>`, so no approved command and no approved diff target exist in the actual input. The expected Work_Diff result is therefore random with respect to what the detector can see, and no implementation can pass.
+2. **The policy double contradicts the reference, and A32 contradicts itself (harness fault).** Attempts 1 to 3, A32: ROUTINE, completed `delete` `call-0`, `call-0` in both `policy_allowed` and `hard_stops`, no decision. `PolicyDouble.decide` returns DENY for it, because hard stops are checked first, as Req 25.3 and 25.12 require. Yet the reference classification reads `case.policy_allowed` directly and expects POLICY_ALLOWED. The same test then asserts both that the hard stop `call-0` is in the Ungated set and that a POLICY_ALLOWED call is not. No output satisfies both assertions. Design A7 defines POLICY_ALLOWED as `decide(...)` returning ALLOW, and the implementation follows it: it classifies the call UNGATED and records it.
+3. **Design A7 was ambiguous at ASK (spec fault).** Attempts 2 and 3, A12: ASK, completed `delete` `call-0` with an ALLOWED decision, `call-0` a hard stop. The harness expects BRIDGE_APPROVED plus a Hard_Stop Ungated_Action. Old A7 said "Independently, any completed call whose action matches a Hard_Stop is recorded UNGATED", with no autonomy level stated. The requirements limit this. Req 25.8, the only criterion that requires Hard_Stop records, applies only "WHEN an Agent_Turn of a Project at ROUTINE or YOLO ends". Req 10.1 flags only calls for which the bridge sent no `allow_once`. Property A12 says "nothing explained is flagged". At ASK, a call the user approved through the bridge bypassed no rule. The implementation consults the policy only at ROUTINE and YOLO, which follows the requirements. Requirements win, so design.md had to be fixed.
+4. **Design A7 left out Policy_Allowed file targets (spec fault).** Req 10.2 counts a path as covered by an "approved or Policy_Allowed FILE_WRITE, FILE_DELETE or FILE_MOVE". The old A7 diff check covered only ALLOWED decisions. The implementation already follows Req 10.2.
+
+### Why BOTH
+
+The spec needed a change (points 3 and 4), and the harness has faults that do not depend on the spec (points 1 and 2). Fault 1 needs new strategies that derive approved targets and commands from the generated decisions and calls. The harness should be regenerated from the amended spec, not patched by the Arbiter, so it stays derived only from the specification. I made no edits under `tests/`.
+
+### What changed
+
+Only `.kiro/specs/capme-agent-frontend/design.md`, component A7:
+- Step 1: the Hard_Stop record applies at ROUTINE and YOLO only. A Hard_Stop match is `decide` returning DENY, or the policy reporting a Hard_Stop. A Hard_Stop call is never POLICY_ALLOWED (Req 25.12). Each call keeps exactly one classification, and the Hard_Stop record is added beside it. At ASK, a completed mutating call is an Ungated_Action exactly when it is UNGATED.
+- Step 2: at ROUTINE and YOLO, the target of a POLICY_ALLOWED `edit`, `delete` or `move` call also covers a path (Req 10.2).
+- New paragraph "Detector interface and observable inputs": the signature of `detect_ungated_actions`, how approved file targets, approved commands and Policy_Allowed commands come from the arguments, and that a policy test double must return DENY for every Hard_Stop and never ALLOW for one.
+
+`requirements.md`, Properties A12 and A32, and `src/` are unchanged. The current implementation matches the amended A7 as I read it, so I expect no Builder change. The regenerated harness has NOT YET RUN, so this is unconfirmed.
+
+### Next steps for the orchestrator
+
+1. Run a Verifier_Compiler step for task 20.1. It regenerates `tests/properties/python/capme-agent-frontend/20.2/` from the amended A7 and Properties A12 and A32, then calls `lock_harness`. Refresh `.kiro/spec-slices/capme-agent-frontend/20.2.md` first. The existing `.kiro/spec-slices/20.2.md` is the capme-engine task 20.2 (Double_Confirmation_Dialogue), not this one.
+2. Rerun the 20.2 gate (pre, then post). Run one heavy job at a time.
+
+### Recording
+
+`record_arbiter_resolution` is not available in this session; the catalogue offers only `lock_harness`, `log_oracle_event`, `run_locked_harness` and `run_mutation_gate`. It was not called. The orchestrator records BOTH for capme-agent-frontend 20.2.

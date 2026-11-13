@@ -218,6 +218,41 @@ class TurnRecord:
             }
         )
 
+    def append_autonomy(
+        self,
+        request_id: str,
+        autonomy: str,
+        profile_sha256: str,
+        decision: str,
+        rule: str,
+        at: str,
+    ) -> None:
+        """Append one Autonomy_Policy decision used in the turn (Req 25.7)."""
+        self._require_open()
+        self._add(
+            {
+                "type": "autonomy",
+                "request_id": request_id,
+                "autonomy": autonomy,
+                "profile_sha256": profile_sha256,
+                "decision": decision,
+                "rule": rule,
+                "at": at,
+            }
+        )
+
+    def append_classification(self, tool_call_id: str, classification: str, at: str) -> None:
+        """Append the end-of-turn classification of one completed tool call (Req 25.8)."""
+        self._require_open()
+        self._add(
+            {
+                "type": "classification",
+                "tool_call_id": tool_call_id,
+                "classification": classification,
+                "at": at,
+            }
+        )
+
     def append_span(self, source_title: str, source_id: str, byte_start: int, byte_end: int) -> None:
         """Append one span the Span_Tool returned, so the Presenter can cite it (Req 13.5)."""
         self._require_open()

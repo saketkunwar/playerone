@@ -45,6 +45,10 @@ log = logging.getLogger(__name__)
 
 DEFAULT_MAX_PROCESSES = 2
 DEFAULT_MEMORY_FLOOR = 2 * 1024**3
+SHUTDOWN_GRACE_S = 10.0  # Req 19.4
+
+#: ``(agent_session_id, pending request ids)``: settles the permission requests of a dead child.
+CrashHandler = Callable[[str, list[Any]], Awaitable[None]]
 
 _TERMINAL = (SessionStatus.CLOSED, SessionStatus.FAILED)
 
@@ -101,25 +105,53 @@ class _PermissionTrackingSink:
     (Req 7.2). ``raw_message`` is the raw-message tap the Kiro backend looks for.
     """
 
-    def __init__(self, runtime: SessionRuntime, inner: Any, recorder: TurnRecorder | None = None) -> None:
+    def __init__(
+        self,
+        runtime: SessionRuntime,
+        inner: Any,
+        recorder: TurnRecorder | None = None,
+        orchestrator: Any = None,
+        on_permission: Callable[[SessionRuntime, dict[str, Any]], None] | None = None,
+    ) -> None:
         self._runtime = runtime
         self._inner = inner
         self._recorder = recorder
+        self._orch = orchestrator
+        self._on_permission = on_permission
 
     async def emit(
         self, turn_index: int, kind: AgentEventKind, payload: dict[str, Any], received_at: int
     ) -> Any:
         if kind is AgentEventKind.PERMISSION_REQUEST and "request_id" in payload:
             self._runtime.pending_permissions.add(payload["request_id"])
+        if kind is AgentEventKind.TURN_END and payload.get("stop_reason") == "BACKEND_CRASHED":
+            self._runtime.crashed = True
         if self._recorder is None:
-            return await self._inner.emit(turn_index, kind, payload, received_at)
-        async with emit_guard(self._runtime):
             result = await self._inner.emit(turn_index, kind, payload, received_at)
-            try:
-                await self._recorder.record_event(self._runtime, result, kind, payload, received_at)
-            except Exception:
-                log.exception("could not record an event in the turn record")
-            return result
+        else:
+            async with emit_guard(self._runtime):
+                result = await self._inner.emit(turn_index, kind, payload, received_at)
+                try:
+                    await self._recorder.record_event(self._runtime, result, kind, payload, received_at)
+                except Exception:
+                    log.exception("could not record an event in the turn record")
+        self._after_emit(kind, payload)
+        return result
+
+    def _after_emit(self, kind: AgentEventKind, payload: dict[str, Any]) -> None:
+        """Feed the orchestrator; a PERMISSION_REQUEST is handled on its own task (Req 9)."""
+        if self._orch is None:
+            return
+        try:
+            self._orch.observe(self._runtime, kind, payload)
+            if (
+                kind is AgentEventKind.PERMISSION_REQUEST
+                and "request_id" in payload
+                and self._on_permission is not None
+            ):
+                self._on_permission(self._runtime, payload)
+        except Exception:
+            log.exception("orchestrator could not process an event")
 
     def raw_message(self, message: dict[str, Any]) -> None:
         if self._recorder is not None:
@@ -143,6 +175,8 @@ class AgentGateway:
         turn_sources: Callable[[Any], LocalFileSourceStore] | None = None,
         span_socket_dir: Path | None = None,
         data_dir: Path | None = None,
+        crash_handler: CrashHandler | None = None,
+        orchestrator: Any = None,
     ) -> None:
         """Without ``turn_db`` and ``turn_sources`` no Turn_Record is kept; without ``span_socket_dir``
         no Span_Tool sink runs. ``turn_sources(project)`` returns the Project's SourceStore.
@@ -161,6 +195,11 @@ class AgentGateway:
         self._floor = memory_floor
         self._available = available_bytes_fn
         self._kiro_delete = kiro_delete
+        self._crash_handler = crash_handler
+        self._orch = orchestrator
+        if orchestrator is not None:
+            orchestrator.gateway = self
+        self._perm_tasks: dict[str, set[asyncio.Task[None]]] = {}
         self._live = 0
         self._runtimes: dict[str, SessionRuntime] = {}
 
@@ -185,7 +224,42 @@ class AgentGateway:
         return {"agent_session_id": uuid.UUID(agent_id)} if self._span_dir is not None else {}
 
     def _wrap_sink(self, runtime: SessionRuntime, inner: Any) -> _PermissionTrackingSink:
-        return _PermissionTrackingSink(runtime, inner, self._recorder)
+        return _PermissionTrackingSink(
+            runtime, inner, self._recorder, self._orch, self._spawn_permission
+        )
+
+    # ----- permission requests (Req 9, 25.6) -----
+
+    def _spawn_permission(self, runtime: SessionRuntime, payload: dict[str, Any]) -> None:
+        """Handle one PERMISSION_REQUEST on its own task: the ACP reader must not wait for it."""
+        sid = runtime.record.agent_session_id
+        task = asyncio.get_running_loop().create_task(
+            self._orch.handle_permission_request(runtime, payload)
+        )
+        tasks = self._perm_tasks.setdefault(sid, set())
+        tasks.add(task)
+        task.add_done_callback(tasks.discard)
+
+    async def _stop_permission_tasks(self, runtime: SessionRuntime) -> None:
+        tasks = [
+            t
+            for t in self._perm_tasks.pop(runtime.record.agent_session_id, ())
+            if t is not asyncio.current_task()
+        ]
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+    def set_crash_handler(self, handler: CrashHandler | None) -> None:
+        """Set the handler that settles a dead child's permission requests (Req 19.1)."""
+        self._crash_handler = handler
+
+    async def record_autonomy(self, session_id: str, request_id: Any, info: dict[str, str]) -> None:
+        """Append an Autonomy_Policy decision to the open Turn_Record (Req 25.7). No-op between turns."""
+        runtime = self._runtime(session_id)
+        if self._recorder is not None:
+            await self._recorder.record_autonomy(runtime, request_id, info)
 
     # ----- Span_Tool sink (Req 13.1, 13.5) -----
 
@@ -322,7 +396,16 @@ class AgentGateway:
 
     async def _stop_child(self, runtime: SessionRuntime) -> None:
         started, runtime.started = runtime.started, None
-        runtime.pending_permissions.clear()  # the child is gone; nothing can be answered (Req 9.9)
+        gone, runtime.pending_permissions = runtime.pending_permissions, set()
+        # The child is gone; nothing can be answered. The bridge sets the ledger entries
+        # SUPERSEDED and executes nothing (Req 9.9).
+        await self._stop_permission_tasks(runtime)
+        if self._orch is not None:
+            for request_id in sorted(gone, key=str):
+                with contextlib.suppress(Exception):
+                    await self._orch.cancel_request(runtime, request_id, process_alive=False)
+            with contextlib.suppress(Exception):
+                await self._orch.forget_session(runtime)
         try:
             if started is not None:
                 with contextlib.suppress(Exception):
@@ -425,6 +508,8 @@ class AgentGateway:
         if runtime.record.status in _TERMINAL:
             raise GatewayNotice("SESSION_CLOSED", runtime.record.agent_session_id)
         prompt = QueuedPrompt(prompt, input_kind, device_class)
+        if self._orch is not None:
+            await self._orch.check_prompt(runtime)  # Budget_Guard and ungated hold (Req 18.3, 10.4)
         if runtime.running or runtime.started is None:
             if len(runtime.queue) >= MAX_QUEUED_PROMPTS:
                 raise GatewayNotice("PROMPT_QUEUE_FULL", f"{MAX_QUEUED_PROMPTS} prompts queued")
@@ -459,17 +544,29 @@ class AgentGateway:
                 started = runtime.started
                 if started is None:
                     break
+                if not await self._prepare_turn(runtime):
+                    break
                 try:
+                    runtime.crashed = False
+                    await self._begin_guard(runtime)
                     await self._open_turn(runtime, text)
                     await self._set_status(runtime, SessionStatus.RUNNING)
                     await self._backend.prompt(started, text)
                 except asyncio.CancelledError:
+                    await self._abandon_guard(runtime)
                     await self._finish_turn(runtime, runtime.abort_reason or "CANCELLED")
                     raise
                 except Exception:
                     await self._set_status(runtime, SessionStatus.FAILED)
+                    await self._end_guard(runtime, "BACKEND_ERROR")
                     await self._finish_turn(runtime, "BACKEND_ERROR")
                     return
+                if runtime.crashed:
+                    await self._end_guard(runtime, "BACKEND_CRASHED")
+                    await self._finish_turn(runtime, "BACKEND_CRASHED")
+                    await self._fail_after_crash(runtime)
+                    return
+                await self._end_guard(runtime, "END_TURN")
                 await self._finish_turn(runtime, "END_TURN")
                 text = runtime.queue.popleft() if runtime.queue else None
             if runtime.started is not None:
@@ -479,6 +576,97 @@ class AgentGateway:
                 await self._finish_turn(runtime, runtime.abort_reason or "BACKEND_ERROR")
             if runtime.drain is asyncio.current_task():
                 runtime.drain = None
+
+    async def _prepare_turn(self, runtime: SessionRuntime) -> bool:
+        """Before a turn: current Project, then Budget_Guard and ungated hold (design A3).
+
+        False when the prompt is refused: a notice goes out, the queue is dropped and nothing is
+        sent to the backend.
+        """
+        if self._orch is None:
+            return True
+        try:
+            await self._orch.refresh_project(runtime)
+            await self._orch.check_prompt(runtime)
+        except GatewayNotice as notice:
+            runtime.queue.clear()
+            await self._orch.notice(runtime, notice.code, notice.message or notice.code)
+            return False
+        return True
+
+    async def _begin_guard(self, runtime: SessionRuntime) -> None:
+        if self._orch is None:
+            return
+        try:
+            await self._orch.begin_turn(runtime)
+        except Exception:
+            log.exception("could not start the turn guard for %s", runtime.record.agent_session_id)
+            runtime.guard = None
+
+    async def _end_guard(self, runtime: SessionRuntime, default_stop: str) -> None:
+        """Work_Diff, ungated detection, usage and the end-of-run notice, before the record closes."""
+        if self._orch is None:
+            return
+        try:
+            await self._orch.end_turn(runtime, default_stop)
+        except Exception:
+            log.exception("turn end processing failed for %s", runtime.record.agent_session_id)
+
+    async def _abandon_guard(self, runtime: SessionRuntime) -> None:
+        """The drain was cancelled: stop the turn watcher; detection does not run."""
+        guard, runtime.guard = runtime.guard, None
+        watcher = getattr(guard, "watcher", None)
+        if watcher is not None and watcher is not asyncio.current_task():
+            watcher.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await watcher
+
+    async def _fail_after_crash(self, runtime: SessionRuntime) -> None:
+        """The child died inside a turn (Req 19.1, 19.2).
+
+        The session becomes FAILED, its pending permission requests are settled for a dead
+        process, and queued prompts are dropped: nothing is resent automatically.
+        """
+        pending = sorted(runtime.pending_permissions, key=str)
+        runtime.queue.clear()
+        if self._crash_handler is not None:
+            try:
+                await self._crash_handler(runtime.record.agent_session_id, pending)
+            except Exception:
+                log.exception("crash handler failed for %s", runtime.record.agent_session_id)
+        await self._stop_child(runtime)
+        await self._set_status(runtime, SessionStatus.FAILED)
+
+    async def shutdown(self, grace_s: float = SHUTDOWN_GRACE_S, kill_groups: Callable[[], Awaitable[None]] | None = None) -> None:
+        """Graceful stop (Req 19.4).
+
+        Cancel running turns, answer pending permission requests as cancelled, give the children
+        ``grace_s`` seconds to exit, then call ``kill_groups`` (kills the recorded process groups).
+        """
+        live = [rt for rt in self._runtimes.values() if rt.started is not None or rt.running]
+        for rt in live:
+            with contextlib.suppress(Exception):
+                await self.cancel(rt.record.agent_session_id, clear=True)
+            rt.abort_reason = "CANCELLED"
+            await self._cancel_drain(rt)
+            rt.abort_reason = None
+
+        async def stop(rt: SessionRuntime) -> None:
+            await self._stop_child(rt)
+            if rt.record.status not in _TERMINAL:
+                await self._set_status(rt, SessionStatus.SUSPENDED)
+
+        tasks = [asyncio.ensure_future(stop(rt)) for rt in live]
+        if not tasks:
+            return
+        _, still = await asyncio.wait(tasks, timeout=grace_s)
+        if still:
+            if kill_groups is not None:
+                with contextlib.suppress(Exception):
+                    await kill_groups()
+            for task in still:
+                task.cancel()
+            await asyncio.gather(*still, return_exceptions=True)
 
     async def cancel(self, session_id: str, clear: bool = False, reason: str | None = None) -> None:
         runtime = self._runtime(session_id)
@@ -492,10 +680,18 @@ class AgentGateway:
     async def _cancel_pending_permissions(self, runtime: SessionRuntime) -> None:
         """Answer every pending permission request of the session as cancelled (Req 4.6)."""
         started = runtime.started
-        pending, runtime.pending_permissions = runtime.pending_permissions, set()
+        pending = set(runtime.pending_permissions)
         if started is None:
+            runtime.pending_permissions = set()
             return
         for request_id in sorted(pending, key=str):
+            if self._orch is not None:
+                # The bridge answers `cancelled` and sets the ledger entry SUPERSEDED (Req 9.9).
+                with contextlib.suppress(Exception):
+                    if await self._orch.cancel_request(runtime, request_id):
+                        runtime.pending_permissions.discard(request_id)
+                        continue
+            runtime.pending_permissions.discard(request_id)
             with contextlib.suppress(Exception):
                 await self.record_decision(
                     runtime.record.agent_session_id, request_id, "cancelled"
@@ -523,6 +719,8 @@ class AgentGateway:
             )
         await self._backend.answer_permission(runtime.started, request_id, outcome)
         runtime.pending_permissions.discard(request_id)
+        if self._orch is not None:
+            self._orch.on_answered(runtime, request_id, outcome, surface)
 
     # ----- lifecycle -----
 

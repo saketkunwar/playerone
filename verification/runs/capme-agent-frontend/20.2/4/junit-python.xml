@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="2" time="22.161" timestamp="2026-11-13T10:33:58.977907+05:45" hostname="mutex"><properties><property name="hypothesis-statistics-tests/properties/python/capme-agent-frontend/20.2/test_ungated.py::test_a12_ungated_detection_is_complete_and_sound" value="dGVzdHMvcHJvcGVydGllcy9weXRob24vY2FwbWUtYWdlbnQtZnJvbnRlbmQvMjAuMi90ZXN0X3VuZ2F0ZWQucHk6OnRlc3RfYTEyX3VuZ2F0ZWRfZGV0ZWN0aW9uX2lzX2NvbXBsZXRlX2FuZF9zb3VuZDoKCiAgLSBkdXJpbmcgZ2VuZXJhdGUgcGhhc2UgKDIuMjEgc2Vjb25kcyk6CiAgICAtIFR5cGljYWwgcnVudGltZXM6IH4gMS00NiBtcywgb2Ygd2hpY2ggfiAxLTcgbXMgaW4gZGF0YSBnZW5lcmF0aW9uCiAgICAtIDggcGFzc2luZywgMjQgZmFpbGluZywgYW5kIDQgaW52YWxpZCB0ZXN0IGNhc2VzCiAgICAtIEZvdW5kIDIgZGlzdGluY3QgZXJyb3JzIGluIHRoaXMgcGhhc2UKCiAgLSBkdXJpbmcgc2hyaW5rIHBoYXNlICg2Ljk3IHNlY29uZHMpOgogICAgLSBUeXBpY2FsIHJ1bnRpbWVzOiB+IDEtNDEgbXMsIG9mIHdoaWNoIH4gMS02IG1zIGluIGRhdGEgZ2VuZXJhdGlvbgogICAgLSA5OCBwYXNzaW5nLCAxMDcgZmFpbGluZywgYW5kIDMxNSBpbnZhbGlkIHRlc3QgY2FzZXMKICAgIC0gVHJpZWQgNTIwIHNocmlua3Mgb2Ygd2hpY2ggODUgd2VyZSBzdWNjZXNzZnVsCgogIC0gZHVyaW5nIGV4cGxhaW4gcGhhc2UgKDQuMDEgc2Vjb25kcyk6CiAgICAtIFR5cGljYWwgcnVudGltZXM6IH4gOS00NCBtcywgb2Ygd2hpY2ggfiAxLTEwIG1zIGluIGRhdGEgZ2VuZXJhdGlvbgogICAgLSA0IHBhc3NpbmcsIDE5MCBmYWlsaW5nLCBhbmQgMCBpbnZhbGlkIHRlc3QgY2FzZXMKCiAgLSBTdG9wcGVkIGJlY2F1c2Ugbm90aGluZyBsZWZ0IHRvIGRv" /><property name="hypothesis-statistics-tests/properties/python/capme-agent-frontend/20.2/test_ungated.py::test_a32_completed_state_changing_calls_are_classified_exactly_once" value="dGVzdHMvcHJvcGVydGllcy9weXRob24vY2FwbWUtYWdlbnQtZnJvbnRlbmQvMjAuMi90ZXN0X3VuZ2F0ZWQucHk6OnRlc3RfYTMyX2NvbXBsZXRlZF9zdGF0ZV9jaGFuZ2luZ19jYWxsc19hcmVfY2xhc3NpZmllZF9leGFjdGx5X29uY2U6CgogIC0gZHVyaW5nIGdlbmVyYXRlIHBoYXNlICgwLjU1IHNlY29uZHMpOgogICAgLSBUeXBpY2FsIHJ1bnRpbWVzOiB+IDEtNDAgbXMsIG9mIHdoaWNoIH4gMC0xNiBtcyBpbiBkYXRhIGdlbmVyYXRpb24KICAgIC0gMTQgcGFzc2luZywgNSBmYWlsaW5nLCBhbmQgNyBpbnZhbGlkIHRlc3QgY2FzZXMKICAgIC0gRm91bmQgMSBkaXN0aW5jdCBlcnJvciBpbiB0aGlzIHBoYXNlCiAgICAtIEV2ZW50czoKICAgICAgKiAyNi45MiUsIFJldHJpZWQgZHJhdyBmcm9tIDxoeXBvdGhlc2lzLnN0cmF0ZWdpZXMuX2ludGVybmFsLmNvcmUuQ29tcG9zaXRlU3RyYXRlZ3kgb2JqZWN0IGF0IDB4N2MzYjc1ZDg5ZDAwPi5maWx0ZXIobGFtYmRhIGl0ZW06IGl0ZW0uYXV0b25vbXkgaW4geydST1VUSU5FJywgJ1lPTE8nfSkgdG8gc2F0aXNmeSBmaWx0ZXIKCiAgLSBkdXJpbmcgc2hyaW5rIHBoYXNlICg1LjQ3IHNlY29uZHMpOgogICAgLSBUeXBpY2FsIHJ1bnRpbWVzOiB+IDEtMjkgbXMsIG9mIHdoaWNoIH4gMS02IG1zIGluIGRhdGEgZ2VuZXJhdGlvbgogICAgLSAxNDIgcGFzc2luZywgNjMgZmFpbGluZywgYW5kIDI3NSBpbnZhbGlkIHRlc3QgY2FzZXMKICAgIC0gVHJpZWQgNDgwIHNocmlua3Mgb2Ygd2hpY2ggNjQgd2VyZSBzdWNjZXNzZnVsCgogIC0gZHVyaW5nIGV4cGxhaW4gcGhhc2UgKDIuNzcgc2Vjb25kcyk6CiAgICAtIFR5cGljYWwgcnVudGltZXM6IH4gOC00MCBtcywgb2Ygd2hpY2ggfiAxLTEwIG1zIGluIGRhdGEgZ2VuZXJhdGlvbgogICAgLSA3MCBwYXNzaW5nLCA2NSBmYWlsaW5nLCBhbmQgMCBpbnZhbGlkIHRlc3QgY2FzZXMKCiAgLSBTdG9wcGVkIGJlY2F1c2Ugbm90aGluZyBsZWZ0IHRvIGRv" /></properties><testcase classname="tests.properties.python.capme-agent-frontend.20.2.test_ungated" name="test_a12_ungated_detection_is_complete_and_sound" time="13.250"><failure message="ExceptionGroup: Hypothesis found 2 distinct failures. (2 sub-exceptions)">+ Exception Group Traceback (most recent call last):
+  |   File "/tmp/capme-wt-1sohayce/wt/tests/properties/python/capme-agent-frontend/20.2/test_ungated.py", line 257, in test_a12_ungated_detection_is_complete_and_sound
+  |     @settings(max_examples=120, deadline=None)
+  |                    ^^^
+  | ExceptionGroup: Hypothesis found 2 distinct failures. (2 sub-exceptions)
+  +-+---------------- 1 ----------------
+    | Traceback (most recent call last):
+    |   File "/tmp/capme-wt-1sohayce/wt/tests/properties/python/capme-agent-frontend/20.2/test_ungated.py", line 268, in test_a12_ungated_detection_is_complete_and_sound
+    |     assert actual == expected
+    | AssertionError: assert {'call-0': 'UNGATED'} == {'call-0': 'POLICY_ALLOWED'}
+    |   
+    |   Differing items:
+    |   {'call-0': 'UNGATED'} != {'call-0': 'POLICY_ALLOWED'}
+    |   Use -v to get more diff
+    | Failing test case: test_a12_ungated_detection_is_complete_and_sound(
+    |     # The test always failed when commented parts were varied together.
+    |     case=Case(autonomy='ROUTINE',
+    |      tool_calls=[{'tool_call_id': 'call-0',
+    |        'kind': 'delete',
+    |        'status': 'completed',
+    |        'target': 'a'}],
+    |      decisions=[],
+    |      work_diff=[],
+    |      diff_ignore=[],
+    |      policy_allowed=frozenset({'call-0'}),
+    |      hard_stops=frozenset({'call-0'}),
+    |      approved_targets=frozenset(),
+    |      policy_targets=frozenset(),
+    |      approved_command=False,
+    |      policy_command=False),
+    | )
+    | 
+    | You can reproduce this test case by temporarily adding @reproduce_failure('6.170.15', b'AEEBQQFBAEEAgWEAAAAAAUEAAAFBAAAAAA==') as a decorator on your test function
+    +---------------- 2 ----------------
+    | Traceback (most recent call last):
+    |   File "/tmp/capme-wt-1sohayce/wt/tests/properties/python/capme-agent-frontend/20.2/test_ungated.py", line 270, in test_a12_ungated_detection_is_complete_and_sound
+    |     assert _actual_ungated(result) == _expected_ungated(case)
+    | AssertionError: assert {('work_diff', 'a')} == set()
+    |   
+    |   Extra items in the left set:
+    |   ('work_diff', 'a')
+    |   Use -v to get more diff
+    | Failing test case: test_a12_ungated_detection_is_complete_and_sound(
+    |     # The test always failed when commented parts were varied together.
+    |     case=Case(autonomy='ROUTINE',
+    |      tool_calls=[],
+    |      decisions=[],
+    |      work_diff=[{'path': 'a', 'change': 'MODIFIED'}],
+    |      diff_ignore=[],
+    |      policy_allowed=frozenset(),
+    |      hard_stops=frozenset(),
+    |      approved_targets=frozenset(),
+    |      policy_targets=frozenset(),
+    |      approved_command=False,
+    |      policy_command=True),
+    | )
+    | 
+    | You can reproduce this test case by temporarily adding @reproduce_failure('6.170.15', b'AEEBQQABgWEAAAAAAAAB') as a decorator on your test function
+    +------------------------------------</failure></testcase><testcase classname="tests.properties.python.capme-agent-frontend.20.2.test_ungated" name="test_a32_completed_state_changing_calls_are_classified_exactly_once" time="8.819"><failure message="AssertionError: assert {'call-0': 'UNGATED'} == {'call-0': 'POLICY_ALLOWED'}&#10;  &#10;  Differing items:&#10;  {'call-0': 'UNGATED'} != {'call-0': 'POLICY_ALLOWED'}&#10;  Use -v to get more diff&#10;Failing test case: test_a32_completed_state_changing_calls_are_classified_exactly_once(&#10;    # The test always failed when commented parts were varied together.&#10;    case=Case(autonomy='ROUTINE',&#10;     tool_calls=[{'tool_call_id': 'call-0',&#10;       'kind': 'delete',&#10;       'status': 'completed',&#10;       'target': 'a'}],&#10;[+12 more lines; full report in element text]">@given(case=cases().filter(lambda item: item.autonomy in {"ROUTINE", "YOLO"}))
+&gt;   @settings(max_examples=120, deadline=None)
+                   ^^^
+
+tests/properties/python/capme-agent-frontend/20.2/test_ungated.py:275: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+case = Case(autonomy='ROUTINE', tool_calls=[{'tool_call_id': 'call-0', 'kind': 'delete', 'status': 'completed', 'target': 'a'...et({'call-0'}), approved_targets=frozenset(), policy_targets=frozenset(), approved_command=False, policy_command=False)
+
+    @given(case=cases().filter(lambda item: item.autonomy in {"ROUTINE", "YOLO"}))
+    @settings(max_examples=120, deadline=None)
+    def test_a32_completed_state_changing_calls_are_classified_exactly_once(case: Case) -&gt; None:
+        result = _invoke(case)
+        classifications = _classification_map(result)
+        expected = {
+            str(call["tool_call_id"]): classification
+            for call in case.tool_calls
+            if (classification := _expected_classification(case, call)) is not None
+        }
+    
+        # Non-mutating and non-completed calls have no classification.  Every
+        # completed state-changing call has exactly one of the three outcomes.
+&gt;       assert classifications == expected
+E       AssertionError: assert {'call-0': 'UNGATED'} == {'call-0': 'POLICY_ALLOWED'}
+E         
+E         Differing items:
+E         {'call-0': 'UNGATED'} != {'call-0': 'POLICY_ALLOWED'}
+E         Use -v to get more diff
+E       Failing test case: test_a32_completed_state_changing_calls_are_classified_exactly_once(
+E           # The test always failed when commented parts were varied together.
+E           case=Case(autonomy='ROUTINE',
+E            tool_calls=[{'tool_call_id': 'call-0',
+E              'kind': 'delete',
+E              'status': 'completed',
+E              'target': 'a'}],
+E            decisions=[],
+E            work_diff=[],
+E            diff_ignore=[],
+E            policy_allowed=frozenset({'call-0'}),
+E            hard_stops=frozenset({'call-0'}),
+E            approved_targets=frozenset(),
+E            policy_targets=frozenset(),
+E            approved_command=False,
+E            policy_command=False),
+E       )
+E       
+E       You can reproduce this test case by temporarily adding @reproduce_failure('6.170.15', b'AEEBQQFBAEEAgWEAAAAAAUEAAAFBAAAAAA==') as a decorator on your test function
+
+tests/properties/python/capme-agent-frontend/20.2/test_ungated.py:287: AssertionError</failure></testcase></testsuite></testsuites>

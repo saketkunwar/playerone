@@ -90,3 +90,23 @@ Probe: `tests/unit/python/muse_probe.py`. Tests (marker `muse`): `tests/unit/pyt
 | Non-streaming `messages.create` | Works too (1.8 to 2.3 s). The Chat Completions fallback was not needed and not tested. |
 | Bad key | `anthropic.AuthenticationError`, HTTP 401, no `Retry-After` header. |
 | 403, 429, 5xx | NOT tested (no way to trigger them safely). The mapping in design A19 rests on the SDK's exception classes only. |
+
+## Task 18.1 results (Policy_Profile facts, 2026-11-14, kiro-cli 3.3.0, v3 engine)
+
+Probe: `tests/unit/python/kiro_policy_probe.py`. Tests (marker `kiro`): `tests/unit/python/test_kiro_policy_facts.py`, 4 passed, run one at a time with `CAPME_KIRO_TEST_MODEL=claude-haiku-5.5` under `systemd-run --scope -p MemoryMax=4G`. Profiles were generated JSON files `~/.kiro/agents/capme-probe-<uuid>*.json` (shape of design A25: `name`, `tools`, `includeMcpJson`, `prompt`, `permissions.rules[]` with `capability`, `match`, `exclude`, `effect`); every run deleted its files (checked: none left). Every permission request was rejected, so nothing was approved. Each result is from ONE run (single sample); the model is Haiku, so wording of the agent's text varies.
+
+| Fact | Result |
+|---|---|
+| Generated JSON profile in the global `~/.kiro/agents/` | Listed in `session/new` `modes.availableModes` (written before `session/new`); `session/set_config_option {configId: "mode", value: <name>}` answered `currentValue` = the name. |
+| Re-read of a changed profile | YES, and WITHOUT re-selection. Rules v1 allowed `shell` `echo *`; the file was rewritten (same name) to drop it. The next `echo` already sent a `shell` permission request, with no re-select. Re-selecting the same value, and `vibe` then back, gave the same result (ask). NOT checked: whether the new rules are read at the prompt or when the file changes; whether a rewrite that ADDS an allow rule is also picked up (only the removal was tested); a profile that is made invalid. |
+| `effect: ask` | EXISTS. The profile `fs_write` allow `<root>/**` plus `fs_write` ask `<root>/asked/**` was listed and applied; a write to `asked/c.txt` arrived as an `fs_write` permission request, a write to `plain/d.txt` was allowed with none. So `ask` is accepted and wins over the wider allow. |
+| `exclude` on an `fs_write` allow rule | WORKS. Allow `<root>/**` with `exclude` `<root>/secret/**`: write to `ok/a.txt` ran with no request; write to `secret/b.txt` arrived as an `fs_write` permission request (rejected, file not created). |
+| Absolute globs | `<root>/**` matched files under the repo (above). |
+| Relative globs | Anchored to the session `cwd` (the repo): allow `rel/**` let `<repo>/rel/c.txt` through with no request. The same relative path under another directory (`<tmp>/outside/rel/d.txt`) and a non-matching path in the repo (`other/e.txt`) both asked. Caveat: writes outside the workspace may ask regardless of rules (not separated); the proof of anchoring is the in-repo match plus the non-match elsewhere. NOT checked: a `cwd` that differs from the folder `session/new` gets, `~` and `..` in globs. |
+| Allowed actions still arrive as events | YES. The allowed write arrived as `tool_call` (`kind: "edit"`, `rawInput {path, text}`) and `tool_call_update`; the allowed `echo` as `kind: "execute"`, `rawInput {command, description, run_in_background}`. No `session/request_permission` for them. |
+| Timeout of an unanswered `session/request_permission` | NO timeout seen in 650 s (10 min 50 s). The request arrived, was left unanswered, the prompt did not end, nothing was written, only `_kiro/*` notifications came. Then the turn was cancelled by `session/cancel`. NOT measured: any wait longer than 650 s. Max_Hold values up to 1440 min (Req 25.14) are therefore NOT VERIFIED against kiro-cli; the gateway must not rely on kiro-cli to time out or to stay waiting. |
+
+### Consequences for 18.3
+1. The profile design of A25 stands: global JSON file, `exclude` on the `fs_write` allow rule, absolute globs. The fallbacks (an `ask` rule, or no `fs_write` allow) are not needed; `effect: ask` could also be used for `critical_scopes` instead of `exclude`.
+2. Re-reading works without a restart, so the "restart the child on autonomy change" fallback is not needed. Still re-select and check `currentValue` as Req 25.2 says, and send no prompt if the check fails.
+3. Keep the approach of fail-closed on a hold longer than what was measured: if the child dies or the connection drops while a request is pending, resume (Req 4.7) and ask again.

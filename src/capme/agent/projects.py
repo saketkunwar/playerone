@@ -25,11 +25,11 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 from types import MappingProxyType
-from typing import Annotated, Any, Protocol
+from typing import Annotated, Any, Literal, Protocol
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Header, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, model_validator
 
 from capme.bridge.server import CapmeBridge, ClientConnection
 from capme.agent.tool_table import validate_trusted_tools
@@ -48,6 +48,18 @@ FIXED_CRITICAL_SCOPES: tuple[str, ...] = (
     "**/*.pem",
     "**/*.key",
 )
+
+
+Autonomy = Literal["ASK", "ROUTINE", "YOLO"]
+UnlistedAction = Literal["HOLD", "ALLOW"]
+DEFAULT_MAX_TURN_MIN = 120
+DEFAULT_MAX_HOLD_MIN_AUTONOMOUS = 720
+MAX_HOLD_MIN_ASK = 240  # Req 9.8; ROUTINE and YOLO allow up to 1440 (Req 25.14)
+
+
+def _check_hold(autonomy: str, max_hold_min: int | None) -> None:
+    if max_hold_min is not None and autonomy == "ASK" and max_hold_min > MAX_HOLD_MIN_ASK:
+        raise ValueError(f"max_hold_min above {MAX_HOLD_MIN_ASK} needs autonomy ROUTINE or YOLO")
 
 
 class Backend(StrEnum):
@@ -94,6 +106,22 @@ class Project(BaseModel):
     archived: bool = False
     created_at: int
     updated_at: int
+    # Autonomy (Req 25). Changes come from a Desktop_Client connection only (Req 25.1).
+    autonomy: Autonomy = "ASK"
+    routine_commands: tuple[str, ...] = ()
+    hard_stop_commands: tuple[str, ...] = ()
+    unlisted_action: UnlistedAction = "HOLD"
+    max_turn_min: int | None = Field(default=None, ge=5, le=1440)  # default 120 at ROUTINE/YOLO
+    max_hold_min: int | None = Field(default=None, ge=1, le=1440)  # default 720 at ROUTINE/YOLO
+
+    @model_validator(mode="after")
+    def _check_autonomy_fields(self) -> Project:
+        _check_hold(self.autonomy, self.max_hold_min)
+        return self
+
+    @property
+    def effective_max_turn_min(self) -> int:
+        return self.max_turn_min if self.max_turn_min is not None else DEFAULT_MAX_TURN_MIN
 
     @property
     def source_folder_paths(self) -> list[Path]:
@@ -117,6 +145,17 @@ class ProjectCreate(BaseModel):
     critical_scopes: list[str] = []
     check_commands: list[str] = []
     budgets: dict[str, float] = {}
+    autonomy: Autonomy = "ASK"
+    routine_commands: list[str] = []
+    hard_stop_commands: list[str] = []
+    unlisted_action: UnlistedAction = "HOLD"
+    max_turn_min: int | None = Field(default=None, ge=5, le=1440)
+    max_hold_min: int | None = Field(default=None, ge=1, le=1440)
+
+    @model_validator(mode="after")
+    def _check_autonomy_fields(self) -> ProjectCreate:
+        _check_hold(self.autonomy, self.max_hold_min)
+        return self
 
 
 class ProjectPatch(BaseModel):
@@ -133,6 +172,12 @@ class ProjectPatch(BaseModel):
     critical_scopes: list[str] | None = None
     check_commands: list[str] | None = None
     budgets: dict[str, float] | None = None
+    autonomy: Autonomy | None = None
+    routine_commands: list[str] | None = None
+    hard_stop_commands: list[str] | None = None
+    unlisted_action: UnlistedAction | None = None
+    max_turn_min: int | None = Field(default=None, ge=5, le=1440)
+    max_hold_min: int | None = Field(default=None, ge=1, le=1440)
 
 
 class ProjectList(BaseModel):
@@ -271,6 +316,12 @@ _CONFIG_KEYS = (
     "critical_scopes",
     "check_commands",
     "budgets",
+    "autonomy",
+    "routine_commands",
+    "hard_stop_commands",
+    "unlisted_action",
+    "max_turn_min",
+    "max_hold_min",
 )
 
 

@@ -12,6 +12,7 @@ import shutil
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -37,6 +38,7 @@ from capme.agent.models import (
     StartedSession,
     StopReason,
 )
+from capme.agent import autonomy
 from capme.agent.projects import Project
 from capme.security.redact import redact, secret_values_in_use
 
@@ -54,6 +56,7 @@ AGENT_STALLED = "AGENT_STALLED"
 AGENT_MODEL_UNAVAILABLE = "AGENT_MODEL_UNAVAILABLE"
 AGENT_MODE_UNAVAILABLE = "AGENT_MODE_UNAVAILABLE"
 AGENT_CRASHED = "AGENT_CRASHED"
+AGENT_POLICY_UNAVAILABLE = "AGENT_POLICY_UNAVAILABLE"
 
 _LOGIN_HINT = "run `kiro-cli login`"
 _INSTALL_HINT = "install kiro-cli and put it on PATH"
@@ -75,6 +78,7 @@ class _State:
     process: KiroProcess
     conn: AcpConnection
     turn_index: int = 0
+    applied_policy: str | None = None  # sha256 of the applied Policy_Profile
     loading: bool = False
     in_turn: bool = False
     last_activity: float = 0.0
@@ -127,7 +131,13 @@ class KiroAcpBackend:
         session_span_tool_server: Callable[[Project, UUID], dict[str, Any]] | None = None,
         recorder: ProcessRecorder | None = None,
         env: dict[str, str] | None = None,
+        policy_snapshot: Callable[[Project], autonomy.PolicySnapshot] | None = None,
+        agents_dir: Path | None = None,
     ) -> None:
+        # Source of the per-turn PolicySnapshot (Req 25.2); without it a Project at ROUTINE or
+        # YOLO fails closed with AGENT_POLICY_UNAVAILABLE.
+        self._policy_snapshot = policy_snapshot
+        self._agents_dir = agents_dir
         self._kiro_bin = kiro_bin
         self._stall_timeout_s = stall_timeout_s
         self._memory_max = memory_max
@@ -162,6 +172,7 @@ class KiroAcpBackend:
 
     async def prompt(self, session: StartedSession, text: str) -> None:
         st = self._state(session)
+        await self._ensure_policy(st)  # fails closed before any prompt (Req 25.2)
         st.turn_index += 1
         st.in_turn = True
         st.stalled = False
@@ -194,6 +205,10 @@ class KiroAcpBackend:
                 await asyncio.gather(st.watchdog, return_exceptions=True)
                 st.watchdog = None
         await self._emit(st, AgentEventKind.TURN_END, {"stop_reason": stop.value})
+
+    async def update_project(self, session: StartedSession, project: Project) -> None:
+        """Use the Project's current configuration from the next Agent_Turn (Req 1.8, 25.1)."""
+        self._state(session).project = project
 
     async def cancel(self, session: StartedSession) -> None:
         st = self._state(session)
@@ -293,7 +308,12 @@ class KiroAcpBackend:
         )
         env = scrubbed_env(self._env, self._secrets())
         proc = await KiroProcess.spawn(
-            argv, cwd=project.root, env=env, unit=unit, recorder=self._recorder
+            argv,
+            cwd=project.root,
+            env=env,
+            unit=unit,
+            recorder=self._recorder,
+            agent_session_id=str(sid),
         )
         assert proc.proc.stdin is not None and proc.proc.stdout is not None
         holder: list[_State] = []
@@ -349,6 +369,8 @@ class KiroAcpBackend:
         elif self._span_tool_server is not None:
             mcp = [self._span_tool_server(project)]
         params: dict[str, Any] = {"cwd": project.root, "mcpServers": mcp}
+        if project.autonomy != "ASK":
+            await self._write_policy(st)  # before session/new so the mode can be advertised
         try:
             if load_id is None:
                 result = await conn.request("session/new", params, timeout=SESSION_TIMEOUT_S)
@@ -424,7 +446,10 @@ class KiroAcpBackend:
             )
         except RpcError as exc:
             log.warning("autopilot could not be set: %s", redact(exc.message))
-        # c. mode
+        # c. mode (for ROUTINE and YOLO: the Policy_Profile, Req 25.2)
+        if project.autonomy != "ASK":
+            await self._select_policy(st)
+            return
         wanted = project.kiro_agent or project.kiro_mode
         if wanted != current_mode:
             if wanted not in st.session.available_modes:
@@ -435,6 +460,71 @@ class KiroAcpBackend:
                 )  # fmt: skip
             else:
                 await self._apply_mode(st, wanted)
+
+    async def _policy_failed(self, st: _State, why: str) -> BackendFailed:
+        return await self._fail(st, AGENT_POLICY_UNAVAILABLE, f"the Policy_Profile is unavailable: {why}")
+
+    async def _write_policy(self, st: _State) -> str:
+        if self._policy_snapshot is None:
+            raise await self._policy_failed(st, "no policy source is configured")
+        try:
+            snap = self._policy_snapshot(st.project)
+            ref = autonomy.write_profile(snap, self._agents_dir)
+        except (OSError, ValueError) as exc:
+            raise await self._policy_failed(st, f"could not write it ({type(exc).__name__})") from None
+        return ref.sha256
+
+    async def _select_policy(self, st: _State) -> None:
+        """Write, select and check the profile; any failure sets FAILED and sends no prompt."""
+        name = autonomy.profile_name(st.project.project_id)
+        digest = await self._write_policy(st)
+        if name not in st.session.available_modes:
+            raise await self._policy_failed(st, f"mode {name!r} is not advertised")
+        try:
+            res = await st.conn.request(
+                "session/set_config_option",
+                {"sessionId": st.session.backend_session_id, "configId": "mode", "value": name},
+                timeout=CONFIG_TIMEOUT_S,
+            )
+        except (RpcError, TimeoutError, ConnectionClosed):
+            raise await self._policy_failed(st, "it could not be selected") from None
+        got = _current_value(res.get("configOptions") if isinstance(res, dict) else None, "mode")
+        if got != name:
+            raise await self._policy_failed(st, "it was not applied")
+        st.applied_policy = digest
+
+    async def _ensure_policy(self, st: _State) -> None:
+        """Before each turn: re-apply the profile when the snapshot changed (Req 25.2)."""
+        project = st.project
+        if project.autonomy == "ASK":
+            if st.applied_policy is not None:
+                # Leaving ROUTINE or YOLO: the permissive profile stays recorded as applied
+                # until the configured mode is back in force, so a failure is retried next turn.
+                wanted = project.kiro_agent or project.kiro_mode
+                if wanted not in st.session.available_modes:
+                    names = ", ".join(st.session.available_modes)
+                    raise await self._fail(
+                        st, AGENT_MODE_UNAVAILABLE,
+                        f"mode {wanted!r} is not advertised; the permissive Policy_Profile cannot be "
+                        f"left; advertised modes: {names}",
+                    )  # fmt: skip
+                try:
+                    await self._apply_mode(st, wanted)
+                except (RpcError, TimeoutError, ConnectionClosed):
+                    raise await self._fail(
+                        st, AGENT_MODE_UNAVAILABLE,
+                        f"mode {wanted!r} could not be selected; the permissive Policy_Profile is still active",
+                    ) from None  # fmt: skip
+                st.applied_policy = None
+            return
+        if self._policy_snapshot is None:
+            raise await self._policy_failed(st, "no policy source is configured")
+        try:
+            digest = autonomy.render_profile(self._policy_snapshot(project))[1]
+        except (OSError, ValueError):
+            raise await self._policy_failed(st, "its configuration could not be read") from None
+        if digest != st.applied_policy:
+            await self._select_policy(st)
 
     async def _apply_mode(self, st: _State, mode: str) -> None:
         sid = st.session.backend_session_id

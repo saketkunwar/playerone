@@ -142,3 +142,27 @@ class StartedSession(BaseModel):
     backend: str  # backend name, fixed at start (Req 2.7)
     available_modes: list[str] = Field(default_factory=list)
     extra: dict[str, Any] = Field(default_factory=dict)
+
+
+class ActionKind(StrEnum):
+    """Agent_Action kinds (design A6)."""
+
+    FILE_WRITE = "FILE_WRITE"
+    FILE_DELETE = "FILE_DELETE"
+    FILE_MOVE = "FILE_MOVE"
+    COMMAND_EXEC = "COMMAND_EXEC"
+    NETWORK = "NETWORK"
+    MCP_TOOL = "MCP_TOOL"
+    OTHER = "OTHER"
+
+
+class AgentAction(BaseModel):
+    """What the agent wants to do, as the Autonomy_Policy and the Permission_Bridge see it."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    action_kind: ActionKind
+    target_resource: str
+    target_scope: str
+    state_before: JsonValue = None
+    state_after: JsonValue = None

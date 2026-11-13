@@ -22,7 +22,12 @@ from capme.bridge.events import HitlAnswer, LedgerPin, LedgerResolve, Notice
 from capme.bridge.mode_detector import render_cell_for
 from capme.bridge.server import CapmeBridge, ClientConnection
 from capme.csp.models import CSP, RenderCell
-from capme.hitl.executor import ExecutionResult, MutationExecutor, RecordOnlyExecutor
+from capme.hitl.executor import (
+    ExecutionResult,
+    ExecutorRegistry,
+    MutationExecutor,
+    RecordOnlyExecutor,
+)
 from capme.hitl.gate import MutationRiskGate, ProposalStatus
 from capme.ledger.ledger import (
     ContinuityLedger,
@@ -77,12 +82,20 @@ class DeskHitl:
         self.context_for: Any = None  # set by attach_desk_hitl to CspPipeline.context_for
         self.gate_ledger = GateLedger(ledger, lambda p: self.context_for(p))
         self.executor = executor if executor is not None else RecordOnlyExecutor()
+        # Dispatch by target prefix; the empty prefix is the default executor. The agent
+        # front end registers ``agent:`` here (capme.agent.stack).
+        self.registry = ExecutorRegistry()
+        self.registry.register("", self.executor)
         self.gate = MutationRiskGate(
             self.proposals,
             self.gate_ledger,
-            _ResolvingExecutor(self.executor, self.gate_ledger),
+            _ResolvingExecutor(self.registry, self.gate_ledger),
             self._notice,
         )
+
+    def register_executor(self, prefix: str, executor: MutationExecutor) -> None:
+        """Route proposals whose ``target_resource`` starts with ``prefix`` to ``executor``."""
+        self.registry.register(prefix, executor)
 
     # --- pipeline hooks ---------------------------------------------------------------
 

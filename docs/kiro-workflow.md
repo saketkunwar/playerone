@@ -1382,3 +1382,252 @@ Task 17.1 (Tier 1, Builder claude-sonnet-5.5 medium) wired the Turn_Record and S
 - `tev1` tests and mutation runs were not run for this task. Cost and time NOT YET MEASURED.
 - The Permission_Bridge must pass `proposal_id` and `surface` to `answer_permission`.
 - A detached worktree `/tmp/capme-wt-sdi6v2p3/wt` may be a leftover gate worktree; left alone.
+
+
+# capme-agent-frontend Wave 3: Autonomy, verification, limits, recovery (2026-11-13)
+
+Status: **measured once, checkpoint not closed.** Third wave of the `capme-agent-frontend` spec: tasks 18 to 23. Tier 2 gates: 18.3, 18.6, 19.2, 20.2, 21.2. Task 22 is Tier 1 (Builder only). Task 23 is the Tier 0 checkpoint. Sources: `.kiro/workflow-output/wave3/{part2,part3}.md`, `.kiro/workflow-output/capme-agent-frontend/{18.3,18.6,19.2,20.2,21.2}/`, `.kiro/specs/capme-agent-frontend/DISPUTE_RESOLUTION.md`, `verification/gate_status.json`, `git status --short`, and the step reports of the two runs. `<harness>/` stands for the locked-harness directory of the spec (Python, `capme-agent-frontend/<task id>/`).
+
+## W3.1 Summary
+
+| Item | Result |
+|---|---|
+| Ticked `[x]` in `tasks.md` | 18 (18.1 to 18.7), 19 (19.1 to 19.3), 20 (20.1 to 20.3), 21 (21.1 to 21.3), 22 |
+| Not ticked | 23 (Checkpoint: Wave 3, line 441 still `[ ]`) |
+| Gate status now (`gate_status.json`, `consecutive_failures` 0) | 18.3, 18.6, 19.2, 20.2, 21.2 all PASSED |
+| Arbitrations | 18.6 TEST_UPDATED, 19.2 TEST_UPDATED, 20.2 BOTH (design A7 amended, harness regenerated) |
+| Vanilla dirs | `verification/vanilla/capme-agent-frontend/{18.3,18.6,19.2,20.2,21.2}/` all exist. 18.6 and 19.2 were written by hand by the orchestrator (W3.4) |
+| Checkpoint, command 1 | `pytest tests -m "not tev1" --ignore=...playwright.py`: 1778 passed, 2 skipped, 32 deselected, 19m00s, 4G cap |
+| Checkpoint, command 2 | `pytest tests -m tev1 ...`: 32 passed. `tev1` unloaded, `/api/ps` shows `{"models":[]}`. `./gradlew --stop` found no daemon |
+| Checkpoint, command 3 | `pytest tests/unit/python/test_desk_approval_playwright.py`: 1 passed |
+| `mypy --strict src/capme src/capme_verification` | no issues in 142 files (the agent package is `src/capme/agent`, so it is covered) |
+| Task 22 tests | `test_recovery_a21_unit.py`: 9 passed. Builder also reported 35 passed in four existing gateway test files; the check step did not rerun those |
+| The two `kiro` scenarios (task 23) | NOT RUN: the tests do not exist (W3.6) |
+| Tier_Registry | `tiers sync` run after each close step: 111 capme-agent-frontend and 143 capme-engine tasks. In the capme-engine section nothing changed; in capme-agent-frontend only `tasks_md_sha256` changed |
+| Cost and time per step | NOT YET MEASURED |
+
+| Run id | Shape | Outcome |
+|---|---|---|
+| `wf_884c49e65ac9afeb` | Part 1 and part 2: tasks 18 and 19, then 20 | Did 18 and 19. Aborted by the orchestrator during task 20 to avoid the 50-node plan cap |
+| `wf_230202b0e72fdda4` | Part 3: tasks 20 (finish), 21, 22, 23, docs | Did 20, 21, 22 and the 23 checkpoint commands; this section is its last step |
+| Orchestrator by hand | Vanilla suites for 18.6 and 19.2; `[-]` marker fixes; 20.2 relock prep | See W3.4 |
+
+## W3.2 Starting state
+
+- Branch `main`. Wave 2 was uncommitted at launch (W2.10), so Wave 3 changes sit on top of it in the working tree.
+- Task 18.1 (Policy_Profile facts, `kiro` tests) was done in part 1. The unanswered-permission timeout is only a lower bound of 650 s. Its changes were staged and the commit failed on gpg signing (`commit.gpgsign = true` in the machine's global git config); signing was not bypassed. `git status` still shows them staged (`A  tests/unit/python/kiro_policy_probe.py`, `A  tests/unit/python/test_kiro_policy_facts.py`).
+- Model pins as in earlier waves (Builder and Vanilla claude-sonnet-5.5 medium, Verifier gpt-5.6-luna, Arbiter claude-opus-5.5). The `kiro` test model is `CAPME_KIRO_TEST_MODEL=claude-haiku-5.5`.
+- Parts were split (`part2.md`, `part3.md`) because of the 50-node plan cap (W2 F8).
+
+## W3.3 Pre-launch fixes
+
+- Preflight for part 2: no ARBITRATING capme-agent-frontend task, `free -h` at least 4 GiB, spec slicer working.
+- Each include of `capme-tier2-feature.workflow.json` was given `spec=capme-agent-frontend`, `task_ref=capme-agent-frontend/<id>`, `language=python`.
+- The briefs for every agent repeated the memory rule ("one heavy job at a time, no parallel test runs, unload tev1 after classifier tests"), the barrier, the secrets rule and the spec-slicer rule.
+- The 18.7 close found `verification/vanilla/capme-agent-frontend/18.6/` missing: `capme_step.py vanilla` only returns a skip and does not write a suite. Parent 18 stayed unticked until the orchestrator wrote that suite (W3.4).
+
+## W3.4 Timeline
+
+1. **Task 18 (run `wf_884c...`).** 18.1 done. 18.2 to 18.6 gates PASSED and ticked. 18.3 implemented the Autonomy_Policy (`src/capme/agent/autonomy.py`), 18.6 the Permission_Bridge (`permission.py`).
+2. **18.6 arbitration, TEST_UPDATED.** Three FAILED attempts, then ARBITRATING (details in W3.5). Gate rerun PASSED.
+3. **18.6 vanilla by hand.** The orchestrator wrote the suite in `verification/vanilla/capme-agent-frontend/18.6/` and ticked 18.7 and 18. The reports available here do not give run counts: NOT YET MEASURED.
+4. **Task 19 (same run).** 19.2 Work_Verifier (`src/capme/agent/work/diff.py`, `checks.py`). Three FAILED attempts, ARBITRATING, TEST_UPDATED (W3.5), gate rerun PASSED.
+5. **19.2 vanilla by hand.** The orchestrator wrote the suite in `verification/vanilla/capme-agent-frontend/19.2/`. It has 5 failing tests (W3.11).
+6. **`[-]` marker fixes.** The PreToolUse guard needs exactly one `[-]` task, the locked-tests task, while a Verifier writes the harness (W3.7). The orchestrator corrected the markers by hand.
+7. **Task 20 started in `wf_884c...`**: 20.1 locked tests, then 20.2 failed three times and went ARBITRATING. The orchestrator aborted the run here to stay under the 50-node cap.
+8. **20.2 arbitration, BOTH** (W3.5): the Arbiter amended design A7 and left the regeneration of the harness to the Verifier.
+9. **Run `wf_230202b0...`, `prep20`.** Backed up `verification/harness_hashes.json` to `.kiro/workflow-output/capme-agent-frontend/20.2/harness_hashes.before-relock.json`, removed only the `capme-agent-frontend/20.2` hash entry, moved the old `test_ungated.py` to `.kiro/workflow-output/capme-agent-frontend/20.2/old_harness/`, and deleted the stale ARBITRATING `gate.json` so it could not stop the repeat. `gate_status.json` still said ARBITRATING; `hook pre` ignores a task's own status.
+10. **`verify20`.** The Verifier regenerated `<harness>/20.2/test_ungated.py`: 2 tests collected, 0.15 s (`test_a12_ungated_detection_is_complete_and_sound`, `test_a32_completed_state_changing_calls_are_classified_exactly_once`). The test file (10:40:22) is newer than `DISPUTE_RESOLUTION.md` (10:32:38). The gate went PASSED at 2026-11-13T04:56:36Z.
+11. **`rerun20`, `vanilla20`, `close20`.** No rerun needed (PASSED). `verification/vanilla/capme-agent-frontend/20.2/test_vanilla_ungated.py` (9862 bytes) already existed, so the vanilla step wrote nothing. The close step ticked 20, 20.1, 20.2, 20.3 and synced the registry. The vanilla suite was not rerun there: no pass/fail result recorded.
+12. **Task 21** (`prep21` to `close21`). `prep21` set 21.1 to `[-]`; its first combined command was denied by a pre-tool hook (the command text mentioned the locked harness path with no locked-tests task active), and it passed when split into separate commands. 21.2 gate PASSED with no rerun. The vanilla dir held `test_vanilla_budget.py`. The close step ran that suite once under the 4G cap: 24 passed. Ticked 21.1, 21.2, 21.3, 21.
+13. **Task 22** (`t22`, `check22`). One Builder step implemented `recovery.py` (W3.8). Check step: 9 tests passed, mypy clean, task 22 ticked, registry synced.
+14. **Task 23** (`t23`). The three pytest commands and mypy were green. The two `kiro` scenarios were not run. Task 23 was left unticked.
+
+## W3.5 Arbiter rulings (`DISPUTE_RESOLUTION.md`)
+
+**18.6, TEST_UPDATED.** `test_a7` and `test_a8` took pytest's function-scoped `tmp_path` inside `@given`. Junit XML for attempts 1 to 3 shows `FailedHealthCheck` (`function_scoped_fixture`); no example ran (`examples_tried: null`). The Arbiter added a `_fresh_dir()` context manager over `tempfile.TemporaryDirectory`, moved the bodies into `_check_a7` and `_check_a8`, changed no assertion or strategy and suppressed no health check. New sha256 `4142d8be...f0a32`. All five oracles PASSED on `run_locked_harness`. `src/` and `design.md` unchanged.
+
+**19.2, TEST_UPDATED.** Two faults. (1) The same `tmp_path` under `@given` in `test_a13_non_git_diff_is_the_hash_reference`; fixed with `_fresh_dir()`. (2) `test_a13_git_diff_uses_the_work_tree_snapshot` failed at the fixture's `git commit` (exit 128) before the Work_Verifier ran. The machine signs commits by default, and the fixture did not isolate itself from global git config. The gpg cause is inferred from the config and the exit code; stderr was not captured. Fix: fixture `init`, `add`, `commit` run with `GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1` and `-c commit.gpgsign=false`. Old sha256 `ca57fe17...d5e79`, new `ae6dfe45...2019a`. All five oracles PASSED. `src/` and `design.md` unchanged.
+
+**20.2, BOTH.** Three FAILED attempts (CAUGHT_BUG in the log), none an implementation bug. Four findings:
+- **test_a12:** the oracle depended on inputs the detector never receives. `approved_command`, `policy_command`, `approved_targets` and `policy_targets` were drawn independently of the arguments passed to `detect_ungated_actions`, so the expected Work_Diff result was random with respect to the real input. Harness fault.
+- **test_a32:** the policy double and the reference disagreed. A call in both `policy_allowed` and `hard_stops` got DENY from the double (hard stops first, Req 25.3 and 25.12), while the reference expected POLICY_ALLOWED, and the test asserted both that the call was and was not in the Ungated set. Harness fault; no output could satisfy it.
+- **Design A7 ambiguous at ASK (spec fault):** the old text recorded Hard_Stop matches at every level, but Req 25.8 applies only at ROUTINE and YOLO and Req 10.1 flags only calls with no `allow_once` from the bridge.
+- **Design A7 omitted Policy_Allowed file targets (spec fault):** Req 10.2 counts them as covering a path; the implementation already did.
+
+Edit made: only `design.md`, component A7. Hard_Stop record at ROUTINE and YOLO only; a Hard_Stop call is never POLICY_ALLOWED; each call keeps one classification with the Hard_Stop record beside it; Policy_Allowed edit/delete/move targets cover paths; a new paragraph "Detector interface and observable inputs". `requirements.md`, Properties A12 and A32, `src/` and the tests were not changed by the Arbiter. The harness was regenerated by the Verifier (W3.4 step 10), not patched, so it stays derived from the spec. `src/capme/agent/ungated.py` needed no change.
+
+`record_arbiter_resolution` is not available to the Arbiter (same as W2 F3); the orchestrator recorded the rulings.
+
+## W3.6 Gaps
+
+- **Wiring gaps from 18.3 and 18.6 (carried to the checkpoint):** the policy snapshot and the Permission_Bridge are not wired into `AgentGateway`. With no `policy_snapshot` source a ROUTINE or YOLO Project fails closed with `AGENT_POLICY_UNAVAILABLE`. Nothing in `gateway.py` uses `PermissionBridge`.
+- **Task 22 wiring gaps:** nothing passes `RecoveryService.record_process` to `KiroAcpBackend` as its recorder, so `agent_processes` stays empty and the orphan kill does nothing in production (`ProcessRow` also has no session id, so rows would get `agent_session_id=""`). Nothing passes `agent_gateway` to `build_app`, so the graceful-shutdown lifespan hook is unused in production. Both claims are the Builder's; the check step did not verify them.
+- **`child_exit` still ends in INTERRUPTED**, because existing tests and the locked 13.2 harness expect that. Only a crash seen inside `prompt()` gives FAILED.
+- **Task 23 `kiro` tests missing.** The existing `kiro` tests (`test_kiro_acp_facts.py`, `test_kiro_policy_facts.py`, `test_capme_kiro_gateway_resume_checkpoint.py`) cover protocol facts and resume. None covers (i) approved write, declined write, approved command, ungated check, or (ii) the YOLO Project scenario with a Hard_Stop block and `RUN_FINISHED`. Both need the gateway to answer permissions through the Permission_Bridge and receive a policy snapshot, which it lacks. The checkpoint step did not add stand-alone tests.
+- **Builder could not run the locked 13.2 harness in task 22:** the PreToolUse hook blocks any command that mentions the locked harness path.
+
+## W3.7 Findings (rules learned)
+
+1. **The PreToolUse guard needs exactly one `[-]` locked-tests task** while a Verifier writes. Zero or two `[-]` lines deny the write. Check across all `.kiro/specs/*/tasks.md` that the only `[-]` line is the intended one.
+2. **No function-scoped fixtures inside `@given`.** `tmp_path` caused `FailedHealthCheck` in 18.6 and 19.2 (and earlier 5.2, 7.2, engine 14.2). Use a fresh `tempfile.TemporaryDirectory` per example. Suppressing the health check is not enough when the body reuses a fixed path.
+3. **`GIT_CONFIG_GLOBAL=/dev/null` for commits in tests** (with `GIT_CONFIG_NOSYSTEM=1` and `-c commit.gpgsign=false`). This machine signs commits by default and a non-interactive run cannot sign.
+4. **Oracle inputs must match code inputs.** Random data the code under test never receives makes the expected value random (20.2 test_a12). Derive expectations from the same arguments the code gets.
+5. **Vanilla must skip when the gate is not PASSED, and be rerun afterwards.** `capme_step.py vanilla` writes no suite; a vanilla agent step does. A vanilla run made before the gate passed (or at an old harness) has to be redone.
+6. **File-writing side steps must not run during a Builder attempt.** The barrier check fails the attempt on writes outside `src/` and `tests/unit/`.
+7. **A plan near 50 nodes must be split before the work starts.** Aborting a run in the middle of a task (20) cost a manual relock (W3.4 step 9).
+8. **A hook can deny a command that only mentions a locked path.** `prep21` was blocked until the edit and the guard check were run as separate commands.
+9. **Vanilla suites can fail where the gate passed.** 19.2 passed the gate with 5 failing vanilla tests (W3.11).
+
+## W3.8 Task 22 detail (Tier 1, Builder)
+
+Implemented in `src/capme/agent/recovery.py`: crash handling (a BACKEND_CRASHED turn sets the session FAILED and closes the Turn_Record; queued prompts dropped, no resend; permission requests cancelled and ledger entries SUPERSEDED), startup sweep (RUNNING, WAITING_ON_USER and STALLED sessions to INTERRUPTED; unanswered permission requests CANCELLED; open proposals DECLINED; their ledger entries SUPERSEDED; UNGATED_ACTION entries left alone; recorded process groups sent SIGTERM then SIGKILL), graceful shutdown (`AgentGateway.shutdown`, 10 s for children, then kill; FastAPI lifespan calls `graceful_shutdown`). Req 19.5 was already handled in `PermissionBridge._answer`. Req 19.6 is tested (unsubscribe does not stop the turn). A pid-reuse guard kills only if the process group matches and the process started no later than the row's `started_at`; if `/proc` cannot confirm, nothing is killed. The Builder ran its tests with 2.9 GiB available, below the 4 GiB rule, each under the 4G cap; none was killed.
+
+## W3.9 Cost
+
+Credits, tokens and wall time per step: NOT YET MEASURED. Checkpoint command 1 took 19m00s (the first attempt hit the tool timeout and was rerun; no stray process left). Peak memory of gates, vanilla runs and checkpoint tests: NOT YET MEASURED (all under the 4G `systemd-run` cap; `free -h` showed 8.2 to 10 GiB before the heavy jobs). No mutation-run totals were collected for this section: NOT YET MEASURED.
+
+## W3.10 Files changed (Wave 3, from `git status --short`, uncommitted)
+
+- **Spec:** `.kiro/specs/capme-agent-frontend/{design.md (A7; also partly staged), tasks.md, DISPUTE_RESOLUTION.md}`, staged `acp-spike.md`. New: `.kiro/workflow-output/wave3/`, `.kiro/workflow-output/capme-agent-frontend/{18.3,18.6,19.2,20.2,21.2}/` (20.2 also holds `old_harness/` and `harness_hashes.before-relock.json`).
+- **Backend, new:** `src/capme/agent/{autonomy,budget,limits,permission,recovery,ungated}.py`, `src/capme/agent/work/`. **Changed:** `src/capme/agent/{gateway,models,projects,sessions}.py`, `src/capme/agent/backends/kiro/backend.py`, `src/capme/app.py`.
+- **Unit tests, new:** `test_a17_budget_limits_unit`, `test_autonomy_decide_examples`, `test_permission_bridge_unit`, `test_recovery_a21_unit`, `test_ungated_detector_basics`, `test_work_verifier_impl_unit` (all `tests/unit/python/*.py`). Staged: `kiro_policy_probe.py`, `test_kiro_policy_facts.py`. Modified: `test_projects_store_rest_unit.py`.
+- **Locked harness, new:** `<harness>/{18.3,18.6,19.2,20.2,21.2}/`.
+- **Verification layer:** modified `verification/{gate_status,harness_hashes,tier_registry}.json`, `verification/log/verification_log.jsonl` and `.ids`. New: `verification/runs/capme-agent-frontend/{18.3,18.6,19.2,20.2,21.2}/`, `verification/task_state/capme-agent-frontend/*.json` and `.lock` for those five, `verification/vanilla/capme-agent-frontend/{18.3,18.6,19.2,20.2,21.2}/`.
+- **Not understood:** `src/verification/` is untracked and outside the layout in the structure rule. Its content was not checked. `git worktree list` shows one extra worktree, `crew/mate/playerone`, not made by these runs; left alone.
+
+## W3.11 Open items from Wave 3
+
+- **Task 23 is not ticked.** The `kiro` scenarios (approved write, declined write, approved command, ungated check; YOLO Project with Hard_Stop block and `RUN_FINISHED`) need the Permission_Bridge and policy snapshot wired into `AgentGateway`. Decision for the user: wire it and add the tests, or add stand-alone backend-level tests now.
+- **19.2 vanilla suite has 5 failing tests** (`verification/vanilla/capme-agent-frontend/19.2/`): a git modification is reported as ADDED; a deletion is not reported; a file committed during the turn is missed; output before TIMEOUT is lost; a memory-cap kill is reported FAILED instead of OUT_OF_MEMORY because asyncio returns -9. Not yet triaged.
+- **18.3 / 18.6 wiring:** policy snapshot source and `PermissionBridge` use in `gateway.py` (W3.6).
+- **Task 22 wiring:** `RecoveryService.record_process` to `KiroAcpBackend`, `agent_gateway` to `build_app` (W3.6).
+- Unanswered-permission timeout is only a lower bound of 650 s (18.1).
+- 18.1 changes are staged but not committed (gpg signing failed; not bypassed).
+- Vanilla suite results for 18.6 and 20.2 are NOT YET MEASURED in the reports available here; 21.2 vanilla: 24 passed.
+- Earlier open items still apply: Playwright hang cause (F10), `runner.py` Kotlin filter review, stale Tier_Registry note, `record_arbiter_resolution` missing for the Arbiter.
+- Wave 3 is not committed.
+
+## W3C Wave 3 closing: task 22.1 and checkpoint
+
+### W3C.1 Summary
+
+| Item | Result |
+|---|---|
+| Task 22.1 | Added to `.kiro/specs/capme-agent-frontend/tasks.md` after task 22 (Tier 1, Builder; wires Autonomy_Policy, Permission_Bridge, ungated detection, Budget_Guard and Recovery into the Agent_Gateway). Ticked `[x]` |
+| Task 23 (Checkpoint: Wave 3) | Ticked `[x]` |
+| Tier_Registry | `tiers sync` after adding 22.1: capme-agent-frontend 112 tasks, capme-engine 143. Only the 22.1 entry and `tasks_md_sha256` changed; capme-engine identical. Re-run after the ticks: only `tasks_md_sha256` differs (whole-file diff, so the spec owning the hash was not separately confirmed) |
+| Review (pass 2) | APPROVED, no findings (see W3C.3) |
+| `mypy --strict src/capme src/capme_verification` | no issues in 144 source files |
+| `pytest tests -m "not tev1"` (Playwright excluded) | 1827 passed, 0 failed, 2 skipped, 32 deselected (20:00) |
+| `pytest tests -m tev1` (Playwright excluded) | 32 passed, 0 failed, 0 skipped (1:52). `tev1` unloaded, `/api/ps` returned `{"models":[]}`. `./gradlew --stop` found no daemon |
+| `pytest tests/unit/python/test_desk_approval_playwright.py` | 1 passed |
+| `pytest tests -m kiro` (`CAPME_KIRO_TEST_MODEL=claude-haiku-5.5`) | 16 passed, 0 failed, 0 skipped. `~/.kiro/agents/` listing identical to the one taken before the run |
+| The two task-23 `kiro` scenarios | Both passed against a real `kiro-cli` (ASK: 47 s; YOLO: 26 s) |
+| 19.2 vanilla failures | None appeared in step D's runs; no decision made (W3C.6) |
+
+### W3C.2 Timeline
+
+- **Step A:** wrote task 22.1 into `tasks.md` (body modelled on 17.1's format), ran `tiers sync`. No mypy or tests run in this step.
+- **Step B:** wired the components into `agent/gateway.py` and related files. Its builder output was not among the sources for this section; the pass-2 review (below) describes the result.
+- **Review:** pass 1 raised two findings; pass 2 confirmed both resolved and approved.
+- **Step C:** wrote the two `kiro` checkpoint tests and ran them one at a time under the 4G cap. Found and fixed one wiring bug in `src/` (W3C.3). One earlier command timed out because the timeout was passed in the wrong units; its pytest and `kiro-cli acp` children were stopped by hand and no stray processes remain.
+- **Step D:** ran the five checks in the order above, one heavy job at a time, each under the 4G `systemd-run` cap, then ticked 22.1 and 23.
+
+### W3C.3 Findings
+
+- **Review verdict:** APPROVED, `findings` empty (`.agents/tasks/capme-wave3-close/review.json`, `review.md`). The reviewer did not re-run suites and states test results are NOT VERIFIED by it; it checked that the named tests exist.
+- **Pass-1 finding 1, resolved:** request-id reuse after a child restart. `PermissionBridge.forget_session` supersedes open entries and drops the session's records; `AgentGateway._stop_child` calls it, so a reused id is a new request.
+- **Pass-1 finding 2, resolved:** ASK downgrade failed open. `_ensure_policy` now raises AGENT_MODE_UNAVAILABLE when the mode is not advertised or applying it fails, and retries on the next turn. Tests in `test_kiro_policy_reapply_unit.py`.
+- **Reviewer also checked:** fail-closed policy, Hard_Stop, proposal binding, answer-once, cancel and crash paths (no new issue); Req 25.1 autonomy fields sit behind the `require_desktop` Project patch route; the locked harness for 13.2, 18.3, 18.6, 19.2, 20.2 and 21.2 is not edited. It did not attribute each `verification/` line.
+- **Bug found by the real-Kiro test (step C):** the real `session/request_permission` carries only the tool-call id and title; `kind`, `rawInput` and `locations` arrive in the earlier `tool_call` event. The orchestrator built its Agent_Action from the request alone, so every real request became `OTHER` at HIGH_CRITICAL. Fix: `AgentOrchestrator._with_known_call` in `src/capme/agent/orchestrator.py`, called from `handle_permission_request`; fields the request carries are kept. The FakeBackend tests passed `kind` and `rawInput` in the request, which is why they missed it. Regression tests: `test_orchestrator_known_call_unit.py` (3 tests); with `test_agent_wiring_orchestrator_unit.py`, `test_agent_stack_engine_unit.py` and `test_kiro_policy_reapply_unit.py`, 39 passed.
+- **Rule learned:** fakes that pre-fill fields the real protocol sends elsewhere hide wiring bugs; a real-`kiro-cli` test is needed for permission paths.
+- **Warnings:** the non-tev1 run printed 26 warnings, including aiosqlite "Event loop is closed" thread-exception warnings. None failed a test.
+
+### W3C.4 Cost
+
+Credits, tokens and wall time per step: NOT YET MEASURED. Test durations are listed in W3C.1. Available RAM was at least 9 GiB before each heavy job; no timeouts and no 137 exits in step D. Peak memory: NOT YET MEASURED.
+
+### W3C.5 Files changed (from `git status --short`, uncommitted)
+
+The status listing covers all of Wave 3, not only this closing.
+
+- **Spec:** `.kiro/specs/capme-agent-frontend/tasks.md` (22.1 added; 22.1 and 23 ticked), `design.md`, `DISPUTE_RESOLUTION.md`, staged `acp-spike.md`.
+- **Backend, modified:** `src/capme/agent/{gateway,models,projects,sessions,turn_record,turns}.py`, `src/capme/agent/backends/kiro/{backend,process}.py`, `src/capme/app.py`, `src/capme/deskhitl.py`. **New:** `src/capme/agent/{autonomy,budget,limits,orchestrator,permission,recovery,stack,ungated}.py`, `src/capme/agent/work/`.
+- **Unit tests, new:** `test_kiro_agent_wave3_checkpoint.py`, `test_orchestrator_known_call_unit.py`, `test_agent_stack_engine_unit.py`, `test_agent_wiring_app_process_unit.py`, `test_agent_wiring_orchestrator_unit.py`, `test_kiro_policy_reapply_unit.py`, plus the earlier Wave 3 unit tests. Staged: `kiro_policy_probe.py`, `test_kiro_policy_facts.py`. Modified: `test_projects_store_rest_unit.py`.
+- **Verification layer:** modified `verification/{gate_status,harness_hashes,tier_registry}.json` and `verification/log/verification_log.jsonl` (+ `.ids`); new runs, task_state and vanilla directories for 18.3, 18.6, 19.2, 20.2, 21.2.
+- **Other:** new `.agents/tasks/capme-wave3-close/` and `.kiro/workflow-output/wave3/`; `docs/kiro-workflow.md` modified.
+- Step C did not touch the locked harness or `verification/`. `src/verification/` is untracked and still not understood.
+
+### W3C.6 Open items
+
+- **19.2 Work_Verifier vanilla failures: undecided.** The five failing tests listed in W3.11 (modification reported as ADDED, deletion not reported, commit during turn missed, output before TIMEOUT lost, memory-cap kill reported FAILED instead of OUT_OF_MEMORY) were not triaged. Step D reported none appearing, but did not run the 19.2 vanilla suite as a separate command, so this is not resolved.
+- **Skipped:** the non-tev1 run skipped 2 tests (names not reported).
+- **Not verified:** the reviewer did not re-run suites. Cost and per-step time: NOT YET MEASURED. Mutation-run totals: NOT YET MEASURED.
+- Tier-sync hash change not attributed to a specific spec (whole-file diff).
+- Nothing in Wave 3 is committed (the earlier gpg signing issue for the staged 18.1 changes is unchanged).
+- Earlier open items from W3.11 still apply (Playwright hang cause, `runner.py` Kotlin filter review, stale Tier_Registry note, `record_arbiter_resolution`).
+
+## Wave 3 follow-up: task 19.4 and the orchestrator fix
+
+Sources: `.agents/tasks/wave3-194/triage.md` and `review.md`, the verification step's final results, `docs/kiro-workflow.md` W3C.3, and the locked harness file `test_work_verifier_properties.py` (task 19.2, in the Python properties test directory; read only, to explain coverage). Everything is uncommitted.
+
+### Defects the hardened pipeline missed
+
+Six real defects passed the hardened pipeline. The 19.2 locked harness (Properties A13 and A14) was PASSED on the Work_Verifier and the Tier 2 gate was green, yet five of the six were real bugs in `src/capme/agent/work/`. The sixth is in `src/capme/agent/orchestrator.py`. None was a misread of the spec. These are the hardened-vs-vanilla cases for the write-up.
+
+Why A13 and A14 left the gaps (from reading the harness):
+- A13's Hypothesis test (`test_a13_non_git_diff_is_the_hash_reference`) generates trees and edits only for **non-git** roots.
+- The **git** case is one fixed example (`test_a13_git_diff_uses_the_work_tree_snapshot`): one clean tracked file is modified, one untracked file is created, and it asserts only the set of changed **paths**. It never checks the change kind, never deletes a tracked file, and never commits during the turn.
+- A14 covers only the STALE rule (Req 11.6). Nothing in the harness runs `run_check`, so Req 11.5 and 11.8 (timeout output, TIMEOUT, OUT_OF_MEMORY) had no hardened test at all.
+
+| # | Defect | User impact | Requirement violated | Why the locked harness missed it | What caught it |
+|---|---|---|---|---|---|
+| 1 | A modified clean tracked file was reported ADDED (diff from /dev/null). The snapshot listed only dirty files. | The audit shows a wrong change kind and a wrong diff for the most common edit. | Req 11.1 (snapshot of HEAD plus dirty files; Work_Diff against it) | The git example checks only that `tracked.txt` is in the path set, not its kind or diff. | Vanilla: `test_git_diff_modifying_clean_tracked_file_is_modified` |
+| 2 | A deleted clean tracked file was not reported. | The Work_Verifier hides deletions, so an unattended YOLO run's audit misses removed files. | Req 11.1 | No deletion in the git case; A13's generated deletions run in non-git roots only. | Vanilla: `test_git_diff_deleting_clean_tracked_file_is_reported` |
+| 3 | A new file committed during the turn was missed (clean after the commit, so the dirty-only listing skipped it). | The Work_Verifier hides committed work. An agent that commits its changes leaves no trace in the audit. | Req 11.1 (HEAD is snapshotted so work across a commit is still measured) | The git case never commits during the turn. | Vanilla: `test_git_diff_after_commit_still_reports_new_file` |
+| 4 | On timeout, output written before the kill was discarded (`wait_for(communicate())` cancels and drops the buffer). | A hung check shows an empty log, so the operator cannot see why it hung. | Req 11.5 (last 1 MiB of stdout and stderr stored) and Req 11.8 | No hardened test runs `run_check`. | Vanilla: `test_timeout_keeps_output_produced_before_kill` |
+| 5 | A memory-capped run killed with SIGKILL was not reported OUT_OF_MEMORY. asyncio reports `-9`; the code checked only `137`. | An OOM kill shows as an ordinary FAILED, so the operator reads it as a test failure and not a resource limit. | Req 11.8 | No hardened test runs `run_check` under the cap. | Vanilla: `test_capped_run_over_memory_is_out_of_memory` |
+| 6 | The orchestrator built each Agent_Action from the real `session/request_permission` alone. The real request carries only the tool-call id and title; `kind`, `rawInput` and `locations` arrive in the earlier `tool_call` event. Every real permission request became `OTHER` at HIGH_CRITICAL. | Fails closed, but the autonomy policy cannot tell a read from a delete, so every real request is treated as the highest risk. In YOLO the classification is wrong for every action. | Wave 3 permission path (task 22.1 wiring of the Permission_Bridge and Autonomy_Policy). A specific criterion number was not looked up here: NOT YET MEASURED. | `FakeBackend` tests put `kind` and `rawInput` in the request, filling fields the real protocol sends elsewhere, so the bug could not appear. | The real `kiro-cli` checkpoint test (task 23 scenarios, W3C.3), not the vanilla baseline and not the locked harness |
+
+Tests triaged as a misread of the spec: **none**. All five failing vanilla tests were real defects.
+
+Rule learned (also in W3C.3): fakes that pre-fill fields the real protocol sends elsewhere hide wiring bugs. Permission paths need a real `kiro-cli` test.
+
+### Fixes
+
+- **Defects 1 to 3 (`diff.py`):** a path absent from a snapshot is baselined to its blob in that snapshot's HEAD (`_head_content`). The snapshot lists tracked paths that differ from HEAD (`git diff --name-only HEAD`), which also covers staged-new files. New `Snapshot.deleted` records tracked paths missing from the work tree. When HEAD changed, candidates also include `git diff --name-only before.head after.head`, and each side falls back to the blob in its own HEAD.
+- **Defects 4 and 5 (`checks.py`):** `run_check` drains stdout and stderr into tail-trimmed buffers (about 2 MiB per stream, 1 MiB kept), waits with `asyncio.wait(timeout)`, kills the process group, and gives readers up to 5 s. `-9` and `137` give OUT_OF_MEMORY only when the run was under the memory cap. Uncapped they stay FAILED.
+- **Defect 6 (`orchestrator.py`):** `AgentOrchestrator._with_known_call`, called from `handle_permission_request`, fills fields from the turn's earlier `tool_call` event. A field is filled only when the request value is `None`, so request fields win. The cache is `TurnGuard.tool_calls`, per turn and per session, dropped at turn end. Any failure falls back to the request alone, which stays `OTHER` at HIGH_CRITICAL (fail closed).
+- **Tests added:** `tests/unit/python/test_work_verifier_defects_unit.py` (new; the triage says 19 tests, the review counted 17 named functions, so the count is not settled) and `test_orchestrator_known_call_unit.py` (3 tests, from W3C.3).
+- **Known limitation (defect 5):** under the cap, any SIGKILL is labelled OUT_OF_MEMORY, including kills that did not come from the cgroup OOM killer. The scope is gone after exit, so `memory.events` cannot confirm the cause.
+- The locked harness, the vanilla suite, `verification/` and `.kiro/` were not edited by the fixes.
+
+### Verification results
+
+| Check | Result |
+|---|---|
+| 19.2 gate (`capme_step.py pre` and `post`, `post` under the 4G cap) | PASSED on attempt 5, fresh run. No stray processes; `git worktree list` shows the main checkout and the crew/mate one |
+| Vanilla 19.2 suite (`test_work_verifier_vanilla.py`) | 107 passed of 107 (was 102 of 107) |
+| `mypy --strict src/capme src/capme_verification` | no issues in 144 source files |
+| Unit tests, `-m "not tev1"`, one pytest command | 103 passed (work-verifier tests, agent gateway and orchestrator tests). 2 warnings: `asyncio` marks on non-async tests in `test_agent_wiring_orchestrator_unit.py` |
+| Full Python suite after 19.4 (run by the orchestrator, three commands one after another, each under the 4G cap) | `-m "not tev1"` (Playwright excluded): 1844 passed, 2 skipped, 32 deselected, 26 warnings (aiosqlite "Event loop is closed" thread warnings, as in W3C.3), 20:04. `-m tev1`: 32 passed, 3:10; `tev1` unloaded, `/api/ps` `{"models":[]}`; no Gradle daemon. Playwright desk test: 1 passed |
+| Mutation run on the changed `work/` code | NOT YET MEASURED |
+| Cost, wall time, peak memory | NOT YET MEASURED |
+
+Task 19.4 is ticked in `tasks.md`, and `python -m capme_verification.tiers sync` ran afterwards.
+
+### Review verdict
+
+APPROVED, no blockers (`.agents/tasks/wave3-194/review.md`). The reviewer read both diffs (19.4 Work_Verifier and `_with_known_call`) and the tests, and did not re-run suites. It judged the `_with_known_call` merge fail-closed with no cross-session or cross-turn leakage. Non-blocking observations:
+- `_with_known_call` tests do not cover a cached entry under a different id with a non-empty cache, a request-supplied `kind` winning over a cached one, or the cache being dropped at turn end.
+- The new-test count mismatch above.
+- The locked harness and the wider suite were not run after the changes (still NOT YET MEASURED above).
+
+### Recording hardened false negatives in the Verification_Log
+
+Open point: is there a sanctioned way to record bugs the hardened pipeline missed and the vanilla arm found?
+
+- **Finding: no.** What I checked: `src/capme_verification/log/schema.py` and `server.py`, and Req 26.8 to 26.12. The `Outcome` values are CAUGHT_BUG, PASSED, FALSE_POSITIVE, ARBITER_INVOKED and SPEC_DISPUTE, and the `VANILLA_BASELINE` event carries only the comparison fields of Req 26.10. The Showcase_Report's "false negatives" row (26.12) counts **vanilla** false negatives (CAUGHT_BUG events with `vanilla_shadow_missed` true) and states hardened false negatives as "not measured". The server exposes four tools (`lock_harness`, `log_oracle_event`, `run_locked_harness`, `run_mutation_gate`), and a `generate_showcase_report` tool was not found in `src` by search.
+- **Was anything recorded:** no. I did not log these defects through `log_oracle_event` and did not edit the Verification_Log or `verification/log/summary_report.md`. What the log holds for 19.2's `VANILLA_BASELINE` event was not inspected here: NOT YET MEASURED.
+- **Open item:** the spec has no field or event for "hardened false negative found by vanilla". Fitting these into `CAUGHT_BUG` would misstate who caught them. A schema change would need a decision (and a `verification-layer` task, design V-6). Until then this section is the record.

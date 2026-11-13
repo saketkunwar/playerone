@@ -208,6 +208,35 @@ class TurnRecorder:
         turn.unflushed += 1
         await self._maybe_flush(turn, force=True)
 
+    async def record_autonomy(
+        self, runtime: Any, request_id: Any, info: dict[str, str]
+    ) -> None:
+        """Append one Autonomy_Policy decision and flush it at once (Req 25.7)."""
+        turn: TurnContext | None = runtime.turn
+        if turn is None or turn.record.closed:
+            return
+        turn.record.append_autonomy(
+            str(request_id),
+            str(info.get("autonomy", "")),
+            str(info.get("profile_sha256", "")),
+            str(info.get("decision", "")),
+            str(info.get("rule", "")),
+            iso_from_ms(self._clock_ms()),
+        )
+        turn.unflushed += 1
+        await self._maybe_flush(turn, force=True)
+
+    def record_classifications(self, runtime: Any, items: list[tuple[str, str]]) -> None:
+        """Append the end-of-turn classification of each completed tool call (Req 25.8)."""
+        turn: TurnContext | None = runtime.turn
+        if turn is None or turn.record.closed:
+            return
+        for tool_call_id, label in items:
+            turn.record.append_classification(
+                tool_call_id, label, iso_from_ms(self._clock_ms())
+            )
+            turn.unflushed += 1
+
     def record_span(self, runtime: Any, report: SpanReport) -> bool:
         """Record a span the Span_Tool returned (Req 13.5). False when no turn is open."""
         turn: TurnContext | None = runtime.turn

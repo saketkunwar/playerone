@@ -159,5 +159,35 @@
       "path": "tests/properties/python/capme-agent-frontend/16.2/test_span_tool_property.py",
       "sha256": "555ff3263c2c80637c2e84a23564e7fdf6ab8fa9968e8ebc5cd139f6a592d965"
     }
+  ],
+  "capme-agent-frontend/18.3": [
+    {
+      "path": "tests/properties/python/capme-agent-frontend/18.3/test_autonomy_policy.py",
+      "sha256": "f7b1c31047157a2f7bada4abc193e0d3c792bf9db361b1532df708a15e061748"
+    }
+  ],
+  "capme-agent-frontend/18.6": [
+    {
+      "path": "tests/properties/python/capme-agent-frontend/18.6/test_permission_bridge.py",
+      "sha256": "4142d8bed3a1a3df16d60a2fcedb625dac4d3e45ec0e4f59d715edb8f85f0a32"
+    }
+  ],
+  "capme-agent-frontend/19.2": [
+    {
+      "path": "tests/properties/python/capme-agent-frontend/19.2/test_work_verifier_properties.py",
+      "sha256": "ae6dfe450fc14a086f69adcbe7d43ae584eafd7ae4e949d3eaf510eb10c2019a"
+    }
+  ],
+  "capme-agent-frontend/20.2": [
+    {
+      "path": "tests/properties/python/capme-agent-frontend/20.2/test_ungated.py",
+      "sha256": "32d4571d5612a7cf9f79f8bc843ad0dba815c799976622990920354bb01a7051"
+    }
+  ],
+  "capme-agent-frontend/21.2": [
+    {
+      "path": "tests/properties/python/capme-agent-frontend/21.2/test_budget_guard_a17.py",
+      "sha256": "ac1cdeaa6387ded21f09fa2a7f03ce0103305a92bc5e861be93778fade664a6a"
+    }
   ]
 }

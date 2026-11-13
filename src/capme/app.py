@@ -27,7 +27,12 @@ from fastapi import FastAPI, WebSocket
 from fastapi.staticfiles import StaticFiles
 from starlette.types import ASGIApp
 
-from capme.agent.projects import ProjectService, ProjectStore, build_projects_router
+from capme.agent.gateway import AgentGateway
+from capme.agent.projects import Host, ProjectService, ProjectStore, build_projects_router
+from capme.agent.recovery import RecoveryService, graceful_shutdown
+from capme.agent.stack import AgentStack, build_agent_stack
+from capme.deskhitl import DeskHitl, attach_desk_hitl
+from capme.memory.l3 import L3Store
 from capme.bridge.journal import Journal
 from capme.bridge.server import CapmeBridge
 from capme.ledger.ledger import ContinuityLedger
@@ -80,8 +85,16 @@ def build_app(
     provider: LLMProvider | None = None,
     static_dir: str | Path | None = None,
     source_store: LocalFileSourceStore | None = None,
+    agent_gateway: AgentGateway | None = None,
+    agent_enabled: bool = False,
 ) -> AppParts:
-    """Build the app. ``tick_interval_s=None`` disables the background maintenance loop."""
+    """Build the app. ``tick_interval_s=None`` disables the background maintenance loop.
+
+    ``agent_gateway`` is a gateway built by the caller: the lifespan runs the startup sweep and
+    the graceful shutdown for it. ``agent_enabled`` builds the whole agent stack in the lifespan
+    instead (capme.agent.stack): gateway, Permission_Bridge, Budget_Guard, Recovery and the
+    engine gate wiring. ``create_app`` turns it on.
+    """
     cfg = settings if settings is not None else load_settings()
     sessions = SessionManager(idle_s=cfg.session_idle_s, clock=clock)
     journal = Journal(l3_path)
@@ -104,6 +117,10 @@ def build_app(
     # delay binding the audio client's resolver.
     project_store = ProjectStore(l3_path)
     project_service = ProjectService(project_store, bridge)
+    desk: DeskHitl | None = text_slice.desk if text_slice is not None else None
+    if desk is None and agent_enabled:
+        desk = attach_desk_hitl(bridge, ledger)  # the agent's approvals need the desk handlers
+    agent_stack: list[AgentStack] = []
 
     async def maintenance() -> None:
         assert tick_interval_s is not None
@@ -113,15 +130,59 @@ def build_app(
                 await bridge.tick()
             except Exception:
                 log.exception("bridge maintenance tick failed")
+            for stack in agent_stack:
+                try:
+                    await stack.tick()
+                except Exception:
+                    log.exception("agent maintenance tick failed")
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         if source_store is not None:
             await source_store.load_titles()
+        recovery_db: L3Store | None = None
+        recovery: RecoveryService | None = None
+        gateway = agent_gateway
+        if agent_gateway is not None or (agent_enabled and desk is not None):
+            recovery_db = await L3Store.open(Path(l3_path))
+            if gateway is None:
+                assert desk is not None
+                data_dir = Path(l3_path).resolve().parent
+                stack = await build_agent_stack(
+                    l3=recovery_db,
+                    bridge=bridge,
+                    ledger=ledger,
+                    desk=desk,
+                    projects=project_store,
+                    host=Host(
+                        home=Path.home(),
+                        data_dir=data_dir,
+                        config_file=data_dir.parent / "config" / "capme.toml",
+                        secrets_file=Path(cfg.secrets_file).expanduser().resolve(),
+                    ),
+                    data_dir=data_dir,
+                )
+                agent_stack.append(stack)
+                _.state.agent_stack = stack
+                gateway = stack.gateway
+                recovery = stack.recovery
+            else:
+                recovery = RecoveryService(recovery_db)
+            # Startup sweep (Req 19.3) runs before any session is served.
+            await recovery.startup_sweep()
         task = asyncio.create_task(maintenance()) if tick_interval_s is not None else None
         try:
             yield
         finally:
+            if gateway is not None:
+                try:
+                    await graceful_shutdown(gateway, recovery)  # Req 19.4
+                except Exception:
+                    log.exception("agent gateway shutdown failed")
+            for stack in agent_stack:
+                await stack.aclose()
+            if recovery_db is not None:
+                await recovery_db.close()
             if task is not None:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
@@ -185,8 +246,9 @@ def create_app(
     provider: LLMProvider | None = None,
     static_dir: str | Path | None = None,
     source_store: LocalFileSourceStore | None = None,
+    agent_enabled: bool = True,
 ) -> ASGIApp:
-    """uvicorn factory entry point (``capme.app:create_app``)."""
+    """uvicorn factory entry point (``capme.app:create_app``). The agent stack is on by default."""
     return build_app(
         settings,
         l3_path=l3_path,
@@ -195,4 +257,5 @@ def create_app(
         provider=provider,
         static_dir=static_dir,
         source_store=source_store,
+        agent_enabled=agent_enabled,
     ).asgi
