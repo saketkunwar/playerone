@@ -455,7 +455,7 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
   - _Model: Builder (Claude Sonnet 5.5)_
   - _Requirements: 9.13, 10.1, 24.6, 25.8, 25.9_
 
-- [ ] 23.1 Record hardened false negatives found by the vanilla arm in the Verification_Log and Showcase_Report
+- [x] 23.1 Record hardened false negatives found by the vanilla arm in the Verification_Log and Showcase_Report
   - Added after checkpoint 23 (user-approved 2026-11-13): in Wave 3 the vanilla baseline found five real Work_Verifier defects (task 19.4) and a live `kiro` test found one orchestrator defect, all after the Tier 2 gate PASSED (`docs/kiro-workflow.md`, "Defects the hardened pipeline missed"). The Verification_Log has no event or field for this: `Outcome` covers CAUGHT_BUG, PASSED, FALSE_POSITIVE, ARBITER_INVOKED and SPEC_DISPUTE, the VANILLA_BASELINE event carries only the comparison fields of engine Req 26.10, and the report's "false negatives" row (engine Req 26.12) counts vanilla misses only. Add a sanctioned way to record a hardened-arm false negative (task, requirement criterion, defect summary, which arm or test found it, fixing task), a report row and a per-bug section for it, and backfill the six Wave 3 defects through that path; keep `summary_report.md` generated and byte-identical for the same inputs (engine Req 26.18), and keep existing log lines readable (Req 24.7, 24.8)
   - _Tier: 1_
   - _Tags: verification-layer_

@@ -210,7 +210,10 @@ def test_backfill_not_yet_available(repo: Path) -> None:
 def test_server_registers_tools(repo: Path) -> None:
     server = build_server(load_settings(ENV), repo)
     names = {t.name for t in asyncio.run(server.list_tools())}
-    assert names == {"lock_harness", "run_locked_harness", "run_mutation_gate", "log_oracle_event"}
+    assert names == {
+        "lock_harness", "run_locked_harness", "run_mutation_gate", "log_oracle_event",
+        "record_hardened_false_negative",
+    }
 
 
 def test_server_log_oracle_event_rejects_bad_event(repo: Path) -> None:

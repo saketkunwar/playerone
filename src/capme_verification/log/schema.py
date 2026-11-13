@@ -21,10 +21,14 @@ from pydantic import (
 OracleType = Literal[
     "PBT_INVARIANT", "METAMORPHIC", "ALLEN_TEMPORAL", "RECTANGLE_ALGEBRA", "SET_CONTAINMENT",
     "BELNAP_BILATTICE", "BOTTLENECK_SEMIRING", "MUTATION_GATE", "STAGE0_CONTRADICTION",
-    "ARBITER_DISPUTE", "VANILLA_BASELINE", "JEV_EVAL",
+    "ARBITER_DISPUTE", "VANILLA_BASELINE", "JEV_EVAL", "HARDENED_FALSE_NEGATIVE",
 ]
 MrClass = Literal["INVERTIVE", "IDEMPOTENT", "PERMUTATIVE", "ADDITIVE", "INCLUSIVE", "DIFFERENTIAL"]
-Outcome = Literal["CAUGHT_BUG", "PASSED", "FALSE_POSITIVE", "ARBITER_INVOKED", "SPEC_DISPUTE"]
+Outcome = Literal[
+    "CAUGHT_BUG", "PASSED", "FALSE_POSITIVE", "ARBITER_INVOKED", "SPEC_DISPUTE",
+    "HARDENED_FALSE_NEGATIVE",
+]
+Finder = Literal["vanilla", "live_test", "later_task"]
 COUNTEREXAMPLE_TYPES: frozenset[str] = frozenset({
     "PBT_INVARIANT", "METAMORPHIC", "ALLEN_TEMPORAL", "RECTANGLE_ALGEBRA",
     "SET_CONTAINMENT", "BELNAP_BILATTICE", "BOTTLENECK_SEMIRING",
@@ -122,13 +126,48 @@ class VanillaBaselineEvent(VerificationEvent, VanillaComparison):  # Req 25.10
     oracle_type: Literal["VANILLA_BASELINE"]
 
 
-AnyEvent = VerificationEvent | VanillaBaselineEvent
+class HardenedFalseNegativeFields(BaseModel):
+    """Req 24.7 (capme-agent-frontend): a defect found after the task's Tier 2 gate PASSED."""
+
+    model_config = ConfigDict(extra="forbid")
+    spec: Annotated[str, Field(min_length=1)]
+    violated_criterion: Annotated[str, Field(min_length=1)]
+    defect_summary: Annotated[str, Field(min_length=1)]
+    finder: Finder
+    finder_ref: Annotated[str, Field(min_length=1)]  # the test or task id that found it
+    fixing_task_id: Annotated[str, Field(min_length=1)]
+
+    @field_validator("defect_summary")
+    @classmethod
+    def _one_line(cls, v: str) -> str:
+        if "\n" in v or "\r" in v:
+            raise ValueError("defect_summary must be one line")
+        return v
+
+
+class HardenedFalseNegativeEvent(VerificationEvent, HardenedFalseNegativeFields):
+    oracle_type: Literal["HARDENED_FALSE_NEGATIVE"]
+    outcome: Literal["HARDENED_FALSE_NEGATIVE"]
+    tier: Literal[2]
+
+    @model_validator(mode="after")
+    def _task_id_is_in_spec(self) -> Self:
+        # Events key a task by its ref: bare id for the engine spec, "<spec>/<id>" otherwise.
+        owner, sep, _ = self.task_id.rpartition("/")
+        if (owner if sep else "capme-engine") != self.spec:
+            raise ValueError("task_id does not belong to spec")
+        return self
+
+
+AnyEvent = VerificationEvent | VanillaBaselineEvent | HardenedFalseNegativeEvent
 
 
 def parse_event(d: dict[str, Any]) -> AnyEvent:
     """Validate ``d``; comparison fields are valid only on VANILLA_BASELINE events."""
     if d.get("oracle_type") == "VANILLA_BASELINE":
         return VanillaBaselineEvent.model_validate(d)
+    if d.get("oracle_type") == "HARDENED_FALSE_NEGATIVE" or d.get("outcome") == "HARDENED_FALSE_NEGATIVE":
+        return HardenedFalseNegativeEvent.model_validate(d)
     return VerificationEvent.model_validate(d)
 
 

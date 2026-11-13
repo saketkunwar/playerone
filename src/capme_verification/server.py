@@ -1,7 +1,7 @@
 """FastMCP server ``capme-verification`` (design "MCP server registration"; Req 24.1).
 
 Thin wrappers over ``pipeline``. Registered so far: ``lock_harness``, ``run_locked_harness``,
-``run_mutation_gate``, ``log_oracle_event``. Later tasks add the rest. No LLM calls (Req 24.34).
+``run_mutation_gate``, ``log_oracle_event``, ``record_hardened_false_negative``. Later tasks add the rest. No LLM calls (Req 24.34).
 """
 from __future__ import annotations
 
@@ -55,5 +55,18 @@ def build_server(settings: VerificationSettings, repo: Path | None = None) -> Fa
     def log_oracle_event(event: dict[str, Any]) -> LogEventOut | ToolErrorOut:
         """Validate one event against the Verification_Log schema and append it."""
         return pipeline.log_oracle_event(settings, event)
+
+    @mcp.tool()
+    def record_hardened_false_negative(  # noqa: PLR0913
+        spec: str, task_id: str, task_title: str, violated_criterion: str, defect_summary: str,
+        finder: Literal["vanilla", "live_test", "later_task"], finder_ref: str,
+        fixing_task_id: str,
+    ) -> LogEventOut | ToolErrorOut:
+        """Record a defect found after the task's Tier 2 gate PASSED (Req 24.7; not a hand edit)."""
+        return pipeline.record_hardened_false_negative(
+            settings, root, spec=spec, task_id=task_id, task_title=task_title,
+            violated_criterion=violated_criterion, defect_summary=defect_summary,
+            finder=finder, finder_ref=finder_ref, fixing_task_id=fixing_task_id,
+        )
 
     return mcp

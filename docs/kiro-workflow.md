@@ -1631,3 +1631,46 @@ Open point: is there a sanctioned way to record bugs the hardened pipeline misse
 - **Finding: no.** What I checked: `src/capme_verification/log/schema.py` and `server.py`, and Req 26.8 to 26.12. The `Outcome` values are CAUGHT_BUG, PASSED, FALSE_POSITIVE, ARBITER_INVOKED and SPEC_DISPUTE, and the `VANILLA_BASELINE` event carries only the comparison fields of Req 26.10. The Showcase_Report's "false negatives" row (26.12) counts **vanilla** false negatives (CAUGHT_BUG events with `vanilla_shadow_missed` true) and states hardened false negatives as "not measured". The server exposes four tools (`lock_harness`, `log_oracle_event`, `run_locked_harness`, `run_mutation_gate`), and a `generate_showcase_report` tool was not found in `src` by search.
 - **Was anything recorded:** no. I did not log these defects through `log_oracle_event` and did not edit the Verification_Log or `verification/log/summary_report.md`. What the log holds for 19.2's `VANILLA_BASELINE` event was not inspected here: NOT YET MEASURED.
 - **Open item:** the spec has no field or event for "hardened false negative found by vanilla". Fitting these into `CAUGHT_BUG` would misstate who caught them. A schema change would need a decision (and a `verification-layer` task, design V-6). Until then this section is the record.
+
+## Task 23.1: record hardened false negatives (Tier 0, `verification-layer`, design V-6: flagged for review)
+
+Sources: `.agents/tasks/wave3-231/coder-notes.md` and `review.json`.
+
+### Summary
+
+The Verification_Log had no sanctioned way to record a defect the hardened pipeline missed and the vanilla arm found (see the previous section). Task 23.1 adds one. Review verdict: APPROVED, no findings. Committed: nothing yet.
+
+### Timeline
+
+1. Coder added the schema value, event type, pipeline function, MCP tool, partial report generator, backfill script and 26 tests.
+2. Backfill appended 5 events to the Verification_Log (902 to 907 lines).
+3. Reviewer: APPROVED.
+4. Final check: `mypy --strict src/capme src/capme_verification` clean (147 files); 19 test files that import `capme_verification`, `-m "not tev1"`: 315 passed, 2 skipped. Task 23.1 ticked, `tiers sync` run (only `tasks_md_sha256` changed in the registry).
+
+### Findings
+
+- New outcome and oracle type `HARDENED_FALSE_NEGATIVE`. Extra fields: spec, violated_criterion, defect_summary, finder (vanilla, live_test, later_task), finder_ref, fixing_task_id. Tier is fixed to 2.
+- `record_hardened_false_negative` (pipeline and MCP tool) refuses unless the task is PASSED in `gate_status.json` (GATE_NOT_PASSED) and refuses a repeat of (task, criterion, finder_ref) (DUPLICATE_DEFECT). A second backfill run hit DUPLICATE_DEFECT and added nothing.
+- Five events recorded, all for `capme-agent-frontend/19.2`, finder vanilla, fixed by 19.4: Req 11.1 x3, 11.5 (also names 11.8), 11.8.
+- **Orchestrator-event task_id decision: the sixth defect (orchestrator building Agent_Action from the request alone) is NOT recorded.** Req 24.7 applies to a defect in a task's code after that task's Tier 2 gate PASSED. `orchestrator.py` is task 22.1 (Tier 1, no gate). Attributing it to 18.6 (the Tier 2 permission builder, PASSED) would misstate where the fault was, and recording it under 22.1 puts a Tier 1 task in a Tier 2 row, which the tool refuses. It stays documented above (finder: live_test). Counting it needs a requirement decision (allow Tier 1 tasks, or attribute to 18.6/18.7), not a workaround.
+- Report generator is PARTIAL: the engine's generator (task 34) did not exist. Per-Tier-2-task tables with a "hardened false negatives" row, one section per event, Limitations. Task 34.2 must extend it, not replace the row and sections. Two generator runs were byte-identical.
+- One earlier run saw `test_mutation_report.py::test_budget_expiry_kills_the_whole_process_group` fail once; it passed alone and in the final run. Cause NOT YET MEASURED.
+
+### Cost
+
+NOT YET MEASURED (also wall time and peak memory).
+
+### Files changed (uncommitted)
+
+- `src/capme_verification/log/schema.py`, `pipeline.py`, `server.py`, new `report/`
+- `scripts/backfill_wave3_hardened_false_negatives.py`
+- `tests/unit/python/test_hardened_false_negative.py` (new), `test_hook_server.py` (tool-set assertion)
+- `verification/log/verification_log.jsonl`, `.ids`, `verification/tier_registry.json` (hash only)
+- `.kiro/specs/capme-agent-frontend/tasks.md` (23.1 ticked), this file
+
+### Open items
+
+- Orchestrator defect: requirement decision above.
+- Task 34.2 must extend the partial report.
+- Mutation run on the new code, full engine gate re-run: NOT YET MEASURED.
+- `summary_report.md` is git-ignored; regenerate with `python -m capme_verification.report`.
