@@ -86,6 +86,8 @@ class DeskHitl:
         # front end registers ``agent:`` here (capme.agent.stack).
         self.registry = ExecutorRegistry()
         self.registry.register("", self.executor)
+        #: Awaited after each ``hitl.answer`` was handled: ``(conn, answer)``.
+        self.answer_hooks: list[Any] = []
         self.gate = MutationRiskGate(
             self.proposals,
             self.gate_ledger,
@@ -128,6 +130,11 @@ class DeskHitl:
                 await self._notice("HITL_EXECUTION_FAILED", "The change was not executed.")
         finally:
             self._current.reset(token)
+        for hook in self.answer_hooks:
+            try:
+                await hook(conn, answer)
+            except Exception:
+                log.exception("answer hook failed for proposal %s", answer.proposal_id)
 
     async def on_pin(self, conn: ClientConnection, pin: LedgerPin) -> None:
         """Req 14.5: PINNED_UNRESOLVED / USER_PIN entry for a released CSP of the session."""

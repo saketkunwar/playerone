@@ -1674,3 +1674,113 @@ NOT YET MEASURED (also wall time and peak memory).
 - Task 34.2 must extend the partial report.
 - Mutation run on the new code, full engine gate re-run: NOT YET MEASURED.
 - `summary_report.md` is git-ignored; regenerate with `python -m capme_verification.report`.
+
+## Agent-frontend Wave 4 (tasks 24 to 28, wiring run, USB phone smoke)
+
+Sources: `.agents/tasks/wave4-seg1/`, `.agents/tasks/wave4-seg3/`, `.agents/tasks/wave4-wiring/` (`plan.md`, `*-builder.md`, `*-review.md`, `device-smoke.md`, `gates.md`, `checks.md`, `report.md`, `final-review.md`), `.kiro/specs/capme-agent-frontend/DISPUTE_RESOLUTION.md` (25.3 and 28.2 TEST_UPDATED entries), `verification/gate_status.json`, and the orchestrator's verified facts. Requirement numbers below were looked up with `python3 scripts/spec_slice.py <task> --spec capme-agent-frontend` and the spec files. Nothing was re-run to write this section.
+
+### Defects the hardened pipeline missed (found only on the USB phone)
+
+Six defects, plus one small gap, passed every gate and every JVM, Python and Vitest test. They were found only when the user ran the app on a real phone against a live backend. All of them sit in Tier 0 or Tier 1 code or in the wiring run, not in a Tier 2 task whose gate PASSED, so they are outside Req 24.7. **They are NOT logged with `record_hardened_false_negative`.** That tool was not called and `verification/` was not edited (same reasoning as the orchestrator defect in the task 23.1 section).
+
+| # | Bug | User impact | Requirement violated | Why no gate or test reached it | What caught it | Fix |
+|---|---|---|---|---|---|---|
+| 1 | `AesGcmTokenCipher.encrypt` (task 27.1, `ConnectionStore.kt`) passed its own random IV to an Android Keystore AES-GCM key. Keystore keys require randomized encryption and throw `InvalidAlgorithmParameterException: Caller-provided IV not permitted`. | Tapping Save after Test connection killed the app, every time (user, 14:23:39 and 14:24:03). The connection could never be stored. | Req 16.6 (token stored encrypted under an Android Keystore key). It also blocked Req 16.5 (no other screen until a connection exists). | JVM unit tests use a software AES key behind an interface (a plan requirement), and a software key accepts a caller IV. The real Keystore never ran. Task 27.1 is Tier 1 with no gate. | User, on the phone. Logcat showed the stack trace. | `encrypt` calls `cipher.init(ENCRYPT_MODE, key)` with no parameters and reads `cipher.iv` (checked to be 12 bytes), then prepends it. Stored format and `decrypt` unchanged. Test: IV is 12 bytes, two encryptions differ, length is 12 + plain + 16, round trip. A software-key test cannot show the real Keystore works; the user's retry on the device passed. |
+| 2 | Android `/ws` reused the vendored `VoiceBridgeWebSocket`, which builds the query `device`, `name`. The backend endpoint (`ws_endpoint`, `src/capme/app.py`) needs `client_id` (UUID) and `client_type`. Starlette answers 403 when a required query parameter is missing. | The project list never loaded. The phone showed only the Settings button and retried against a 403 forever. | Req 6.1 (agent traffic on the engine envelope and connection) and Req 16.1 (every client receives the session's events). | The gates and JVM tests drive fake sockets. No test built the real URL or opened the real endpoint. | User plus logcat plus `backend.log` (`/ws?device=android&name=android` answered 403). | New `capme/wire/CapmeSocket.kt` (OkHttp, `/ws?client_id=<per-install UUID>&client_type=android`, bearer header, backoff, outbox). `VoiceBridgeSocket` and its wire link and connector replaced by `Capme*` classes. The list shows "Connecting..." or "Connection failed: <reason>" with Retry. `transport/` untouched. Test: `CapmeSocketUrlTest` (3). Backend log after the fix: `[accepted]`, then `connection open`. |
+| 3 | Moshi omits null map values. `SessionCommands.start` put `mode = null` in the `agent.control` payload, so the key never reached the wire, and the backend answered `notice INVALID_PAYLOAD`. | Start session did nothing. The phone kept the notice, but only the session page showed it, so the project list gave no sign of the failure. | Req 6.3 (`agent.control` payload; the backend requires the `mode` key to be present, `null` unless `set_mode`). | Tests built the payload in memory and never serialized it through the real adapter to the real backend. | User ("clicking does nothing"). A probe client against the live backend reproduced it: no `mode` gave `INVALID_PAYLOAD`, `"mode": null` gave `agent.session`. | The envelope adapter uses `serializeNulls()`. The project list shows `<CODE>: <text>` with Dismiss. Test: `StartMessageTest` pins `"mode":null` and `"agent_session_id":null`. |
+| 4 | The Glance view showed only the Presenter `bluf_headline`. No LLM provider was configured, so no Presenter CSP existed and the headline was empty. | After sending "hi" the user saw nothing. The backend had streamed the reply, but it appeared only under Details. | Req 14.4 is met as written (status label, headline, counts). The gap is that a Glance view with no Presenter CSP hides the agent's reply, and the spec has no fallback for it. | The compiler is correct to its spec and its parity fixtures, and the tests used fixtures that include a Presenter CSP. | User ("nothing after sending hi"). A probe and the backend DB showed `MESSAGE_CHUNK` and `TURN_END` had arrived. | `glanceFallbackText` in `SessionPage.kt` shows "Agent says (unverified): <latest agent text>" when the plan has no headline. `AgentViewCompiler.kt` untouched (parity with the desktop port kept). Notices show `CODE: text`. |
+| 5 | The backend ignored the result of `desk.open.request` and sent the phone no reply. | "Open on desk" gave no feedback, so the user could not tell whether anything happened. | Req 16.3 (`desk.open` to every Desktop_Client) is met. No criterion requires feedback to the phone, so this is a usability gap. | The Python test checked only that desktops got `desk.open`. | User ("nothing happens on open desk"). | `wire.py` sends a `notice` to the requester: `DESK_OPENED`, or `NO_DESK_CONNECTED` when no Desktop_Client is connected. The phone shows "Sent to desk" or "No desk connected". No new message type. Tests: Python (2), `DeskFeedbackTest` (2). "No desk connected" was seen only via a probe and unit tests. |
+| 6 | The desk Approve control was labelled "Confirm", unstyled, and disabled for 2 s with no countdown. It looked like an enabled button and ignored early clicks. After Open on desk the desk also lands on the Projects page, and the card is on the next page. | The user typed "approve" in Chat (a chat message, not an approval) and clicked a button that looked dead. | Engine Req 22.6 (confirm control enabled only after both panes were shown for at least 2 s). The delay is correct. The label and missing countdown are UX defects. | Playwright and Vitest clicked after the delay. No test judged how the locked state looks. | User ("there is approve button, i type approve, does not do a thing"). A Playwright repro against the live backend showed the path itself worked. | `SessionView.tsx`: "Approve (2 s)" counting down every 250 ms while locked, a line "Approve unlocks in N s. Read the action first.", bold "Approve" afterwards, "Approved" after the send. `data-action="confirm"` kept. The countdown was not seen live (unit test of `approveLabel` only). |
+| 6b | Gap: the desktop read `#token=` only at page load. | Pasting the link into an open tab kept showing "Open this page with #token=<bearer token> to connect." | No specific criterion identified. | No test changed the hash after load. | User. | `watchToken` (`src/desktop/src/app/connect.ts`) re-reads the token on `hashchange`. Test: `desk_approve_ux.unit.test.ts` (3). |
+
+What this shows: Req 24.7 covers only Tier 2 task code after its gate PASSED. The hardened pipeline gives no coverage to wiring, real endpoints, real platform services (Keystore, OkHttp, Moshi) or how a screen looks. A live run on the target device was the only check that reached them.
+
+Related note: the Builder for task 25.2 wrote the shared `agent_view` fixtures from its own TypeScript compiler output, and only one of them was checked by eye. The Kotlin port (25.3) is held to those fixtures, so TS and Kotlin parity is only as good as that one-sided baseline. NOT YET MEASURED whether any fixture is wrong.
+
+### Summary
+
+| Run | Scope | Result |
+|---|---|---|
+| `wf_47cf131676804c8a` (seg1) | tasks 24.x, 25.1 to 25.3 | Done. Gates 24.2 and 25.2 passed. 25.3 needed 3 failed Builder attempts, an Arbiter TEST_UPDATED and a rerun. |
+| `wf_e3723e7afbb2d914` (side run) | Vanilla baseline for the 25.3 Kotlin port | 38/38 passed. Compiled through a temporary copy in `tests/unit/android`. |
+| `wf_ca8e843a46201c86` (seg2) | tasks 25.5 to 25.10 | Done. Gates 25.6 and 25.9 passed. The close step used the wrong mypy (see Gaps). |
+| `wf_a5c79489b7992b15` (seg3) | tasks 28.x, 26.x, 27.x | Done. Gate 28.2 passed after an Arbiter TEST_UPDATED. Components were built but not mounted. Commit `fc5fb54` (unsigned). |
+| `wf_b47d911556005c0c` (wiring) | mount the Wave 4 components, then the USB phone smoke | Done. The backend review loop exhausted once (missing `backend-builder.md`). Final review APPROVED. Uncommitted. |
+
+Final state: all six gates rerun PASSED (24.2 attempt 2, 25.2 attempt 3, 25.3 attempt 5, 25.6 attempt 2, 25.9 attempt 2, 28.2 attempt 5). `mypy --strict src/capme src/capme_verification` clean (160 files). `tsc --noEmit` and `eslint .` clean. Vitest 30 files, 186 tests. Full `pytest -m "not tev1"` (excluding the desk approval Playwright test): 1917 passed, 2 skipped, 32 deselected, 19m22s. Android unit tests 203, 0 failures. Wiring Playwright test: 1 passed. Desk approval Playwright test: 1 passed (during the smoke). Not run: the `tev1` tests.
+
+### Starting state
+
+HEAD `f5d3d14` ("agent-frontend spec: Android connect screen (Req 16.5-16.8, task 27.1)"). The spec had been amended so that task 27.1 is the connect screen. Wave 3 and task 23.1 were already committed.
+
+### Pre-launch fixes
+
+- Seg1 start: the Verifier guard blocked because no (a) task was `[-]`. The orchestrator marked 24.1 `[-]`. Later runs needed the same: 25.5 and 25.8 (through prep) and 28.1.
+- Task 27.1 had no Builder notes file at the path the review step expected (`27.1-builder.md`), so the review used the working tree.
+
+### Timeline
+
+1. Seg1 (`wf_47cf131676804c8a`): tasks 24.x, then 25.1 (Verifier locks the harness) to 25.3. Final reruns: 24.2 passed on attempt 2, 25.2 on attempt 3. Task 24.4 review: APPROVED (optional `fact_assertion` on client CSP models).
+2. 25.3 (Kotlin Agent_View_Compiler, Property A20 Kotlin side): the locked Kotlin harness did not compile. It used a bare `int()` where `Arb.int` is needed, and its fixture paths were wrong. Three Builder attempts failed with "locked harness failed". The runner reported `kotlin.runner` only, no Kotest test ran in any attempt, and the run directories for attempts 1 to 3 were empty. Gate status was ARBITRATING. The Arbiter ruled TEST_UPDATED and re-locked the harness (old sha256 `5732c17d...`, new `a363a9e6...`). The Arbiter session had no `record_arbiter_resolution` tool, so the orchestrator recorded the resolution. Gate rerun, attempt 4: PASSED (attempt 5 on the final rerun).
+3. Side run `wf_e3723e7afbb2d914`: the Vanilla baseline for the 25.3 Kotlin port, 38/38, compiled through a temporary copy in `tests/unit/android`.
+4. Seg2 (`wf_ca8e843a46201c86`): tasks 25.5 to 25.10. The close step ran `mypy` from PATH (conda), which reported 18 spurious errors. The orchestrator reran `.venv/bin/mypy` and it was clean.
+5. Seg3 (`wf_a5c79489b7992b15`): 28.x, then 26.x, 27.x. Reviews APPROVED for 26.1 to 26.3, 27.1 to 27.3 and 28.3. For 28.2 (Agent voice and milestone scheduler, Property A21) the locked harness matched events by text, so colliding Hypothesis-generated texts gave false failures. The Arbiter ruled TEST_UPDATED: a unique `#index` suffix on event text, no assertion changed. The rerun paused once because a separate user job used about 9.7 GB of RAM. It PASSED on attempt 4 (attempt 5 on the final rerun).
+6. Commit `fc5fb54` ("CAPME agent front end: Wave 4 tasks 24-28 ..."), 195 files, 14,787 insertions, 39 deletions. `gpg` signing timed out, so the commit is unsigned.
+7. Check: the components were built but not mounted. There was no backend wire handler, no desktop shell and no Android session page using them. A wiring run followed.
+8. Wiring (`wf_b47d911556005c0c`): backend (`wire.py`, `session_state.py`, `rest.py`, `presenter_run.py`), desktop (state reducer, feed, actions, `AppShell`), Android (`ProjectsClient`, `SessionState`, session page). The backend review loop exhausted because `backend-builder.md` was missing: the `capme-builder` profile cannot write under `.agents/`. The orchestrator wrote the file from the Builder's message. Desktop and Android reviews completed. `android-builder.md` does not exist; the Android review used Gradle result XMLs.
+9. USB phone smoke, with the user tapping by hand. MIUI refuses `adb shell input` (INJECT_EVENTS), so the agent could only build, install, launch and read logcat. Order of events: self-signed cert gave TLS_FAILED, the user ran `sudo tailscale cert` (Let's Encrypt) and the backend was restarted; Save crash (defect 1); `/ws` 403 (defect 2); start did nothing (defect 3); blank reply (defect 4); no Open-on-desk feedback (defect 5); desk `#token` and Approve (defect 6 and 6b). Each fix got a regression test and a fresh APK or desktop build.
+10. Final checks (`checks.md`) and final review: APPROVED. The test backend was stopped, and the bearer token the user had pasted into chat was deleted from `/tmp` and not reused.
+
+Device results (user): build, install, launch, connect entry, test connection (after a trusted cert), Save, project list, start session (kiro acp), reply on Glance, "run ls" pending count with Open on desk, desk connect, desk opens the session, desk approve clears the phone count and the reply arrives. All PASS after the fixes above. Task 27.1's manual Tailscale run is DONE (user, 2026-11-15, Let's Encrypt cert on `mutex.tailfe82f2.ts.net:8443`).
+
+### Gaps found
+
+- Verifier guard: with no task in `[-]` state the Verifier is blocked, so each segment needed the orchestrator (or prep) to mark one.
+- The locked Kotlin harness for 25.3 did not compile. The pipeline reported only `kotlin.runner` and gave no Gradle message (open pipeline issue F23). The raw Gradle message is NOT YET MEASURED.
+- The locked harness for 28.2 matched events by text, so Hypothesis texts could collide.
+- The Arbiter session had no `record_arbiter_resolution` tool.
+- The close step picked up a conda `mypy` from PATH. Verification commands should call `.venv/bin/mypy`.
+- Built is not mounted: tasks 25 to 28 passed with no code path from the app to any of them. Only the wiring run found it.
+- The `capme-builder` profile cannot write `.agents/`, so a Builder note the review needs does not exist unless the orchestrator writes it.
+- Memory: a separate user job (`tev1` resident, about 8.8 to 9.7 GB) cut available RAM to 1.3 GiB during the smoke. The test backend needed `memory_floor = "256M"`, and `vite build` ran under a 2G cap, below the 4 GiB rule, without touching the user's job.
+- MIUI blocks `adb` input, so no automated tap-through is possible on this phone.
+- No gate or JVM test reaches real endpoints, real platform services or screen appearance (six defects above).
+
+### Findings
+
+- Two locked harnesses had faults, one per Arbiter ruling: a compile fault (25.3) and a matching fault (28.2). In both the Arbiter changed only the harness (28.2: no assertion changed). Both are TEST_UPDATED entries in `DISPUTE_RESOLUTION.md`.
+- The Presenter run status is `SKIPPED` when no LLM provider is configured, which is why the Glance headline was empty (defect 4).
+- The new REST routes are read-only and sit behind the bearer middleware. `AgentViewCompiler.kt` and `transport/` are untouched.
+- The phone cannot approve in this setup: the backend classifies the fake agent's tool request HIGH_CRITICAL, which allows DESKTOP_DIFF only (by design, `src/capme/hitl/gate.py`). Whether `tev1` answered or was unavailable was not determined.
+- Final review non-blocking note: a refused start leaves the home screen's `starting` flag set until the next session for that project appears.
+
+### Cost
+
+NOT YET MEASURED (tokens, credits, wall time and peak memory for each run; the only timing recorded is the 19m22s full pytest run).
+
+### Files changed
+
+Commit `fc5fb54`: 195 files (Wave 4 tasks 24 to 28, with the locked harnesses, Vanilla output and gate artifacts). Uncommitted when this section was written (`git status --short`: 74 entries, 43 modified, 31 untracked), from the wiring run and the smoke:
+
+- `src/capme/agent/`: new `wire.py`, `session_state.py`, `rest.py`, `presenter_run.py`; changed `budget.py` and others. Also `src/capme/app.py`, `deskhitl.py`, `bridge/`.
+- `src/desktop/src/` (16 entries): new `agent/state.ts`, `agent/feed.ts`, `agent/actions.ts`, `app/AppShell.tsx`; changed `SessionView.tsx`, `connect.ts` and others.
+- `src/android/app/` (12 entries): new `BridgeSocket.kt`, `SessionPage.kt`, `SessionState.kt`, `CapmeSocket.kt`; changed `ConnectionStore.kt`, `MainActivity.kt`, `ProjectListScreen.kt`, `ProjectsClient.kt`, `SessionScreens.kt`, `WireSession.kt` and others.
+- Tests: `tests/unit/python` (8 entries, including `test_wave4_wiring_playwright.py`), `tests/unit/android` (5), `tests/unit/desktop` (4).
+- `.kiro/specs/capme-agent-frontend/tasks.md` (ticks), `verification/gate_status.json`, `verification/log/verification_log.jsonl` and `.ids`, `verification/task_state/capme-agent-frontend/` (6), `verification/runs/capme-agent-frontend/{24.2/2,25.2/3,25.6/2,25.9/2,28.2/5}` (gate reruns).
+- `.agents/tasks/wave4-wiring/` (new) and this file.
+- Stray: untracked repo-root `node_modules/` (a vitest cache), not part of the work.
+
+### Open items
+
+- Checkpoint 29 is not ticked. Earcons and an approval TAP on the phone were not checked. The fake request classifies HIGH_CRITICAL, so it can be approved on the desk only.
+- Phone-side approval, the "direct" backend (refused unless the project default is DIRECT) and the live Approve countdown were not verified on the device. DEEP_AUDIT on the phone was not seen.
+- Run check and Compact have no wire message. They are hidden, or give a `RUN_CHECK_UNAVAILABLE` or `COMPACT_UNAVAILABLE` notice.
+- The desk lands on the Projects page after Open on desk. The user still clicks "Open" beside the notice.
+- Session resume after a backend restart is not wired (`SESSION_NOT_FOUND`; replay and Summary only).
+- Presenter `on_demand` and Presenter budget accounting are not wired. `max_agent_processes` and the idle timeout from config are not wired.
+- `hook pre` reports the Tier_Registry as stale.
+- The earcon peak is 0.3, where design A15 says 0.5 (disclosed by the Builder, reviewed as non-blocking).
+- The wiring changes are uncommitted, and `fc5fb54` is unsigned.
+- The shared `agent_view` fixtures were generated from one compiler's output (see above).
+- Stray untracked `node_modules/` in the repo root (vitest cache).
+- Mutation runs on the Wave 4 code and a full engine gate re-run: NOT YET MEASURED.

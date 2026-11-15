@@ -1,14 +1,19 @@
 import { useEffect, useMemo, useReducer, useState } from "react";
 import type { ReactElement } from "react";
+import { RenderCellView } from "../cells";
+import { compile } from "../compiler";
+import type { CspView } from "../compiler";
 import { DiffConfirmController } from "../diff/confirm";
+import { declineAnswer, tapApproval } from "../wire/answers";
 import type { SendFn } from "../wire/answers";
 import { ViewPlanView } from "../views/components";
 import { compileView } from "../views";
 import type { ViewDocument } from "../views";
 import { compileAgentView } from "./compiler";
 import { renderMarkdownHtml } from "./markdown";
-import type { AgentViewBlock, AgentViewInput } from "./model";
-import { SUMMARY_TEMPLATE_ID, dispatchViewAction, splitUnifiedDiff, summaryUrl } from "./sessionUi";
+import { AGENT_TEXT_LABEL } from "./model";
+import type { AgentViewBlock, AgentViewInput, PendingApprovalInput } from "./model";
+import { RESUMABLE_STATUSES, SUMMARY_TEMPLATE_ID, TERMINAL_STATUSES, dispatchViewAction, splitUnifiedDiff, summaryUrl } from "./sessionUi";
 import type { SessionActions, SessionCapabilities } from "./sessionUi";
 
 type Rec = Record<string, unknown>;
@@ -21,13 +26,24 @@ export function MarkdownText({ text }: { text: string }): ReactElement {
   return <div className="md" data-testid="markdown" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
+/** Label of the desktop approve button: shows the wait while it is locked (Req 22.6). */
+export function approveLabel(confirmed: boolean, enabled: boolean, remainingMs: number | null): string {
+  if (confirmed) return "Approved";
+  if (enabled) return "Approve";
+  return `Approve (${String(Math.ceil((remainingMs ?? 0) / 1000))} s)`;
+}
+
 export function ApprovalCardView(props: {
   block: AgentViewBlock;
   send: SendFn;
   now?: () => number;
   delayMs?: number;
+  /** Called once the user answered; the screen removes the card (Req 9.12). */
+  onAnswered?: (proposalId: string, outcome: "APPROVED" | "DECLINED") => void;
+  /** Approval view of an action that is not a file write (Req 9.12). */
+  view?: { action_kind?: string; lines?: string[] };
 }): ReactElement {
-  const { block, send, now, delayMs } = props;
+  const { block, send, now, delayMs, onAnswered, view } = props;
   const proposalId = str(block.proposal_id) || null;
   const ctl = useMemo(
     () => new DiffConfirmController({ proposalId, send, ...(now ? { now } : {}), ...(delayMs !== undefined ? { delayMs } : {}) }),
@@ -37,10 +53,14 @@ export function ApprovalCardView(props: {
   useEffect(() => {
     ctl.open();
     ctl.setPanesDisplayed(true);
-    const handle = setTimeout(bump, ctl.remainingMs() ?? 0);
+    // Re-render every 250 ms until the confirm delay is over, so the countdown on the button counts down.
+    const handle = setInterval(() => {
+      bump();
+      if (ctl.remainingMs() === 0) clearInterval(handle);
+    }, 250);
     bump();
     return () => {
-      clearTimeout(handle);
+      clearInterval(handle);
       ctl.setPanesDisplayed(false);
     };
   }, [ctl]);
@@ -61,22 +81,94 @@ export function ApprovalCardView(props: {
           </div>
         );
       })}
+      {arr(block.files).length === 0 && (view?.lines?.length ?? 0) > 0 && (
+        <div data-testid="approval-action" data-action-kind={view?.action_kind ?? ""}>
+          {(view?.action_kind ?? "") !== "" && <strong>{view?.action_kind}</strong>}
+          <pre>{(view?.lines ?? []).join("\n")}</pre>
+        </div>
+      )}
       {canDiff && (
         <button
           type="button"
           data-action="confirm"
           disabled={!ctl.confirmEnabled}
           aria-disabled={!ctl.confirmEnabled}
+          style={{ fontWeight: ctl.confirmEnabled ? 700 : 400, padding: "6px 16px", marginRight: 8 }}
           onClick={() => {
-            ctl.confirm();
+            if (ctl.confirm()) onAnswered?.(proposalId ?? "", "APPROVED");
             bump();
           }}
         >
-          {ctl.confirmed ? "Approved" : "Confirm"}
+          {approveLabel(ctl.confirmed, ctl.confirmEnabled, ctl.remainingMs())}
+        </button>
+      )}
+      {canDiff && !ctl.confirmEnabled && !ctl.confirmed && (
+        <span data-testid="confirm-countdown" role="status">
+          Approve unlocks in {String(Math.ceil((ctl.remainingMs() ?? 0) / 1000))} s. Read the action first.
+        </span>
+      )}
+      {!canDiff && surfaces.includes("TAP") && proposalId !== null && (
+        <button
+          type="button"
+          data-action="approve"
+          onClick={() => {
+            void send("hitl.answer", tapApproval(proposalId)).catch(() => undefined);
+            onAnswered?.(proposalId, "APPROVED");
+          }}
+        >
+          Approve
+        </button>
+      )}
+      {proposalId !== null && (
+        <button
+          type="button"
+          data-action="decline"
+          onClick={() => {
+            void send("hitl.answer", declineAnswer(proposalId)).catch(() => undefined);
+            onAnswered?.(proposalId, "DECLINED");
+          }}
+        >
+          Decline
         </button>
       )}
     </section>
   );
+}
+
+/** A Presenter CSP through the engine D-4 compile and the DEEP_AUDIT_DESKTOP renderer (Req 14.2). */
+export function PresenterCsp({ csp, facts }: { csp: unknown; facts: Rec[] }): ReactElement {
+  const plan = useMemo(() => {
+    if (!isCspView(csp)) return null;
+    try {
+      return compile(csp, "MODE_3_DEEP_AUDIT", "DESKTOP_LANDSCAPE");
+    } catch {
+      return null;
+    }
+  }, [csp]);
+  if (plan === null) {
+    return (
+      <div data-testid="csp-unverified">
+        <small>{AGENT_TEXT_LABEL}</small>
+        <dl>
+          {facts.map((r, i) => (
+            <div key={i}><dt>{str(r.label)}</dt><dd>{str(r.value)}</dd></div>
+          ))}
+        </dl>
+      </div>
+    );
+  }
+  return (
+    <div data-testid="csp-render" data-cell={plan.cell}>
+      <RenderCellView plan={plan} />
+    </div>
+  );
+}
+
+function isCspView(v: unknown): v is CspView {
+  if (typeof v !== "object" || v === null) return false;
+  const r = v as Rec;
+  return typeof r.message_id === "string" && typeof r.epistemic_summary === "object" && r.epistemic_summary !== null &&
+    typeof r.spoken_projection === "object" && r.spoken_projection !== null && Array.isArray(r.provenance_ledger);
 }
 
 function Block(props: {
@@ -85,6 +177,8 @@ function Block(props: {
   caps: SessionCapabilities;
   actions: SessionActions;
   confirmDelayMs?: number;
+  onAnswered?: (proposalId: string, outcome: "APPROVED" | "DECLINED") => void;
+  approvals?: readonly PendingApprovalInput[];
 }): ReactElement | null {
   const { block, caps, actions } = props;
   switch (block.type) {
@@ -95,7 +189,18 @@ function Block(props: {
         <p role="alert" data-testid="ungated-banner">{String(block.count)} ungated action(s): {str(block.first)}</p>
       ) : null;
     case "ApprovalCard":
-      return <ApprovalCardView block={block} send={props.send} {...(props.confirmDelayMs !== undefined ? { delayMs: props.confirmDelayMs } : {})} />;
+    {
+      const pending = props.approvals?.find((a) => a.proposal_id === str(block.proposal_id));
+      return (
+        <ApprovalCardView
+          block={block}
+          send={props.send}
+          {...(props.confirmDelayMs !== undefined ? { delayMs: props.confirmDelayMs } : {})}
+          {...(props.onAnswered ? { onAnswered: props.onAnswered } : {})}
+          {...(pending ? { view: { ...(pending.action_kind !== undefined ? { action_kind: pending.action_kind } : {}), ...(pending.lines ? { lines: pending.lines } : {}) } } : {})}
+        />
+      );
+    }
     case "Timeline":
       return (
         <ol aria-label="Timeline" data-testid="timeline">
@@ -143,7 +248,7 @@ function Block(props: {
                   <MarkdownText text={str((t.final_message as Rec).text)} />
                 </>
               ) : (
-                <pre>{JSON.stringify(t.csp, null, 2)}</pre>
+                <PresenterCsp csp={t.csp} facts={arr(t.facts)} />
               )}
             </div>
           ))}
@@ -155,7 +260,9 @@ function Block(props: {
           {arr(block.runs).map((r, i) => (
             <div key={i} data-status={str(r.status)}>
               {str(r.command)}: {str(r.status)}
-              <button type="button" data-action="run-check" onClick={() => { actions.runCheck(str(r.command)); }}>Run check</button>
+              {caps.runCheck === true && (
+                <button type="button" data-action="run-check" onClick={() => { actions.runCheck(str(r.command)); }}>Run check</button>
+              )}
             </div>
           ))}
         </section>
@@ -234,12 +341,36 @@ export interface SessionViewProps {
   deskOpen?: { agent_session_id: string; turn_index: number } | null;
   onDeskOpen?: () => void;
   confirmDelayMs?: number;
+  /** Sends `agent.prompt`; without it there is no prompt box. */
+  onPrompt?: (text: string) => void;
+  onAnswered?: (proposalId: string, outcome: "APPROVED" | "DECLINED") => void;
+}
+
+export function PromptBox(props: { disabled: boolean; onPrompt: (text: string) => void }): ReactElement {
+  const [text, setText] = useState("");
+  return (
+    <form
+      data-testid="prompt-box"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const value = text.trim();
+        if (value === "" || props.disabled) return;
+        props.onPrompt(value);
+        setText("");
+      }}
+    >
+      <input aria-label="Prompt" value={text} disabled={props.disabled} maxLength={8000} onChange={(e) => { setText(e.target.value); }} />
+      <button type="submit" data-action="send-prompt" disabled={props.disabled}>Send prompt</button>
+    </form>
+  );
 }
 
 export function SessionView(props: SessionViewProps): ReactElement {
   const { input, caps, actions, deskOpen } = props;
   const [tab, setTab] = useState<"agent" | "summary">("agent");
   const plan = useMemo(() => compileAgentView({ ...input, render_cell: "DEEP_AUDIT_DESKTOP" }), [input]);
+  const status = input.session.status;
+  const ended = TERMINAL_STATUSES.includes(status);
   return (
     <section aria-label="Agent session" data-testid="session-view">
       {deskOpen != null && (
@@ -249,8 +380,11 @@ export function SessionView(props: SessionViewProps): ReactElement {
         </div>
       )}
       <div>
-        <button type="button" data-action="stop" onClick={actions.stop}>Stop</button>
-        <button type="button" data-action="stop-clear" onClick={actions.stopAndClear}>Stop and clear queue</button>
+        {!ended && <button type="button" data-action="stop" onClick={actions.stop}>Stop</button>}
+        {!ended && <button type="button" data-action="stop-clear" onClick={actions.stopAndClear}>Stop and clear queue</button>}
+        {caps.resume === true && actions.resume !== undefined && RESUMABLE_STATUSES.includes(status) && (
+          <button type="button" data-action="resume" onClick={actions.resume}>Resume</button>
+        )}
         {caps.modes && caps.available_modes.length > 0 && (
           <select
             aria-label="Mode"
@@ -268,10 +402,11 @@ export function SessionView(props: SessionViewProps): ReactElement {
         <button type="button" role="tab" aria-selected={tab === "summary"} data-tab="summary" onClick={() => { setTab("summary"); }}>Summary</button>
       </div>
       {tab === "agent" ? (
-        plan.map((b, i) => <Block key={`${b.type}-${String(i)}`} block={b} send={props.send} caps={caps} actions={actions} {...(props.confirmDelayMs !== undefined ? { confirmDelayMs: props.confirmDelayMs } : {})} />)
+        plan.map((b, i) => <Block key={`${b.type}-${String(i)}`} block={b} send={props.send} caps={caps} actions={actions} approvals={input.pending_approvals} {...(props.onAnswered ? { onAnswered: props.onAnswered } : {})} {...(props.confirmDelayMs !== undefined ? { confirmDelayMs: props.confirmDelayMs } : {})} />)
       ) : (
         <SummaryTab sessionId={props.sessionId} fetchJson={props.fetchJson} actions={actions} tz={props.tz ?? "UTC"} />
       )}
+      {props.onPrompt !== undefined && <PromptBox disabled={ended} onPrompt={props.onPrompt} />}
     </section>
   );
 }

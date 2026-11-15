@@ -30,7 +30,8 @@ import androidx.compose.ui.unit.sp
 class SessionActions(
     val onApprove: (String) -> Unit,
     val onDecline: (String) -> Unit,
-    val onPin: (String) -> Unit,
+    /** Null hides Pin for Desk: pinning needs a CSP message_id, which an agent approval does not have. */
+    val onPin: ((String) -> Unit)?,
     val onOpenOnDesk: () -> Unit,
 )
 
@@ -55,7 +56,9 @@ fun GlanceableMobileSession(plan: List<Map<String, Any?>>, actions: SessionActio
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { actions.onApprove(id) }, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) { Text("Approve") }
                 OutlinedButton(onClick = { actions.onDecline(id) }, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) { Text("Decline") }
-                OutlinedButton(onClick = { actions.onPin(id) }, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) { Text("Pin for Desk") }
+                actions.onPin?.let { pin ->
+                    OutlinedButton(onClick = { pin(id) }, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) { Text("Pin for Desk") }
+                }
             }
         }
     }
@@ -98,7 +101,7 @@ private fun DeepBlock(block: Map<String, Any?>, actions: SessionActions) {
             if (tap) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { actions.onApprove(id) }) { Text("Approve") }
                 OutlinedButton(onClick = { actions.onDecline(id) }) { Text("Decline") }
-                OutlinedButton(onClick = { actions.onPin(id) }) { Text("Pin for Desk") }
+                actions.onPin?.let { pin -> OutlinedButton(onClick = { pin(id) }) { Text("Pin for Desk") } }
             }
         }
         "Timeline" -> listOfMaps(block["items"]).forEach { TimelineItem(it) }

@@ -2,7 +2,6 @@ package com.example.capme.wire
 
 import com.example.data.model.Envelope
 import com.example.data.remote.ConnectionStatus
-import com.example.data.remote.VoiceBridgeWebSocket
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -23,7 +22,7 @@ interface WireLink {
     fun send(envelope: Envelope): Boolean
 }
 
-class VoiceBridgeWireLink(private val socket: VoiceBridgeWebSocket) : WireLink {
+class CapmeWireLink(private val socket: CapmeSocket) : WireLink {
     override val incomingRaw: Flow<String> get() = socket.incomingRaw
     override val connected: Flow<Boolean> get() = socket.connectionStatus.map { it == ConnectionStatus.CONNECTED }
     override fun send(envelope: Envelope): Boolean = socket.send(envelope)

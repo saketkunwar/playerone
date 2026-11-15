@@ -114,10 +114,11 @@ describe("project api", () => {
 
 describe("request body", () => {
   it("only sends keys the backend ProjectCreate/ProjectPatch accept", () => {
-    const allowed = ["name", "root", "source_folders", "default_backend", "critical_scopes", "check_commands", "budgets"];
+    const allowed = ["name", "root", "source_folders", "default_backend", "critical_scopes", "check_commands", "budgets", "diff_ignore"];
     const body = toRequestBody(emptyForm());
     expect(Object.keys(body).every((k) => allowed.includes(k))).toBe(true);
     expect("ignore_lists" in body).toBe(false);
+    expect(body["diff_ignore"]).toEqual([]);
   });
 });
 

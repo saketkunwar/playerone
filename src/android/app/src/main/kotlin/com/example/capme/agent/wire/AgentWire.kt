@@ -32,14 +32,16 @@ private fun controlValid(p: Map<String, Any?>): Boolean {
 }
 
 /** Shape check of the agent payloads of Req 6.2 and 6.3. Unknown types pass through. */
-fun agentPayloadValid(type: String, p: Map<String, Any?>): Boolean = when (type) {
+fun agentPayloadValid(type: String, p: Map<String, Any?>, lenient: Boolean = false): Boolean = when (type) {
     "agent.session" -> p["session"] is Map<*, *>
     "agent.event" -> {
         val event = p["event"] as? Map<*, *>
         isStr(p["agent_session_id"]) && isInt(p["seq"], 1) && event != null &&
             isStr(event["kind"]) && event["payload"] is Map<*, *>
     }
-    "agent.facts" -> isStr(p["agent_session_id"]) && isInt(p["turn_index"], 0) && p["facts"] is List<*>
+    // lenient: the backend sends the facts of a turn as an object (rows, files_changed, ...), not a list.
+    "agent.facts" -> isStr(p["agent_session_id"]) && isInt(p["turn_index"], 0) &&
+        (p["facts"] is List<*> || (lenient && p["facts"] is Map<*, *>))
     "desk.open", "desk.open.request" -> isStr(p["agent_session_id"]) && isInt(p["turn_index"], 0)
     "agent.prompt" -> isStr(p["agent_session_id"]) && p["text"] is String &&
         (p["input"] == "TEXT" || p["input"] == "VOICE")
@@ -47,7 +49,7 @@ fun agentPayloadValid(type: String, p: Map<String, Any?>): Boolean = when (type)
     "agent.control" -> controlValid(p)
     // Req 6.4: message_id may be null only for an agent request, which carries agent_session_id.
     "hitl.request" -> (p["agent_session_id"] == null || isStr(p["agent_session_id"])) &&
-        (p["action"] == null || p["action"] is String) &&
+        (p["action"] == null || p["action"] is String || (lenient && p["action"] is Map<*, *>)) &&
         (!p.containsKey("message_id") || p["message_id"] != null || isStr(p["agent_session_id"]))
     "hitl.request.withdrawn" -> isStr(p["proposal_id"])
     else -> true
@@ -74,7 +76,7 @@ fun serializeAgentEnvelope(envelope: AgentWireEnvelope): String {
 }
 
 /** Parse and validate a frame. Throws IllegalArgumentException when it is not a valid envelope. */
-fun parseAgentEnvelope(raw: String): AgentWireEnvelope {
+fun parseAgentEnvelope(raw: String, lenient: Boolean = false): AgentWireEnvelope {
     val data = try {
         anyAdapter.fromJson(raw)
     } catch (e: Exception) {
@@ -91,7 +93,7 @@ fun parseAgentEnvelope(raw: String): AgentWireEnvelope {
     require(payload is Map<*, *> && payload.keys.all { it is String }) { "invalid payload" }
     @Suppress("UNCHECKED_CAST")
     val body = normalize(payload) as Map<String, Any?>
-    require(agentPayloadValid(type as String, body)) { "invalid $type payload" }
+    require(agentPayloadValid(type as String, body, lenient)) { "invalid $type payload" }
     return AgentWireEnvelope(
         v = (data["v"] as Number).toInt(),
         id = id as String,
@@ -167,4 +169,41 @@ class AgentEventApplier(
         }
         onEvent(envelope)
     }
+}
+
+/** Builders for the messages a session screen sends (Req 6.3, 16.3). */
+object AgentCommands {
+    fun prompt(sessionId: String, text: String, id: String = UUID.randomUUID().toString()): AgentWireEnvelope =
+        AgentWireEnvelope(1, id, "agent.prompt", mapOf("agent_session_id" to sessionId, "text" to text, "input" to "TEXT"))
+
+    /** `hitl.answer`: a tap is surface TAP, confirmation step 1 (the backend refuses TAP for HIGH_CRITICAL with a notice). */
+    fun answer(proposalId: String, approve: Boolean, id: String = UUID.randomUUID().toString()): AgentWireEnvelope =
+        AgentWireEnvelope(
+            1,
+            id,
+            "hitl.answer",
+            mapOf(
+                "proposal_id" to proposalId,
+                "decision" to if (approve) "APPROVE" else "DECLINE",
+                "surface" to "TAP",
+                "confirmation_step" to 1,
+            ),
+        )
+
+    /** `agent.control` cancel: stops the running turn. */
+    fun cancel(sessionId: String, id: String = UUID.randomUUID().toString()): AgentWireEnvelope =
+        AgentWireEnvelope(
+            1,
+            id,
+            "agent.control",
+            mapOf("action" to "cancel", "agent_session_id" to sessionId, "project_id" to null, "mode" to null),
+        )
+
+    fun setMode(sessionId: String, mode: String, id: String = UUID.randomUUID().toString()): AgentWireEnvelope =
+        AgentWireEnvelope(
+            1,
+            id,
+            "agent.control",
+            mapOf("action" to "set_mode", "agent_session_id" to sessionId, "project_id" to null, "mode" to mode),
+        )
 }

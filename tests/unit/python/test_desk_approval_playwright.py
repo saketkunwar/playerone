@@ -288,6 +288,7 @@ def _desk_page(browser: Browser, server: Server) -> Page:
     page = ctx.new_page()
     page.goto(f"{server.base}/#token={TOKEN}")
     expect(page.get_by_test_id("status")).to_have_text("Connected", timeout=15000)
+    page.locator('[data-nav="chat"]').click()  # the text slice is the chat page since Wave 4
     return page
 
 

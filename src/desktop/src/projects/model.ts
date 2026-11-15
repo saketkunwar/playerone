@@ -16,7 +16,7 @@ export interface Project {
   critical_scopes: string[];
   check_commands: string[];
   budgets: Record<string, number>;
-  ignore_lists: string[];
+  diff_ignore: string[];
   archived: boolean;
 }
 
@@ -89,7 +89,7 @@ export function parseProject(raw: unknown): Project | null {
     critical_scopes: strList(raw.critical_scopes),
     check_commands: strList(raw.check_commands),
     budgets,
-    ignore_lists: strList(raw.ignore_lists),
+    diff_ignore: strList(raw.diff_ignore),
     archived: raw.archived === true,
   };
 }
@@ -103,7 +103,7 @@ export interface ProjectForm {
   critical_scopes: string;
   check_commands: string;
   budgets: string;
-  ignore_lists: string;
+  diff_ignore: string;
 }
 
 export function emptyForm(): ProjectForm {
@@ -115,7 +115,7 @@ export function emptyForm(): ProjectForm {
     critical_scopes: "",
     check_commands: "",
     budgets: "",
-    ignore_lists: "",
+    diff_ignore: "",
   };
 }
 
@@ -130,7 +130,7 @@ export function formFromProject(p: Project): ProjectForm {
     budgets: Object.entries(p.budgets)
       .map(([k, v]) => `${k}=${String(v)}`)
       .join("\n"),
-    ignore_lists: p.ignore_lists.join("\n"),
+    diff_ignore: p.diff_ignore.join("\n"),
   };
 }
 
@@ -178,6 +178,7 @@ export function toRequestBody(form: ProjectForm): Record<string, unknown> {
     critical_scopes: lines(form.critical_scopes),
     check_commands: lines(form.check_commands),
     budgets: parseBudgets(form.budgets).budgets,
+    diff_ignore: lines(form.diff_ignore),
   };
 }
 

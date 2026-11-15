@@ -35,3 +35,34 @@ export function pinRequest(messageId: string): Record<string, unknown> {
 export function resolveRequest(entryId: string): Record<string, unknown> {
   return { entry_id: entryId };
 }
+
+export interface HitlDeclinePayload extends Record<string, unknown> {
+  proposal_id: string;
+  decision: "DECLINE";
+  surface: "TAP";
+  confirmation_step: 1;
+}
+
+/** Decline control of an approval card: TAP, confirmation_step 1 (a decline needs no second step). */
+export function declineAnswer(proposalId: string): HitlDeclinePayload {
+  return { proposal_id: proposalId, decision: "DECLINE", surface: "TAP", confirmation_step: 1 };
+}
+
+/** Wire payload of `agent.prompt` (backend `AgentPrompt`). */
+export function promptRequest(agentSessionId: string, text: string): Record<string, unknown> {
+  return { agent_session_id: agentSessionId, text, input: "TEXT" };
+}
+
+/** Wire payload of `agent.control` for an existing session. */
+export function controlRequest(
+  action: "cancel" | "cancel_and_clear" | "set_mode" | "resume" | "close",
+  agentSessionId: string,
+  mode?: string,
+): Record<string, unknown> {
+  return { action, agent_session_id: agentSessionId, project_id: null, backend: null, mode: mode ?? null };
+}
+
+/** Wire payload of `agent.control` that starts a session in a Project. */
+export function startRequest(projectId: string, backend: string | null = null): Record<string, unknown> {
+  return { action: "start", agent_session_id: null, project_id: projectId, backend, mode: null };
+}

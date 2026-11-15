@@ -27,6 +27,7 @@ from fastapi import FastAPI, WebSocket
 from fastapi.staticfiles import StaticFiles
 from starlette.types import ASGIApp
 
+from capme.agent.rest import build_agent_rest_router
 from capme.agent.gateway import AgentGateway
 from capme.agent.projects import Host, ProjectService, ProjectStore, build_projects_router
 from capme.agent.recovery import RecoveryService, graceful_shutdown
@@ -37,7 +38,7 @@ from capme.bridge.journal import Journal
 from capme.bridge.server import CapmeBridge
 from capme.ledger.ledger import ContinuityLedger
 from capme.ledger.wiring import attach_ledger_to_bridge
-from capme.config import ConfigError, Settings, load_settings
+from capme.config import ConfigError, FrontendConfig, Settings, load_frontend_config, load_settings
 from capme.llm.provider import LLMProvider, get_provider
 from capme.rest import build_rest_router
 from capme.security.auth import WS_SUBPROTOCOL_PREFIX, BearerAuthMiddleware
@@ -76,6 +77,14 @@ def _chosen_subprotocol(ws: WebSocket) -> str | None:
     return None
 
 
+def _frontend_from(path: Path) -> FrontendConfig:
+    try:
+        return load_frontend_config(path)
+    except ConfigError:
+        log.warning("invalid frontend config %s; using defaults", path, exc_info=True)
+        return FrontendConfig()
+
+
 def build_app(
     settings: Settings | None = None,
     *,
@@ -87,13 +96,16 @@ def build_app(
     source_store: LocalFileSourceStore | None = None,
     agent_gateway: AgentGateway | None = None,
     agent_enabled: bool = False,
+    frontend: FrontendConfig | None = None,
 ) -> AppParts:
     """Build the app. ``tick_interval_s=None`` disables the background maintenance loop.
 
     ``agent_gateway`` is a gateway built by the caller: the lifespan runs the startup sweep and
     the graceful shutdown for it. ``agent_enabled`` builds the whole agent stack in the lifespan
     instead (capme.agent.stack): gateway, Permission_Bridge, Budget_Guard, Recovery and the
-    engine gate wiring. ``create_app`` turns it on.
+    engine gate wiring. ``create_app`` turns it on. ``frontend`` holds the ``[agent]`` and
+    ``[budgets]`` sections; without it they are read from ``config/capme.toml`` next to ``data/``
+    (defaults when the file is missing or invalid).
     """
     cfg = settings if settings is not None else load_settings()
     sessions = SessionManager(idle_s=cfg.session_idle_s, clock=clock)
@@ -148,6 +160,7 @@ def build_app(
             if gateway is None:
                 assert desk is not None
                 data_dir = Path(l3_path).resolve().parent
+                fe = frontend if frontend is not None else _frontend_from(data_dir.parent / "config" / "capme.toml")
                 stack = await build_agent_stack(
                     l3=recovery_db,
                     bridge=bridge,
@@ -161,6 +174,17 @@ def build_app(
                         secrets_file=Path(cfg.secrets_file).expanduser().resolve(),
                     ),
                     data_dir=data_dir,
+                    presenter_provider=llm,
+                    presenter_setting=fe.agent.presenter,
+                    kiro_bin=fe.agent.kiro_bin,
+                    budgets={
+                        key: float(value)
+                        for key, value in (
+                            ("kiro_credits_per_day", fe.budgets.kiro_credits_per_day),
+                            ("muse_tokens_per_day", fe.budgets.muse_tokens_per_day),
+                        )
+                        if value != "unlimited"
+                    },
                 )
                 agent_stack.append(stack)
                 _.state.agent_stack = stack
@@ -196,6 +220,9 @@ def build_app(
     app = FastAPI(title="CAPME", lifespan=lifespan)
     app.include_router(build_rest_router(bridge))
     app.include_router(build_projects_router(project_service))
+    app.include_router(
+        build_agent_rest_router(lambda: agent_stack[0] if agent_stack else None)
+    )
 
     @app.websocket("/ws")
     async def ws_endpoint(
@@ -247,6 +274,7 @@ def create_app(
     static_dir: str | Path | None = None,
     source_store: LocalFileSourceStore | None = None,
     agent_enabled: bool = True,
+    frontend: FrontendConfig | None = None,
 ) -> ASGIApp:
     """uvicorn factory entry point (``capme.app:create_app``). The agent stack is on by default."""
     return build_app(
@@ -258,4 +286,5 @@ def create_app(
         static_dir=static_dir,
         source_store=source_store,
         agent_enabled=agent_enabled,
+        frontend=frontend,
     ).asgi

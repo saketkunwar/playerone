@@ -107,6 +107,15 @@ class BudgetGuard:
         # Whole numbers stay ints; fractional Kiro credits (for example 0.078) are kept.
         return int(total) if float(total).is_integer() else float(total)
 
+    def usage_today(self, project_id: str, budget_key: str) -> int | float:
+        """Usage of one budget key (for example ``kiro_credits_per_day``) for the local date."""
+        metrics = tuple(m for m, k in _BUDGET_OF.items() if k == budget_key)
+        return self.usage(project_id, self._clock(), metrics) if metrics else 0
+
+    def limit_for(self, budget_key: str, project: Any = None) -> float | None:
+        """The configured limit of a budget key, or None when none is set."""
+        return self._limit(budget_key, project)
+
     def record_usage(
         self,
         project_id: str,

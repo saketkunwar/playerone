@@ -1,0 +1,1 @@
+{"language": "python", "oracle_name": "test_kinetic_milestones_follow_a21", "property_id": 0, "examples_tried": 60, "shrink_steps": 0, "counterexample": null, "seed": "776766704", "wall_clock_ms": 578, "outcome": "PASSED"}

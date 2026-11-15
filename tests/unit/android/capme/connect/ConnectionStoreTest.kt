@@ -34,6 +34,15 @@ class ConnectionStoreTest : FunSpec({
         val c = AesGcmTokenCipher({ key })
         c.encrypt("a") shouldNotBe c.encrypt("a")
     }
+    test("encrypt uses a cipher-generated 12-byte IV; IVs differ and the format is iv+ciphertext+tag") {
+        val key = newKey()
+        val c = AesGcmTokenCipher({ key })
+        val a = java.util.Base64.getDecoder().decode(c.encrypt("token"))
+        val b = java.util.Base64.getDecoder().decode(c.encrypt("token"))
+        a.size shouldBe 12 + "token".length + 16
+        a.copyOfRange(0, 12).toList() shouldNotBe b.copyOfRange(0, 12).toList()
+        c.decrypt(java.util.Base64.getEncoder().encodeToString(a)) shouldBe "token"
+    }
     test("tampered ciphertext or a different key decrypts to null") {
         val kv = MemKv()
         val key = newKey()

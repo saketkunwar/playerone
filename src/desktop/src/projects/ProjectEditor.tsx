@@ -85,6 +85,10 @@ export function ProjectEditor({ form, projectId, error, onChange, onSave, onCanc
         Budgets (name=number, one per line)
         <textarea value={form.budgets} onChange={(e) => { set("budgets", e.target.value); }} />
       </label>
+      <label>
+        Diff ignore patterns (one per line)
+        <textarea value={form.diff_ignore} onChange={(e) => { set("diff_ignore", e.target.value); }} />
+      </label>
       {problems.length > 0 && (
         <ul role="alert" data-testid="form-problems">
           {problems.map((p) => (

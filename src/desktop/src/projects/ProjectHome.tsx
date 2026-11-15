@@ -8,6 +8,10 @@ export interface ProjectHomeProps {
   onArchive: (projectId: string) => void;
   onUnarchive: (projectId: string) => void;
   onOpenSession: (agentSessionId: string) => void;
+  /** Optional controls; a button is shown only when its handler is given. */
+  onStartSession?: (projectId: string) => void;
+  onSources?: (projectId: string) => void;
+  onBudget?: (projectId: string) => void;
 }
 
 export function ProjectHome(props: ProjectHomeProps): ReactElement {
@@ -31,6 +35,21 @@ export function ProjectHome(props: ProjectHomeProps): ReactElement {
             <button type="button" data-action="edit" onClick={() => { props.onEdit(project.project_id); }}>
               Edit
             </button>
+            {!project.archived && props.onStartSession && (
+              <button type="button" data-action="start-session" onClick={() => { props.onStartSession?.(project.project_id); }}>
+                Start session
+              </button>
+            )}
+            {props.onSources && (
+              <button type="button" data-action="sources" onClick={() => { props.onSources?.(project.project_id); }}>
+                Sources
+              </button>
+            )}
+            {props.onBudget && (
+              <button type="button" data-action="budget" onClick={() => { props.onBudget?.(project.project_id); }}>
+                Budgets
+              </button>
+            )}
             {project.archived ? (
               <button type="button" data-action="unarchive" onClick={() => { props.onUnarchive(project.project_id); }}>
                 Unarchive

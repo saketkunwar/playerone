@@ -18,12 +18,13 @@ import com.example.capme.mode.ScreenStateSource
 import com.example.capme.mode.SingleThreadModeScheduler
 import com.example.capme.mode.WireModeStateSender
 import com.example.capme.wire.MemoryWireStore
-import com.example.capme.wire.VoiceBridgeWireLink
+import com.example.capme.wire.CapmeSocket
+import com.example.capme.wire.CapmeWireLink
+import com.example.capme.wire.ClientId
 import com.example.capme.wire.WireLink
 import com.example.capme.wire.WireSession
 import com.example.capme.wire.WireStore
 import com.example.data.model.Envelope
-import com.example.data.remote.VoiceBridgeWebSocket
 import com.example.voice.BridgeRtcClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -47,8 +48,8 @@ interface WireConnector {
     fun disconnect()
 }
 
-class VoiceBridgeWireConnector(private val socket: VoiceBridgeWebSocket) : WireConnector {
-    override fun connect(baseUrl: String, token: String) = socket.connect(baseUrl, token, "android", "CAPME")
+class CapmeWireConnector(private val socket: CapmeSocket) : WireConnector {
+    override fun connect(baseUrl: String, token: String) = socket.connect(baseUrl, token)
     override fun disconnect() = socket.disconnect()
 }
 
@@ -131,11 +132,11 @@ class CapmeCallSession(
             store: WireStore = MemoryWireStore(),
             now: () -> Long = { System.currentTimeMillis() },
         ): CapmeCallSession {
-            val socket = VoiceBridgeWebSocket(scope, autoAck = false)
-            val link = VoiceBridgeWireLink(socket)
+            val socket = CapmeSocket(scope, ClientId.get(context), autoAck = false)
+            val link = CapmeWireLink(socket)
             return assemble(
                 voice = BridgeRtcVoiceJoiner(BridgeRtcClient(context, scope)),
-                connector = VoiceBridgeWireConnector(socket),
+                connector = CapmeWireConnector(socket),
                 link = link,
                 store = store,
                 onEnvelope = onEnvelope,

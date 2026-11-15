@@ -102,6 +102,9 @@ class Project(BaseModel):
     trusted_tools: tuple[str, ...] = ()
     critical_scopes: tuple[str, ...] = ()
     check_commands: tuple[str, ...] = ()
+    #: Work_Diff paths matched by these fnmatch patterns are not reported as ungated. The
+    #: matcher is ``_matches_any`` in ``agent/ungated.py`` (``fnmatchcase`` on the path).
+    diff_ignore: tuple[str, ...] = ()
     budgets: Mapping[str, float] = Field(default_factory=dict)
     archived: bool = False
     created_at: int
@@ -129,6 +132,7 @@ class Project(BaseModel):
 
 
 Name = Annotated[str, StringConstraints(min_length=1, max_length=80)]
+IgnoreEntry = Annotated[str, StringConstraints(min_length=1, max_length=200)]
 
 
 class ProjectCreate(BaseModel):
@@ -144,6 +148,7 @@ class ProjectCreate(BaseModel):
     trusted_tools: list[str] = []
     critical_scopes: list[str] = []
     check_commands: list[str] = []
+    diff_ignore: list[IgnoreEntry] = []
     budgets: dict[str, float] = {}
     autonomy: Autonomy = "ASK"
     routine_commands: list[str] = []
@@ -171,6 +176,7 @@ class ProjectPatch(BaseModel):
     trusted_tools: list[str] | None = None
     critical_scopes: list[str] | None = None
     check_commands: list[str] | None = None
+    diff_ignore: list[IgnoreEntry] | None = None
     budgets: dict[str, float] | None = None
     autonomy: Autonomy | None = None
     routine_commands: list[str] | None = None
@@ -315,6 +321,7 @@ _CONFIG_KEYS = (
     "trusted_tools",
     "critical_scopes",
     "check_commands",
+    "diff_ignore",
     "budgets",
     "autonomy",
     "routine_commands",

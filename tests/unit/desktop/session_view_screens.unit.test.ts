@@ -15,7 +15,7 @@ import type { AgentViewInput, SessionActions, SessionCapabilities } from "../../
 const actions = (): SessionActions => ({
   stop: vi.fn(), stopAndClear: vi.fn(), setMode: vi.fn(), runCheck: vi.fn(), compact: vi.fn(), openTurn: vi.fn(),
 });
-const caps: SessionCapabilities = { usage: true, modes: true, available_modes: ["kiro_default", "kiro_planner"], compaction: true };
+const caps: SessionCapabilities = { usage: true, modes: true, available_modes: ["kiro_default", "kiro_planner"], compaction: true, runCheck: true, resume: true };
 
 function input(over: Partial<AgentViewInput> = {}): AgentViewInput {
   return {
@@ -93,6 +93,56 @@ describe("session view", () => {
     expect(html).not.toContain('data-testid="mode-picker"');
     expect(html).not.toContain('data-testid="usage"');
     expect(html).not.toContain('data-action="compact"');
+  });
+
+  it("hides Run check unless the wire has a run-check message (Req 2.8)", () => {
+    expect(render({ caps: { ...caps, runCheck: false } })).not.toContain('data-action="run-check"');
+  });
+
+  it("offers Resume only for an advertised, resumable session and hides Stop for a closed one", () => {
+    const interrupted = input({ session: { status: "INTERRUPTED" } });
+    const a = { ...actions(), resume: vi.fn() };
+    expect(render({ input: interrupted, actions: a })).toContain('data-action="resume"');
+    expect(render({ input: interrupted, actions: a, caps: { ...caps, resume: false } })).not.toContain('data-action="resume"');
+    const closed = render({ input: input({ session: { status: "CLOSED" } }), onPrompt: vi.fn() });
+    expect(closed).not.toContain('data-action="stop"');
+    expect(closed).toMatch(/data-action="send-prompt"[^>]*disabled/);
+  });
+
+  it("shows a prompt box only when a handler is given", () => {
+    expect(render()).not.toContain('data-testid="prompt-box"');
+    expect(render({ onPrompt: vi.fn() })).toContain('data-testid="prompt-box"');
+  });
+
+  it("shows Decline on every approval card and Approve for a TAP-only card", () => {
+    expect(render()).toContain('data-action="decline"');
+    const tap = renderToStaticMarkup(createElement(ApprovalCardView, { block: { type: "ApprovalCard", proposal_id: "p", summary: "s", allowed_surfaces: ["TAP"], files: [] }, send: () => Promise.resolve() }));
+    expect(tap).toContain('data-action="approve"');
+    expect(tap).toContain('data-action="decline"');
+  });
+
+  it("shows the action lines of a command approval, not only file diffs (Req 9.12)", () => {
+    const html = renderToStaticMarkup(createElement(ApprovalCardView, {
+      block: { type: "ApprovalCard", proposal_id: "p", summary: "run", allowed_surfaces: ["DESKTOP_DIFF"], files: [] },
+      send: () => Promise.resolve(),
+      view: { action_kind: "COMMAND_EXEC", lines: ["command: rm -rf x", "cwd: /tmp"] },
+    }));
+    expect(html).toContain("COMMAND_EXEC");
+    expect(html).toContain("command: rm -rf x");
+    expect(html).toContain("cwd: /tmp");
+  });
+
+  it("renders a verified Presenter CSP through the engine compiler, not as JSON", () => {
+    const csp = {
+      csp_version: "1.0.0", message_id: "m1", provenance_ledger: [],
+      epistemic_summary: { earcon_cue: null, dominant_derivation: "DIRECT_EXTRACTION", has_unresolved_conflict: false },
+      spoken_projection: { bluf_headline: "All good here", voice_options_prompt: "", grammar_triggers: [] },
+    };
+    const html = render({ input: input({ csp_by_turn: { t1: { system_error: false, bluf_headline: "All good here", csp } } }) });
+    expect(html).toContain('data-testid="csp-render"');
+    expect(html).toContain('data-cell="DEEP_AUDIT_DESKTOP"');
+    expect(html).toContain("All good here");
+    expect(html).not.toContain("epistemic_summary");
   });
 
   it("offers compaction only when advertised", () => {

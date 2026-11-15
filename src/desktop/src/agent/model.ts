@@ -53,6 +53,9 @@ export interface PendingApprovalInput {
   summary: string;
   allowed_surfaces: AgentSurface[];
   files: ApprovalFileInput[];
+  /** Approval view of an action that is not a file write (Req 9.12): kind and the lines to show. */
+  action_kind?: string;
+  lines?: string[];
 }
 
 export interface FactRowInput {

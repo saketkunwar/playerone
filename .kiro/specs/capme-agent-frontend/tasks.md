@@ -586,12 +586,12 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 10.4, 12.4, 18.2, 18.3_
 
-- [ ] 27. Android_App agent screens
+- [x] 27. Android_App agent screens
   - Amended 2026-11-13 (user-approved): task 27.1 adds the connect screen first (Req 16.5–16.8), so the phone or a tablet can reach the backend; the former 27.1 and 27.2 are now 27.2 and 27.3.
   - _Tier: 1_
   - _Requirements: 14.3, 14.4, 16.3, 16.5_
 
-  - [ ] 27.1 Connect screen and stored connection (component A13)
+  - [x] 27.1 Connect screen and stored connection (component A13)
     - `com.example.capme.connect` per the "Android connection setup" paragraph of design A13: connect screen (backend `https://` address, masked token, "Test connection" with CONNECTED, UNREACHABLE, TLS_FAILED, TOKEN_REJECTED, NOT_CAPME), `ConnectionStore` with the token encrypted under an Android Keystore AES-GCM key and excluded from backup, settings entry to change or delete; wire the stored values into `CapmeCallSession.start`; replace the `MainActivity` stub's start-up with "connect screen if no stored connection, else the Project list"; unit tests for the result mapping and the store (Keystore behind an interface); one manual run on the USB phone against the backend over Tailscale
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
@@ -639,7 +639,7 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 15.1, 15.3, 15.4_
 
-- [ ] 29. Checkpoint: Wave 4
+- [x] 29. Checkpoint: Wave 4
   - Run all gates and tests for the wave, including the Desktop and Android builds; open the Summary tab of a fake-agent session and check every tile and row against that session's Turn_Facts; one manual pass on the USB phone (glance view, approval tap, earcons); ask the user if questions arise.
   - _Tier: 0_
   - _Model: Builder (Claude Sonnet 5.5)_

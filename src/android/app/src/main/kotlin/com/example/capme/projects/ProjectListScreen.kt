@@ -31,13 +31,31 @@ fun ProjectListScreen(
     onStart: (ProjectSummary, BackendChoice) -> Unit,
     onOpen: (String) -> Unit,
     onSettings: () -> Unit,
+    link: LinkState = LinkState.Connected,
+    onRetry: () -> Unit = {},
+    /** A refusal or error the backend sent (for example AGENT_START_FAILED), shown until dismissed. */
+    notice: String? = null,
+    onDismissNotice: () -> Unit = {},
     openSessionId: (ProjectSummary) -> String? = { null },
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Projects")
-        if (projects == null) Text("Loading Projects...")
-        else if (projects.isEmpty()) Text("No Projects. Create one on the desktop.")
+        when (link) {
+            LinkState.Connecting -> if (projects == null) Text("Connecting...")
+            LinkState.Connected -> Unit
+            is LinkState.Failed -> {
+                Text("Connection failed: ${link.reason}")
+                Button(onClick = onRetry) { Text("Retry") }
+            }
+        }
+        if (notice != null) {
+            Text(notice)
+            OutlinedButton(onClick = onDismissNotice) { Text("Dismiss") }
+        }
+        if (projects == null) {
+            if (link == LinkState.Connected) Text("Loading Projects...")
+        } else if (projects.isEmpty()) Text("No Projects. Create one on the desktop.")
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(projects.orEmpty(), key = { it.projectId }) { project ->
                 ProjectRow(project, onStart, onOpen, openSessionId(project))

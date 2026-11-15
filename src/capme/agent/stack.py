@@ -37,6 +37,9 @@ from capme.agent.permission import (
     approval_view,
 )
 from capme.agent.projects import HostPaths, Project, ProjectStore
+from capme.agent.presenter_run import PresenterRunner
+from capme.agent.session_state import L3SessionStore, store_event
+from capme.agent.wire import AgentWire
 from capme.agent.recovery import RecoveryService, crash_handler_for
 from capme.agent import ungated as ung
 from capme.bridge.events import HitlRequest, Notice
@@ -50,6 +53,7 @@ from capme.hitl.risk import RiskClassification, classify_risk
 from capme.hitl.scopes import CriticalScope
 from capme.ledger.ledger import ContinuityLedger, LedgerStatus
 from capme.ledger.ledger import DeferReason as LedgerDeferReason
+from capme.llm.provider import LLMProvider
 from capme.memory.l3 import L3Store
 from capme.memory.l4 import L4Store
 from capme.sources.store import LocalFileSourceStore
@@ -299,6 +303,10 @@ class AgentStack:
     budget: BudgetGuard
     proposal_gate: EngineProposalGate
     ungated: UngatedPort
+    wire: AgentWire
+    projects: ProjectStore
+    l3: L3Store
+    sources_for: Callable[[Any], LocalFileSourceStore]
     _closers: list[Callable[[], Any]] = field(default_factory=list)
     _tasks: set[asyncio.Task[None]] = field(default_factory=set)
 
@@ -307,6 +315,7 @@ class AgentStack:
         await self.permission_bridge.tick()
 
     async def aclose(self) -> None:
+        await self.wire.aclose()
         await self.proposal_gate.aclose()
         for task in list(self._tasks):
             task.cancel()
@@ -338,6 +347,8 @@ async def build_agent_stack(
     classify: Callable[[HitlProposal, Sequence[CriticalScope]], Any] | None = None,
     turn_sources: Callable[[Any], LocalFileSourceStore] | None = None,
     clock: Callable[[], float] = time.monotonic,
+    presenter_provider: LLMProvider | None = None,
+    presenter_setting: str = "always",
 ) -> AgentStack:
     """Create the gateway and connect the Wave 3 components to it. Starts no child process."""
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -411,10 +422,16 @@ async def build_agent_stack(
 
     gateway = AgentGateway(
         backend,
+        store=L3SessionStore(l3),
         turn_db=l3,
         turn_sources=turn_sources,
         orchestrator=orchestrator,
     )
+
+    async def persist_event(event: Any) -> None:
+        await store_event(l3, event)
+
+    gateway.event_persist = persist_event
 
     async def ledger_set(proposal_id: str, status: str) -> None:
         pid = UUID(proposal_id)
@@ -445,6 +462,26 @@ async def build_agent_stack(
     orchestrator.bridge = permission_bridge
     desk.register_executor(AGENT_PREFIX, AgentPermissionExecutor(permission_bridge))
     gateway.set_crash_handler(crash_handler_for(permission_bridge))
+    presenter = (
+        PresenterRunner(
+            provider=presenter_provider,
+            bridge=bridge,
+            sources_for=turn_sources,
+            budget=budget,
+            setting=presenter_setting,
+        )
+        if presenter_provider is not None
+        else None
+    )
+    wire = AgentWire(
+        bridge=bridge,
+        gateway=gateway,
+        projects=projects,
+        l3=l3,
+        sources_for=turn_sources,
+        presenter=presenter,
+    )
+    wire.install(desk, orchestrator)
     return AgentStack(
         gateway=gateway,
         orchestrator=orchestrator,
@@ -453,6 +490,10 @@ async def build_agent_stack(
         budget=budget,
         proposal_gate=proposal_gate,
         ungated=ungated_port,
+        wire=wire,
+        projects=projects,
+        l3=l3,
+        sources_for=turn_sources,
         _closers=closers,
         _tasks=stack_tasks,
     )

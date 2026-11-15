@@ -138,6 +138,10 @@ class TurnGuard:
     usage: dict[str, Any] = field(default_factory=dict)
     watcher: asyncio.Task[None] | None = None
     limit_hit: bool = False
+    #: Set by ``_detect`` for the turn-end hook: the Work_Diff entries and the Ungated records.
+    work_diff: list[dict[str, str]] = field(default_factory=list)
+    work_diff_available: bool = False
+    ungated: list[Any] = field(default_factory=list)
 
 
 class _TurnPolicy:
@@ -264,6 +268,10 @@ class AgentOrchestrator:
         self._work_diff = work_diff
         self.bridge: PermissionBridge | None = None
         self.gateway: Any = None
+        #: Awaited at turn end after the Work_Diff and ungated detection: ``(runtime, guard, stop)``.
+        self.turn_hook: Callable[[Any, TurnGuard, str], Awaitable[None]] | None = None
+        #: Awaited once the turn's record is stored: ``(runtime, turn_index)``.
+        self.stored_hook: Callable[[Any, int], Awaitable[None]] | None = None
 
     # ------------------------------------------------------------------ notices
 
@@ -581,6 +589,11 @@ class AgentOrchestrator:
             log.exception("ungated detection failed for %s", runtime.record.agent_session_id)
             await self.notice(runtime, "UNGATED_CHECK_FAILED", TEXT_UNGATED_CHECK_FAILED)
         self._feed_usage(guard)
+        if self.turn_hook is not None:
+            try:
+                await self.turn_hook(runtime, guard, stop)
+            except Exception:
+                log.exception("turn hook failed for %s", runtime.record.agent_session_id)
         if stop not in ("BACKEND_CRASHED", "BACKEND_ERROR"):
             notice = ung.turn_end_notice(
                 autonomy=_autonomy(guard.project),
@@ -592,6 +605,15 @@ class AgentOrchestrator:
                 text = TEXT_RUN_NEEDS_YOU if notice["code"] == ung.RUN_NEEDS_YOU else TEXT_RUN_FINISHED
                 await self.notice(runtime, notice["code"], text)
 
+    async def turn_stored(self, runtime: Any, turn_index: int) -> None:
+        """The turn's record is in L3 and registered as a source."""
+        if self.stored_hook is None:
+            return
+        try:
+            await self.stored_hook(runtime, turn_index)
+        except Exception:
+            log.exception("stored hook failed for %s", runtime.record.agent_session_id)
+
     async def _detect(self, runtime: Any, guard: TurnGuard) -> None:
         project = guard.project
         root = Path(project.root)
@@ -600,6 +622,8 @@ class AgentOrchestrator:
             diff = await asyncio.to_thread(compute_work_diff, guard.snapshot)
             if diff.available:
                 work_diff = [{"path": c.path, "change": c.kind} for c in diff.changes]
+            guard.work_diff_available = bool(diff.available)
+            guard.work_diff = work_diff
         calls: list[dict[str, Any]] = []
         for call in guard.tool_calls.values():
             final = dict(call)
@@ -618,6 +642,7 @@ class AgentOrchestrator:
             project=project_view(project),
             policy=policy,
         )
+        guard.ungated = list(result.ungated)
         recorder = getattr(self.gateway, "_recorder", None)
         if recorder is not None and result.classifications:
             recorder.record_classifications(

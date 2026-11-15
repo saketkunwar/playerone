@@ -21,7 +21,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any, Literal, Protocol, runtime_checkable
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from capme.bridge.envelope import (
     PROTOCOL_VERSION,
@@ -85,11 +85,24 @@ class CapmeBridge:
         self._connections: dict[UUID, ClientConnection] = {}
         self._locks: dict[UUID, asyncio.Lock] = {}
         self._handlers: dict[type[Any], Handler] = {}
+        self._extra_models: dict[str, type[Any]] = {}
+        #: Awaited after a connection was forgotten (for example to drop its subscriptions).
+        self.disconnect_hooks: list[Callable[[ClientConnection], Awaitable[None]]] = []
         #: Awaited after a client has connected and its journal replay (for example ledger hydration).
         self.connect_hooks: list[Callable[[ClientConnection], Awaitable[None]]] = []
 
-    def register(self, payload_type: type[Any], handler: Handler) -> None:
+    def register(
+        self, payload_type: type[Any], handler: Handler, event_type: str | None = None
+    ) -> None:
+        """Register the handler for ``payload_type``.
+
+        With ``event_type`` the bridge also accepts that envelope type as inbound and parses its
+        payload with ``payload_type``. ``EVENT_MODELS`` and ``INBOUND_TYPES`` stay unchanged;
+        agent types are added this way because ``events`` cannot import ``agent_events``.
+        """
         self._handlers[payload_type] = handler
+        if event_type is not None:
+            self._extra_models[event_type] = payload_type
 
     def _lock(self, client_id: UUID) -> asyncio.Lock:
         return self._locks.setdefault(client_id, asyncio.Lock())
@@ -173,6 +186,11 @@ class CapmeBridge:
         del self._connections[conn.client_id]
         if self.sessions is not None:
             self.sessions.leave(conn.session_id, conn.client_id)
+        for hook in self.disconnect_hooks:
+            try:
+                await hook(conn)
+            except Exception:
+                log.exception("disconnect hook failed for client %s", conn.client_id)
 
     async def tick(self) -> None:
         """Maintenance: end idle sessions, run deferred Mode_Detector re-evaluations (Req 5.12)."""
@@ -262,6 +280,13 @@ class CapmeBridge:
         await self.journal.mark_processed(env.id, conn.client_id)
         if env.v != PROTOCOL_VERSION:
             await self._notice(conn, "PROTOCOL_VERSION_MISMATCH")
+            return
+        extra = self._extra_models.get(env.type)
+        if extra is not None:
+            try:
+                await self.dispatch(conn, extra.model_validate(env.payload))
+            except ValidationError:
+                await self._notice(conn, "INVALID_PAYLOAD")
             return
         if env.type not in INBOUND_TYPES:
             return

@@ -76,8 +76,13 @@ def available_memory_bytes() -> int:
 class _FanoutSink:
     """Default sink: assigns ``seq`` and delivers to the session's subscribers."""
 
-    def __init__(self, runtime: SessionRuntime) -> None:
+    def __init__(
+        self,
+        runtime: SessionRuntime,
+        persist: Callable[[AgentEvent], Awaitable[None]] | None = None,
+    ) -> None:
         self._runtime = runtime
+        self._persist = persist
 
     async def emit(
         self, turn_index: int, kind: AgentEventKind, payload: dict[str, Any], received_at: int
@@ -92,6 +97,11 @@ class _FanoutSink:
             kind=kind,
             payload=payload,
         )
+        if self._persist is not None:  # stored before delivery, so a replay never misses a live event
+            try:
+                await self._persist(event)
+            except Exception:
+                log.exception("could not store agent event %s of %s", event.seq, event.agent_session_id)
         for subscriber in list(rt.subscribers):
             with contextlib.suppress(Exception):
                 await subscriber(event)
@@ -199,6 +209,8 @@ class AgentGateway:
         self._orch = orchestrator
         if orchestrator is not None:
             orchestrator.gateway = self
+        #: Stores each event before it is delivered (``agent_events``); set by the stack.
+        self.event_persist: Callable[[AgentEvent], Awaitable[None]] | None = None
         self._perm_tasks: dict[str, set[asyncio.Task[None]]] = {}
         self._live = 0
         self._runtimes: dict[str, SessionRuntime] = {}
@@ -222,6 +234,10 @@ class AgentGateway:
     def _id_kwargs(self, agent_id: str) -> dict[str, Any]:
         """Name the session to the backend when a Span_Tool sink path depends on the name."""
         return {"agent_session_id": uuid.UUID(agent_id)} if self._span_dir is not None else {}
+
+    async def _persist_event(self, event: AgentEvent) -> None:
+        if self.event_persist is not None:
+            await self.event_persist(event)
 
     def _wrap_sink(self, runtime: SessionRuntime, inner: Any) -> _PermissionTrackingSink:
         return _PermissionTrackingSink(
@@ -323,8 +339,11 @@ class AgentGateway:
     async def _finish_turn(self, runtime: SessionRuntime, default_stop: str) -> None:
         if self._recorder is None or runtime.turn is None:
             return
+        index = runtime.turn.record.turn_index
         try:
             await self._recorder.finish(runtime, default_stop)
+            if self._orch is not None and hasattr(self._orch, "turn_stored"):
+                await self._orch.turn_stored(runtime, index)
         except Exception:
             log.exception("could not close the turn record for %s", runtime.record.agent_session_id)
             runtime.turn = None
@@ -443,7 +462,7 @@ class AgentGateway:
             last_activity_at=now,
         )
         runtime = SessionRuntime(record=placeholder, project=project, sink=None, has_slot=True)
-        runtime.sink = self._wrap_sink(runtime, sink if sink is not None else _FanoutSink(runtime))
+        runtime.sink = self._wrap_sink(runtime, sink if sink is not None else _FanoutSink(runtime, self._persist_event))
         await self._start_span_sink(runtime)
         try:
             started = await self._backend.start_session(project, runtime.sink, **self._id_kwargs(agent_id))
@@ -721,6 +740,22 @@ class AgentGateway:
         runtime.pending_permissions.discard(request_id)
         if self._orch is not None:
             self._orch.on_answered(runtime, request_id, outcome, surface)
+
+    async def set_mode(self, session_id: str, mode: str) -> SessionRecord:
+        """Switch the backend's mode (Req 2.8: refused unless the backend advertises modes)."""
+        runtime = self._runtime(session_id)
+        caps = await self._backend.capabilities()
+        if not getattr(caps, "modes", False):
+            raise GatewayNotice("MODES_UNSUPPORTED", runtime.record.backend)
+        available = list(getattr(caps, "available_modes", None) or ())
+        if available and mode not in available:
+            raise GatewayNotice("MODE_UNKNOWN", mode)
+        if runtime.started is None:
+            raise GatewayNotice("SESSION_NOT_RUNNING", runtime.record.agent_session_id)
+        await self._backend.set_mode(runtime.started, mode)
+        runtime.record.mode = mode
+        await self._persist(runtime)
+        return runtime.record
 
     # ----- lifecycle -----
 

@@ -90,7 +90,7 @@ def test_project_has_all_req_1_1_fields_and_defaults(tmp_path: Path) -> None:
         assert set(dumped) == {
             "project_id", "name", "root", "source_folders", "default_backend", "kiro_mode",
             "kiro_agent", "kiro_model", "trusted_tools", "critical_scopes", "check_commands",
-            "budgets", "archived", "created_at", "updated_at",
+            "diff_ignore", "budgets", "archived", "created_at", "updated_at",
             # autonomy fields (Req 25, task 18.3)
             "autonomy", "routine_commands", "hard_stop_commands", "unlisted_action",
             "max_turn_min", "max_hold_min",
@@ -269,5 +269,30 @@ def test_edit_does_not_change_running_turn_snapshot(tmp_path: Path) -> None:
         assert nxt.check_commands == ("b",) and nxt.budgets["turns"] == 9
         with pytest.raises(TypeError):
             snap.budgets["turns"] = 5  # type: ignore[index]
+
+    _run(tmp_path, body)
+
+
+def test_diff_ignore_create_patch_list_and_legacy_row(tmp_path: Path) -> None:
+    (root,) = _dirs(tmp_path, "r")
+
+    async def body(bridge: CapmeBridge, store: ProjectStore, service: ProjectService, app: FastAPI) -> None:
+        p = await store.create(ProjectCreate(name="a", root=root, diff_ignore=["*.log"]))
+        assert p.diff_ignore == ("*.log",)
+        with pytest.raises(Exception):
+            ProjectCreate(name="b", root=root, diff_ignore=[""])
+        with pytest.raises(Exception):
+            ProjectPatch(diff_ignore=["x" * 201])
+        q = await store.edit(p.project_id, ProjectPatch(diff_ignore=["build/*", "*.tmp"]))
+        assert q.diff_ignore == ("build/*", "*.tmp")
+        listed = await store.list()
+        assert listed[0].diff_ignore == ("build/*", "*.tmp")
+        # a row stored before the field existed loads with []
+        db = await store._db()
+        row = await db.fetchone("SELECT config_json FROM projects WHERE project_id = ?", (str(p.project_id),))
+        cfg = json.loads(row[0])
+        del cfg["diff_ignore"]
+        await db.execute("UPDATE projects SET config_json=? WHERE project_id=?", (json.dumps(cfg), str(p.project_id)))
+        assert (await store.get(p.project_id)).diff_ignore == ()
 
     _run(tmp_path, body)

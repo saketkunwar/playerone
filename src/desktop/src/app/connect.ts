@@ -26,7 +26,31 @@ export const browserSocketFactory: WireSocketFactory = (url, protocols) => {
   return sock;
 };
 
-/** Token from `#token=...` (removed from the address bar), else sessionStorage. */
+/**
+ * Re-reads the token when the address hash changes, so pasting `#token=...` into an open page connects it
+ * without a reload. Returns the function that removes the listener.
+ */
+export function watchToken(
+  win: {
+    location: { hash: string };
+    addEventListener(type: "hashchange", fn: () => void): void;
+    removeEventListener(type: "hashchange", fn: () => void): void;
+  },
+  storage: Pick<Storage, "getItem" | "setItem">,
+  onToken: (token: string) => void,
+): () => void {
+  const fn = (): void => {
+    if (!/(?:^#|&)token=([^&]+)/.test(win.location.hash)) return;
+    const token = readToken(win.location, storage);
+    if (token !== null) onToken(token);
+  };
+  win.addEventListener("hashchange", fn);
+  return () => {
+    win.removeEventListener("hashchange", fn);
+  };
+}
+
+/** Token from `#token=...' (removed from the address bar), else sessionStorage. */
 export function readToken(
   loc: { hash: string },
   storage: Pick<Storage, "getItem" | "setItem">,

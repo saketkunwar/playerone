@@ -1,6 +1,8 @@
 /** REST calls for Project changes. Each carries X-Capme-Client-Id so the backend accepts it (Req 1.6, 20.3). */
 import { parseProject } from "./model";
 import type { Project } from "./model";
+import type { BudgetRow } from "./BudgetPage";
+import type { SourceRow, SourceSkip } from "./SourcesPage";
 
 export type FetchLike = (
   url: string,
@@ -12,6 +14,43 @@ export interface ProjectApi {
   edit(projectId: string, body: Record<string, unknown>): Promise<Project>;
   archive(projectId: string): Promise<Project>;
   unarchive(projectId: string): Promise<Project>;
+  /** Indexed sources and the files skipped by the last scan (Req 12.4). */
+  getSources(projectId: string): Promise<{ sources: SourceRow[]; skipped: SourceSkip[] }>;
+  /** Used and limit per budget for today (Req 18.2). */
+  getBudgets(projectId: string): Promise<BudgetRow[]>;
+}
+
+type Rec = Record<string, unknown>;
+const isRec = (v: unknown): v is Rec => typeof v === "object" && v !== null && !Array.isArray(v);
+
+export function parseSources(raw: unknown): { sources: SourceRow[]; skipped: SourceSkip[] } {
+  const body = isRec(raw) ? raw : {};
+  const sources: SourceRow[] = [];
+  for (const s of Array.isArray(body.sources) ? body.sources : []) {
+    if (isRec(s) && typeof s.source_id === "string" && typeof s.title === "string") {
+      sources.push({ source_id: s.source_id, title: s.title, byte_length: typeof s.byte_length === "number" ? s.byte_length : 0 });
+    }
+  }
+  const skipped: SourceSkip[] = [];
+  for (const s of Array.isArray(body.skipped) ? body.skipped : []) {
+    if (isRec(s) && typeof s.path === "string") skipped.push({ path: s.path, reason: typeof s.reason === "string" ? s.reason : "" });
+  }
+  return { sources, skipped };
+}
+
+export function parseBudgetRows(raw: unknown): BudgetRow[] {
+  const list = isRec(raw) && Array.isArray(raw.budgets) ? raw.budgets : [];
+  const rows: BudgetRow[] = [];
+  for (const b of list) {
+    if (!isRec(b) || typeof b.key !== "string") continue;
+    rows.push({
+      key: b.key,
+      label: typeof b.label === "string" ? b.label : b.key,
+      used: typeof b.used === "number" ? b.used : 0,
+      limit: typeof b.limit === "number" ? b.limit : null,
+    });
+  }
+  return rows;
 }
 
 export class ProjectApiError extends Error {
@@ -33,11 +72,22 @@ async function detail(res: { json: () => Promise<unknown> }, status: number): Pr
   return `request failed (${String(status)})`;
 }
 
-export function makeProjectApi(fetchFn: FetchLike, clientId: string): ProjectApi {
-  const headers = {
+/** Headers every REST call carries: the client id (Req 20.3) and, when known, the bearer token (Req 23.1). */
+export function restHeaders(clientId: string, token?: string | null): Record<string, string> {
+  return {
     "Content-Type": "application/json",
     "X-Capme-Client-Id": clientId,
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
+}
+
+export function makeProjectApi(fetchFn: FetchLike, clientId: string, token?: string | null): ProjectApi {
+  const headers = restHeaders(clientId, token);
+  async function read(url: string): Promise<unknown> {
+    const res = await fetchFn(url, { method: "GET", headers });
+    if (!res.ok) throw new ProjectApiError(res.status, await detail(res, res.status));
+    return res.json();
+  }
   async function call(method: string, url: string, body?: Record<string, unknown>): Promise<Project> {
     const res = await fetchFn(url, body === undefined ? { method, headers } : { method, headers, body: JSON.stringify(body) });
     if (!res.ok) throw new ProjectApiError(res.status, await detail(res, res.status));
@@ -51,5 +101,7 @@ export function makeProjectApi(fetchFn: FetchLike, clientId: string): ProjectApi
     edit: (id, body) => call("PATCH", url(id), body),
     archive: (id) => call("POST", url(id, "/archive")),
     unarchive: (id) => call("POST", url(id, "/unarchive")),
+    getSources: async (id) => parseSources(await read(url(id, "/sources"))),
+    getBudgets: async (id) => parseBudgetRows(await read(url(id, "/budgets"))),
   };
 }

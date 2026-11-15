@@ -29,6 +29,10 @@ export interface SessionCapabilities {
   available_modes: readonly string[];
   /** True only when the backend advertises a compaction method (Req 18.7). */
   compaction: boolean;
+  /** True only when a run-check message exists on the wire. None does yet, so the app passes false (Req 2.8). */
+  runCheck?: boolean;
+  /** True only when the backend advertises session resume (Req 2.8). */
+  resume?: boolean;
 }
 
 export interface SessionActions {
@@ -38,7 +42,13 @@ export interface SessionActions {
   runCheck: (command: string) => void;
   compact: () => void;
   openTurn: (turnId: string) => void;
+  resume?: () => void;
 }
+
+/** Statuses from which a session can be resumed. */
+export const RESUMABLE_STATUSES: readonly string[] = ["INTERRUPTED", "SUSPENDED", "STALLED"];
+/** Statuses in which a session takes no prompt (Req 4). */
+export const TERMINAL_STATUSES: readonly string[] = ["CLOSED", "FAILED"];
 
 /** Route a Summary-tab action. RUN_CHECK runs the check; OPEN_TURN opens the turn; others are not handled here. */
 export function dispatchViewAction(action: ViewAction, actions: Pick<SessionActions, "runCheck" | "openTurn">): boolean {

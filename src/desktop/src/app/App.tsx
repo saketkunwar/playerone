@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { FormEvent, MouseEvent, ReactElement } from "react";
+import { AgentFeed, INITIAL_AGENT_STATE, reduceAgent } from "../agent";
 import { RenderCellView } from "../cells";
 import { DiffModal } from "../diff";
 import { LedgerPanel } from "../ledger";
 import { KeyHandler } from "../mode";
+import { makeProjectApi } from "../projects";
 import { PIN_REQUEST_TYPE, RESOLVE_REQUEST_TYPE, pinRequest, resolveRequest } from "../wire/answers";
 import { IndexedDbWireStore, MemoryWireStore, WireSession } from "../wire";
 import type { Envelope, WireStore } from "../wire";
-import { browserSocketFactory, readToken, wireUrl } from "./connect";
+import { browserSocketFactory, readToken, watchToken, wireUrl } from "./connect";
+import { AppShell } from "./AppShell";
 import { INITIAL_STATE, diffProposal, reduce, setConnected } from "./state";
 import type { AppState } from "./state";
 
@@ -30,11 +33,31 @@ function makeStore(): WireStore {
   return typeof indexedDB === "undefined" ? new MemoryWireStore() : new IndexedDbWireStore(indexedDB);
 }
 
+function fetchWithBearer(token: string, id: string): (url: string) => Promise<unknown> {
+  return async (url) => {
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}`, "X-Capme-Client-Id": id } });
+    if (!res.ok) throw new Error(`request failed (${String(res.status)})`);
+    return res.json();
+  };
+}
+
 export function App(): ReactElement {
-  const [token] = useState(() => readToken(window.location, sessionStorage));
+  const [token, setToken] = useState(() => readToken(window.location, sessionStorage));
+  useEffect(() => watchToken(window, sessionStorage, setToken), []);
   const [state, dispatch] = useReducer(step, INITIAL_STATE);
-  const [text, setText] = useState("");
+  const [agent, dispatchAgent] = useReducer(reduceAgent, INITIAL_AGENT_STATE);
   const session = useRef<WireSession | null>(null);
+  const feed = useMemo(
+    () =>
+      new AgentFeed(
+        (type, payload) => (session.current ? session.current.send(type, payload) : Promise.reject(new Error("not connected"))),
+        (env) => {
+          dispatchAgent({ kind: "env", env });
+        },
+      ),
+    [],
+  );
+  const [text, setText] = useState("");
 
   useEffect(() => {
     if (token === null) return;
@@ -45,9 +68,11 @@ export function App(): ReactElement {
       createSocket: browserSocketFactory,
       onEnvelope: (env) => {
         dispatch({ kind: "env", env });
+        feed.onEnvelope(env);
       },
       onConnectionChange: (value) => {
         dispatch({ kind: "connected", value });
+        feed.onConnection(value);
       },
     });
     session.current = s;
@@ -56,13 +81,20 @@ export function App(): ReactElement {
       s.disconnect();
       session.current = null;
     };
-  }, [token]);
+  }, [token, feed]);
 
   const send = useMemo(
     () => (type: string, payload: Record<string, unknown>) =>
       session.current ? session.current.send(type, payload) : Promise.reject(new Error("not connected")),
     [],
   );
+  const rest = useMemo(() => {
+    const id = clientId();
+    return {
+      api: makeProjectApi((url, init) => fetch(url, init), id, token),
+      fetchJson: fetchWithBearer(token ?? "", id),
+    };
+  }, [token]);
   const keys = useMemo(() => new KeyHandler(send), [send]);
 
   const stateRef = useRef(state);
@@ -107,9 +139,8 @@ export function App(): ReactElement {
     void send(RESOLVE_REQUEST_TYPE, resolveRequest(entryId)).catch(() => undefined);
   };
 
-  return (
-    <main>
-      <p data-testid="status">{state.connected ? "Connected" : "Connecting"}</p>
+  const chat = (
+    <div data-testid="chat-page">
       {state.notice !== null && <p role="alert">{state.notice}</p>}
       <form onSubmit={submit}>
         <input value={text} onChange={(e) => { setText(e.target.value); }} aria-label="Message" maxLength={8000} />
@@ -124,6 +155,22 @@ export function App(): ReactElement {
         <DiffModal proposal={proposal} send={send} />
       )}
       <LedgerPanel entries={state.ledger} onResolve={onResolve} />
+    </div>
+  );
+
+  return (
+    <main>
+      <p data-testid="status">{state.connected ? "Connected" : "Connecting"}</p>
+      <AppShell
+        agent={agent}
+        dispatchAgent={dispatchAgent}
+        feed={feed}
+        ledger={state.ledger}
+        send={send}
+        api={rest.api}
+        fetchJson={rest.fetchJson}
+        chat={chat}
+      />
     </main>
   );
 }

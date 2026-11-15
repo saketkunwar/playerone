@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="22" failures="0" errors="0" time="0.026951885">
+    <testsuite name="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" timestamp="2026-11-15T10:06:57.768Z" hostname="mutex" tests="22" failures="0" errors="0" skipped="0" time="0.026951885">
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; matches the shared oracle: deep_audit_desktop.json" time="0.002423548">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; rehydrates deterministically: deep_audit_desktop.json" time="0.000555439">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; keeps agent text unverified: deep_audit_desktop.json" time="0.000533819">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; matches the shared oracle: deep_audit_mobile.json" time="0.00036483">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; rehydrates deterministically: deep_audit_mobile.json" time="0.000331993">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; keeps agent text unverified: deep_audit_mobile.json" time="0.000180515">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; matches the shared oracle: glanceable_desktop.json" time="0.00066225">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; rehydrates deterministically: glanceable_desktop.json" time="0.000362716">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; keeps agent text unverified: glanceable_desktop.json" time="0.000276092">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; matches the shared oracle: glanceable_mobile.json" time="0.000265011">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; rehydrates deterministically: glanceable_mobile.json" time="0.000220602">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; keeps agent text unverified: glanceable_mobile.json" time="0.000068674">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; matches the shared oracle: glanceable_mobile_empty.json" time="0.000104875">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; rehydrates deterministically: glanceable_mobile_empty.json" time="0.000115056">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; keeps agent text unverified: glanceable_mobile_empty.json" time="0.000088812">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; matches the shared oracle: kinetic_desktop.json" time="0.000072266">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; rehydrates deterministically: kinetic_desktop.json" time="0.000093066">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; keeps agent text unverified: kinetic_desktop.json" time="0.000030667">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; matches the shared oracle: kinetic_mobile.json" time="0.000056474">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; rehydrates deterministically: kinetic_mobile.json" time="0.000086273">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; keeps agent text unverified: kinetic_mobile.json" time="0.000035548">
+        </testcase>
+        <testcase classname="tests/properties/desktop/capme-agent-frontend/25.2/test_agent_view_compiler.property.test.ts" name="Agent_View_Compiler, Property A20 &gt; preserves the render-cell block contract for generated fixture inputs" time="0.01864456">
+        </testcase>
+    </testsuite>
+</testsuites>

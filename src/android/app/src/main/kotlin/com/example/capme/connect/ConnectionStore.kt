@@ -4,7 +4,6 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.security.KeyStore
-import java.security.SecureRandom
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -34,17 +33,17 @@ interface KeyValueStore {
     fun clear()
 }
 
-/** AES-GCM with a random 12-byte IV prepended to the ciphertext, Base64 encoded. */
+/** AES-GCM with a cipher-generated random 12-byte IV prepended to the ciphertext, Base64 encoded. */
 class AesGcmTokenCipher(
     private val keyProvider: () -> SecretKey,
     private val onDestroy: () -> Unit = {},
 ) : TokenCipher {
-    private val random = SecureRandom()
-
     override fun encrypt(plain: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        val iv = ByteArray(IV_BYTES).also { random.nextBytes(it) }
-        cipher.init(Cipher.ENCRYPT_MODE, keyProvider(), GCMParameterSpec(TAG_BITS, iv))
+        // Keystore keys refuse a caller-supplied IV; let the cipher pick a random one and read it back.
+        cipher.init(Cipher.ENCRYPT_MODE, keyProvider())
+        val iv = cipher.iv
+        check(iv.size == IV_BYTES) { "unexpected GCM IV length" }
         return Base64.getEncoder().encodeToString(iv + cipher.doFinal(plain.toByteArray(Charsets.UTF_8)))
     }
 

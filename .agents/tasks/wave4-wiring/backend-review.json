@@ -1,0 +1,3 @@
+{"verdict": "CHANGES_REQUESTED", "findings": [
+{"title": "Builder record and verification evidence missing", "location": ".agents/tasks/wave4-wiring/backend-builder.md", "detail": "The file still does not exist; no recorded pytest, mypy --strict or protected-file git status results, so required verification is unproven.", "fix": "Write the record with the sweep commands, exit codes and protected-file status."}
+], "reviewDoc": "/home/saket/playerone/.agents/tasks/wave4-wiring/backend-review.md"}

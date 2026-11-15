@@ -81,6 +81,7 @@ export function reduce(state: AppState, env: Envelope): AppState {
       return { ...state, csp, plan, awaiting: null, notice: null, speakingMessageId: null };
     }
     case "hitl.request": {
+      if (typeof p["agent_session_id"] === "string") return state; // an agent approval belongs to the session view
       const id = p["proposal_id"];
       const tier = p["risk_tier"];
       if (typeof id !== "string" || typeof tier !== "string") return state;
