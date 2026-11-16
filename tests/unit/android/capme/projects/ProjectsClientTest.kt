@@ -1,6 +1,8 @@
 package com.example.capme.projects
 
 import com.example.capme.connect.Connection
+import com.example.capme.earcon.AgentCue
+import com.example.capme.earcon.EarconCue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CoroutineScope
@@ -100,5 +102,17 @@ class ProjectsClientTest : FunSpec({
         socket.sent[3].second["decision"] shouldBe "DECLINE"
         socket.sent[4].second["action"] shouldBe "cancel"
         c.sessions.value.sessions[SID]!!.turns.single()["prompt"] shouldBe "go"
+    }
+    test("a permission request and an END_TURN reach the cue callback in order") {
+        val socket = FakeSocket()
+        val cues = mutableListOf<AgentCue>()
+        val c = ProjectsClient(CoroutineScope(Dispatchers.Unconfined + Job()), socket) { cues += it }
+        c.start(conn)
+        socket.frames.tryEmit(sessionFrame("RUNNING"))
+        socket.frames.tryEmit(
+            """{"v":1,"id":"h1","type":"hitl.request","payload":{"agent_session_id":"$SID","proposal_id":"p1","summary":"Write","allowed_surfaces":["TAP"]}}""",
+        )
+        socket.frames.tryEmit(eventFrame(1, "TURN_END", """{"stop_reason":"END_TURN"}"""))
+        cues shouldBe listOf(AgentCue("p1", EarconCue.PROMPT_HITL), AgentCue("$SID:0", EarconCue.AGENT_DONE))
     }
 })

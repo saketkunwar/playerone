@@ -19,6 +19,8 @@ class EarconInstrumentedTest {
         EarconCue.TONE_SPECULATIVE to 120.0,
         EarconCue.ALERT_CONFLICT to 300.0,
         EarconCue.PROMPT_HITL to 280.0,
+        EarconCue.AGENT_DONE to 180.0,
+        EarconCue.AGENT_FAILED to 380.0,
     )
 
     @Test

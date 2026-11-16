@@ -1,6 +1,8 @@
 package com.example.capme.session
 
 import com.example.capme.agent.wire.AgentEventApplier
+import com.example.capme.earcon.AgentCue
+import com.example.capme.earcon.AgentEarcons
 import com.example.capme.agent.wire.AgentWireEnvelope
 
 /**
@@ -322,13 +324,17 @@ data class SessionsState(
  * and returns the messages to send (a gap sends one `agent.subscribe`, Req 6.6). Not thread-safe: call it
  * from one dispatcher.
  */
-class SessionTracker {
+class SessionTracker(private val clock: () -> Long = System::currentTimeMillis) {
     var state: SessionsState = SessionsState()
         private set
     private val outgoing = mutableListOf<AgentWireEnvelope>()
+    private val cues = mutableListOf<AgentCue>()
     private val opened = linkedSetOf<String>()
     private val applier = AgentEventApplier(
-        onEvent = { state = state.apply(it) },
+        onEvent = {
+            state = state.apply(it)
+            AgentEarcons.forEvent(it, clock())?.let { cue -> cues += cue }
+        },
         onSubscribe = { outgoing += it },
         onApprovalWithdrawn = { },
     )
@@ -346,9 +352,15 @@ class SessionTracker {
             else -> state = state.apply(env)
         }
         // hitl.request goes through the applier (pending set) and the state.
-        if (env.type == "hitl.request") state = state.apply(env)
+        if (env.type == "hitl.request") {
+            state = state.apply(env)
+            AgentEarcons.forRequest(env)?.let { cues += it }
+        }
         return outgoing.toList()
     }
+
+    /** The Earcons the envelopes folded so far call for (Req 15.6), oldest first. Each is returned once. */
+    fun takeCues(): List<AgentCue> = cues.toList().also { cues.clear() }
 
     /** `agent.subscribe` that opens [sessionId], replaying what this client has not applied yet. */
     fun open(sessionId: String): AgentWireEnvelope {

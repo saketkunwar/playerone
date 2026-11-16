@@ -749,7 +749,7 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 9.12, 14.2, 17.5_
 
-  - [ ] 34.2 Android instrumentation on the USB phone
+  - [x] 34.2 Android instrumentation on the USB phone
     - Join a session, receive a MEDIUM permission request in GLANCEABLE_MOBILE, tap Approve, hear PROMPT_HITL then AGENT_DONE with engine Req 9.8 timing; "Open on desk" reaches the desktop
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_

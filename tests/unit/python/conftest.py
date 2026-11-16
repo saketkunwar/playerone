@@ -39,6 +39,10 @@ def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line(
         "markers", "muse: calls the real Muse API (uses tokens); needs the Muse key file; run on its own"
     )
+    config.addinivalue_line(
+        "markers",
+        "phone: drives the USB phone with adb (task 34.2); skipped unless CAPME_PHONE_TEST=1 and a device is attached; run on its own",
+    )
 
 
 @pytest.fixture(scope="session")

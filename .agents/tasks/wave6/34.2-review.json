@@ -1,0 +1,15 @@
+{
+  "approved": false,
+  "findings": [
+    "Second phone pytest starts a real backend on port 8443 in the normal suite before skipping, and fails when under 4 GiB is available (confirmed, ran it: 2.56 s, skipped in body). Skip in a fixture before `backend`.",
+    "120 s staleness compares phone clock with backend received_at; a phone clock more than 120 s fast silently drops live cues (confirmed). Use envelope ts or log the drop.",
+    "Activity recreation (no configChanges) builds a new tracker and engine, so cues under 2 minutes old replay and pending requests replay with no age limit (likely).",
+    "AudioTrack.play() (3 to 170 ms) and eager creation of seven tracks run on the main thread (likely). Move to a background dispatcher.",
+    "Engine lock and player lock are taken in opposite orders by onCue and the marker callback; safe only while everything is on the main looper (possible).",
+    "EarconSettings never receives mode or mute, so the Req 9.13 deep-audit suppression cannot apply (likely).",
+    "onCue exceptions are not caught in ProjectsClient.onFrame and could end frame collection (possible; check the collector).",
+    "Device test: Req 9.8 check recomputes render length, played-length bound is +400 ms, assertNotNull is vacuous, lock-screen is checked only before the run, docstring claims file written only after approval but phone test checks only final contents (confirmed, minor).",
+    "Token appears in host adb argv and on-phone am command line; if the run dies before @After the test token stays stored and the previous connection is lost (confirmed, accepted by design). Document it."
+  ],
+  "reviewDoc": ".agents/tasks/wave6/34.2-review.md"
+}

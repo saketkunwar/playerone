@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.capme.connect.AesGcmTokenCipher
+import com.example.capme.earcon.AgentEarconRuntime
 import com.example.capme.connect.ConnectScreen
 import com.example.capme.connect.Connection
 import com.example.capme.connect.ConnectionSettingsScreen
@@ -50,7 +51,9 @@ class MainActivity : ComponentActivity() {
             var page by remember { mutableStateOf(Page.HOME) }
             val current = connection
             val scope = rememberCoroutineScope()
-            val client = remember { ProjectsClient(scope, ClientId.get(this@MainActivity)) }
+            val earcons = remember { AgentEarconRuntime(this@MainActivity) }
+            DisposableEffect(earcons) { onDispose { earcons.release() } }
+            val client = remember { ProjectsClient(scope, ClientId.get(this@MainActivity), earcons::onCue) }
             val linkState by client.link.collectAsState(LinkState.Connecting)
             val projectsState by client.state.collectAsState()
             val sessionsState by client.sessions.collectAsState()

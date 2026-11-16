@@ -4,6 +4,7 @@ import com.example.capme.agent.wire.AgentCommands
 import com.example.capme.agent.wire.AgentWireEnvelope
 import com.example.capme.agent.wire.parseAgentEnvelope
 import com.example.capme.connect.Connection
+import com.example.capme.earcon.AgentCue
 import com.example.capme.session.DeskCommands
 import com.example.capme.session.SessionTracker
 import com.example.capme.session.SessionsState
@@ -27,8 +28,11 @@ import kotlinx.coroutines.launch
 class ProjectsClient(
     private val scope: CoroutineScope,
     private val socket: BridgeSocket,
+    /** Called for each Earcon an agent event or permission request calls for (Req 15.6). */
+    private val onCue: (AgentCue) -> Unit = {},
 ) {
-    constructor(scope: CoroutineScope, clientId: String) : this(scope, CapmeBridgeSocket(CapmeSocket(scope, clientId)))
+    constructor(scope: CoroutineScope, clientId: String, onCue: (AgentCue) -> Unit = {}) :
+        this(scope, CapmeBridgeSocket(CapmeSocket(scope, clientId)), onCue)
 
     /** Connecting, connected, or why the last attempt failed. */
     val link: Flow<LinkState> get() = socket.link
@@ -62,6 +66,7 @@ class ProjectsClient(
         _state.value = _state.value.apply(env)
         tracker.apply(env).forEach { send(it) }
         _sessions.value = tracker.state
+        tracker.takeCues().forEach(onCue)
     }
 
     fun send(envelope: AgentWireEnvelope): Boolean = socket.send(envelope.type, envelope.payload)
