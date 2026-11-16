@@ -1,5 +1,8 @@
 import type { ReactElement } from "react";
+import type { UnseenCounts } from "../views/reportApi";
 import type { ProjectHomeRow } from "./model";
+
+const plural = (n: number, one: string, many: string): string => `${String(n)} ${n === 1 ? one : many}`;
 
 export interface ProjectHomeProps {
   rows: readonly ProjectHomeRow[];
@@ -12,6 +15,11 @@ export interface ProjectHomeProps {
   onStartSession?: (projectId: string) => void;
   onSources?: (projectId: string) => void;
   onBudget?: (projectId: string) => void;
+  onMetrics?: (projectId: string) => void;
+  onInspect?: (projectId: string) => void;
+  /** Catch-up report (Req 27.2): unseen counts by project id, and the report button. */
+  unseen?: Readonly<Record<string, UnseenCounts>>;
+  onReport?: (projectId: string) => void;
 }
 
 export function ProjectHome(props: ProjectHomeProps): ReactElement {
@@ -32,6 +40,25 @@ export function ProjectHome(props: ProjectHomeProps): ReactElement {
             <span data-testid="pending-approvals">
               {pending_approvals} pending {pending_approvals === 1 ? "approval" : "approvals"}
             </span>
+            {props.unseen?.[project.project_id] !== undefined && (
+              <span data-testid="unseen-counts">
+                {(() => {
+                  const u = props.unseen[project.project_id] as UnseenCounts;
+                  const c = u.counts;
+                  return [
+                    plural(c.turn ?? 0, "new turn", "new turns"),
+                    plural(c.check_run ?? 0, "new check run", "new check runs"),
+                    plural(c.ungated ?? 0, "ungated action", "ungated actions"),
+                    plural(u.open_items, "open item", "open items"),
+                  ].join(", ");
+                })()}
+              </span>
+            )}
+            {props.onReport && (
+              <button type="button" data-action="report" onClick={() => { props.onReport?.(project.project_id); }}>
+                Catch-up report
+              </button>
+            )}
             <button type="button" data-action="edit" onClick={() => { props.onEdit(project.project_id); }}>
               Edit
             </button>
@@ -48,6 +75,16 @@ export function ProjectHome(props: ProjectHomeProps): ReactElement {
             {props.onBudget && (
               <button type="button" data-action="budget" onClick={() => { props.onBudget?.(project.project_id); }}>
                 Budgets
+              </button>
+            )}
+            {props.onMetrics && (
+              <button type="button" data-action="metrics" onClick={() => { props.onMetrics?.(project.project_id); }}>
+                Metrics
+              </button>
+            )}
+            {props.onInspect && (
+              <button type="button" data-action="inspect" onClick={() => { props.onInspect?.(project.project_id); }}>
+                Spec inspector
               </button>
             )}
             {project.archived ? (

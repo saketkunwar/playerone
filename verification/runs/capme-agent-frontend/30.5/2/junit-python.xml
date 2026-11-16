@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="8" time="4.418" timestamp="2026-11-15T19:04:23.138815+05:45" hostname="mutex"><properties><property name="hypothesis-statistics-tests/properties/python/capme-agent-frontend/30.5/test_project_report_properties.py::test_a36_project_catalog_is_order_independent_and_shaped" value="dGVzdHMvcHJvcGVydGllcy9weXRob24vY2FwbWUtYWdlbnQtZnJvbnRlbmQvMzAuNS90ZXN0X3Byb2plY3RfcmVwb3J0X3Byb3BlcnRpZXMucHk6OnRlc3RfYTM2X3Byb2plY3RfY2F0YWxvZ19pc19vcmRlcl9pbmRlcGVuZGVudF9hbmRfc2hhcGVkOgoKICAtIGR1cmluZyBnZW5lcmF0ZSBwaGFzZSAoMC43MCBzZWNvbmRzKToKICAgIC0gVHlwaWNhbCBydW50aW1lczogfiAwLTMgbXMsIG9mIHdoaWNoIDwgMW1zIGluIGRhdGEgZ2VuZXJhdGlvbgogICAgLSAyMDAgcGFzc2luZywgMCBmYWlsaW5nLCBhbmQgMjggaW52YWxpZCB0ZXN0IGNhc2VzCgogIC0gU3RvcHBlZCBiZWNhdXNlIHNldHRpbmdzLm1heF9leGFtcGxlcz0yMDA=" /><property name="hypothesis-statistics-tests/properties/python/capme-agent-frontend/30.5/test_project_report_properties.py::test_a36_catalog_entries_expose_truncation_status" value="dGVzdHMvcHJvcGVydGllcy9weXRob24vY2FwbWUtYWdlbnQtZnJvbnRlbmQvMzAuNS90ZXN0X3Byb2plY3RfcmVwb3J0X3Byb3BlcnRpZXMucHk6OnRlc3RfYTM2X2NhdGFsb2dfZW50cmllc19leHBvc2VfdHJ1bmNhdGlvbl9zdGF0dXM6CgogIC0gZHVyaW5nIGdlbmVyYXRlIHBoYXNlICgwLjUyIHNlY29uZHMpOgogICAgLSBUeXBpY2FsIHJ1bnRpbWVzOiB+IDAtMiBtcywgb2Ygd2hpY2ggPCAxbXMgaW4gZGF0YSBnZW5lcmF0aW9uCiAgICAtIDIwMCBwYXNzaW5nLCAwIGZhaWxpbmcsIGFuZCAyOCBpbnZhbGlkIHRlc3QgY2FzZXMKCiAgLSBTdG9wcGVkIGJlY2F1c2Ugc2V0dGluZ3MubWF4X2V4YW1wbGVzPTIwMA==" /><property name="hypothesis-statistics-tests/properties/python/capme-agent-frontend/30.5/test_project_report_properties.py::test_a37_window_is_open_left_closed_right" value="dGVzdHMvcHJvcGVydGllcy9weXRob24vY2FwbWUtYWdlbnQtZnJvbnRlbmQvMzAuNS90ZXN0X3Byb2plY3RfcmVwb3J0X3Byb3BlcnRpZXMucHk6OnRlc3RfYTM3X3dpbmRvd19pc19vcGVuX2xlZnRfY2xvc2VkX3JpZ2h0OgoKICAtIGR1cmluZyBnZW5lcmF0ZSBwaGFzZSAoMS4xMCBzZWNvbmRzKToKICAgIC0gVHlwaWNhbCBydW50aW1lczogfiAwLTQgbXMsIG9mIHdoaWNoIDwgMW1zIGluIGRhdGEgZ2VuZXJhdGlvbgogICAgLSAyMDAgcGFzc2luZywgMCBmYWlsaW5nLCBhbmQgMjggaW52YWxpZCB0ZXN0IGNhc2VzCgogIC0gU3RvcHBlZCBiZWNhdXNlIHNldHRpbmdzLm1heF9leGFtcGxlcz0yMDA=" /><property name="hypothesis-statistics-tests/properties/python/capme-agent-frontend/30.5/test_project_report_properties.py::test_a38_valid_arrangement_changes_only_layout_and_narratives" value="dGVzdHMvcHJvcGVydGllcy9weXRob24vY2FwbWUtYWdlbnQtZnJvbnRlbmQvMzAuNS90ZXN0X3Byb2plY3RfcmVwb3J0X3Byb3BlcnRpZXMucHk6OnRlc3RfYTM4X3ZhbGlkX2FycmFuZ2VtZW50X2NoYW5nZXNfb25seV9sYXlvdXRfYW5kX25hcnJhdGl2ZXM6CgogIC0gZHVyaW5nIGdlbmVyYXRlIHBoYXNlICgwLjg3IHNlY29uZHMpOgogICAgLSBUeXBpY2FsIHJ1bnRpbWVzOiB+IDAtMiBtcywgb2Ygd2hpY2ggPCAxbXMgaW4gZGF0YSBnZW5lcmF0aW9uCiAgICAtIDIwMCBwYXNzaW5nLCAzIGZhaWxpbmcsIGFuZCA1NSBpbnZhbGlkIHRlc3QgY2FzZXMKICAgIC0gRm91bmQgMSBkaXN0aW5jdCBlcnJvciBpbiB0aGlzIHBoYXNlCgogIC0gZHVyaW5nIHNocmluayBwaGFzZSAoMC44MCBzZWNvbmRzKToKICAgIC0gVHlwaWNhbCBydW50aW1lczogfiAwLTIxIG1zLCBvZiB3aGljaCA8IDFtcyBpbiBkYXRhIGdlbmVyYXRpb24KICAgIC0gMjUgcGFzc2luZywgMzEgZmFpbGluZywgYW5kIDM2IGludmFsaWQgdGVzdCBjYXNlcwogICAgLSBUcmllZCA5MiBzaHJpbmtzIG9mIHdoaWNoIDMxIHdlcmUgc3VjY2Vzc2Z1bAoKICAtIFN0b3BwZWQgYmVjYXVzZSBub3RoaW5nIGxlZnQgdG8gZG8=" /></properties><testcase classname="tests.properties.python.capme-agent-frontend.30.5.test_project_report_properties" name="test_a36_project_catalog_is_order_independent_and_shaped" time="0.705" /><testcase classname="tests.properties.python.capme-agent-frontend.30.5.test_project_report_properties" name="test_a36_catalog_entries_expose_truncation_status" time="0.518" /><testcase classname="tests.properties.python.capme-agent-frontend.30.5.test_project_report_properties" name="test_a37_window_is_open_left_closed_right" time="1.106" /><testcase classname="tests.properties.python.capme-agent-frontend.30.5.test_project_report_properties" name="test_a37_boundary_records_follow_the_window_definition" time="0.002" /><testcase classname="tests.properties.python.capme-agent-frontend.30.5.test_project_report_properties" name="test_a37_reopen_is_stored_data_only_and_seen_is_forward_only" time="0.002" /><testcase classname="tests.properties.python.capme-agent-frontend.30.5.test_project_report_properties" name="test_a38_valid_arrangement_changes_only_layout_and_narratives" time="1.714"><failure message="capme.views.arranger.ArrangementError: schema: 1 validation error for Arrangement&#10;narratives.failures&#10;  Input should be a valid string, unable to parse raw data as a unicode string [type=string_unicode, input_value='\ud800', input_type=str]&#10;    Fo&#10;Failing test case: test_a38_valid_arrangement_changes_only_layout_and_narratives(&#10;    arrangement={'template_id': 'catch_up',&#10;     'order': ['needs_you', 'failures', 'changes', 'cost', 'activity'],&#10;     'hidden': [],&#10;     'choices': {},&#10;[+7 more lines; full report in element text]">template = {'template_id': 'catch_up', 'sections': [{'key': 'needs_you', 'nodes': [{'key': 'project.open_items', 'shape': 'list',...chart']}]}, {'key': 'activity', 'nodes': [{'key': 'project.turns_by_session', 'shape': 'table', 'alternatives': []}]}]}
+arrangement = {'template_id': 'catch_up', 'order': ['needs_you', 'failures', 'changes', 'cost', 'activity'], 'hidden': [], 'choices': {}, ...}
+shapes = None
+
+    def validate_arrangement(
+        template: Mapping[str, Any],
+        arrangement: Any = None,
+        shapes: Mapping[str, str] | None = None,
+    ) -&gt; Arrangement:
+        """Return the Arrangement or raise ``ArrangementError`` (Req 27.6)."""
+        try:
+            if isinstance(arrangement, Arrangement):
+                parsed = Arrangement.model_validate(arrangement.model_dump())
+            elif isinstance(arrangement, (str, bytes)):
+                parsed = Arrangement.model_validate_json(arrangement)
+            else:
+&gt;               parsed = Arrangement.model_validate(arrangement)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               pydantic_core._pydantic_core.ValidationError: 1 validation error for Arrangement
+E               narratives.failures
+E                 Input should be a valid string, unable to parse raw data as a unicode string [type=string_unicode, input_value='\ud800', input_type=str]
+E                   For further information visit https://errors.pydantic.dev/2.14/v/string_unicode
+
+src/capme/views/arranger.py:171: ValidationError
+
+The above exception was the direct cause of the following exception:
+
+    @given(arrangement=valid_arrangements())
+&gt;   def test_a38_valid_arrangement_changes_only_layout_and_narratives(
+                   ^^^
+        arrangement: dict[str, Any],
+    ) -&gt; None:
+
+tests/properties/python/capme-agent-frontend/30.5/test_project_report_properties.py:488: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/properties/python/capme-agent-frontend/30.5/test_project_report_properties.py:492: in test_a38_valid_arrangement_changes_only_layout_and_narratives
+    arrangement = _arrangement_value(template, **arrangement)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/properties/python/capme-agent-frontend/30.5/test_project_report_properties.py:440: in _arrangement_value
+    return _call(validator, template=dict(template), arrangement=kwargs, value=kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/properties/python/capme-agent-frontend/30.5/test_project_report_properties.py:189: in _call
+    return fn(**accepted)
+           ^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+template = {'template_id': 'catch_up', 'sections': [{'key': 'needs_you', 'nodes': [{'key': 'project.open_items', 'shape': 'list',...chart']}]}, {'key': 'activity', 'nodes': [{'key': 'project.turns_by_session', 'shape': 'table', 'alternatives': []}]}]}
+arrangement = {'template_id': 'catch_up', 'order': ['needs_you', 'failures', 'changes', 'cost', 'activity'], 'hidden': [], 'choices': {}, ...}
+shapes = None
+
+    def validate_arrangement(
+        template: Mapping[str, Any],
+        arrangement: Any = None,
+        shapes: Mapping[str, str] | None = None,
+    ) -&gt; Arrangement:
+        """Return the Arrangement or raise ``ArrangementError`` (Req 27.6)."""
+        try:
+            if isinstance(arrangement, Arrangement):
+                parsed = Arrangement.model_validate(arrangement.model_dump())
+            elif isinstance(arrangement, (str, bytes)):
+                parsed = Arrangement.model_validate_json(arrangement)
+            else:
+                parsed = Arrangement.model_validate(arrangement)
+        except (ValidationError, ValueError, TypeError) as exc:
+&gt;           raise ArrangementError(f"schema: {str(exc)[:200]}") from exc
+E           capme.views.arranger.ArrangementError: schema: 1 validation error for Arrangement
+E           narratives.failures
+E             Input should be a valid string, unable to parse raw data as a unicode string [type=string_unicode, input_value='\ud800', input_type=str]
+E               Fo
+E           Failing test case: test_a38_valid_arrangement_changes_only_layout_and_narratives(
+E               arrangement={'template_id': 'catch_up',
+E                'order': ['needs_you', 'failures', 'changes', 'cost', 'activity'],
+E                'hidden': [],
+E                'choices': {},
+E                'narratives': {'failures': '\ud800'}},
+E           )
+E           Explanation:
+E               These lines were always and only run by failing test cases:
+E                   /tmp/capme-wt-r2kignz7/wt/src/capme/views/arranger.py:172
+E           
+E           You can reproduce this test case by temporarily adding @reproduce_failure('6.170.15', b'AACD7aCAAABBAEEBQQJBAw==') as a decorator on your test function
+
+src/capme/views/arranger.py:173: ArrangementError</failure></testcase><testcase classname="tests.properties.python.capme-agent-frontend.30.5.test_project_report_properties" name="test_a38_digit_rule_rejects_digits_outside_inline_code" time="0.001" /><testcase classname="tests.properties.python.capme-agent-frontend.30.5.test_project_report_properties" name="test_a38_invalid_arrangement_provider_failure_and_budget_use_default" time="0.002" /></testsuite></testsuites>

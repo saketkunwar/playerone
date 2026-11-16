@@ -1,0 +1,2 @@
+{"language": "python", "oracle_name": "test_a12_ungated_detection_is_complete_and_sound", "property_id": 0, "examples_tried": 200, "shrink_steps": 0, "counterexample": null, "seed": "2036469366", "wall_clock_ms": 5047, "outcome": "PASSED"}
+{"language": "python", "oracle_name": "test_a32_completed_state_changing_calls_are_classified_exactly_once", "property_id": 0, "examples_tried": 200, "shrink_steps": 0, "counterexample": null, "seed": "2036469366", "wall_clock_ms": 4974, "outcome": "PASSED"}

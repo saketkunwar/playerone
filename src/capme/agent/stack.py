@@ -37,6 +37,7 @@ from capme.agent.permission import (
     approval_view,
 )
 from capme.agent.projects import HostPaths, Project, ProjectStore
+from capme.agent.metrics import store_presenter_latency
 from capme.agent.presenter_run import PresenterRunner
 from capme.agent.session_state import L3SessionStore, store_event
 from capme.agent.wire import AgentWire
@@ -469,6 +470,7 @@ async def build_agent_stack(
             sources_for=turn_sources,
             budget=budget,
             setting=presenter_setting,
+            on_latency=store_presenter_latency(l3),
         )
         if presenter_provider is not None
         else None

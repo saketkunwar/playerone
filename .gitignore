@@ -44,3 +44,6 @@ Thumbs.db
 *.iml
 .vscode/
 *.swp
+
+# Runtime data (SQLite databases, sources)
+data/

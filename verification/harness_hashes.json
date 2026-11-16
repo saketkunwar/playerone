@@ -225,5 +225,23 @@
       "path": "tests/properties/python/capme-agent-frontend/28.2/test_milestone_scheduler_property.py",
       "sha256": "82b1cec551eb330d54a8cdab228294352c00dcab900f341fd534ec2daeac7d15"
     }
+  ],
+  "capme-agent-frontend/30.2": [
+    {
+      "path": "tests/properties/python/capme-agent-frontend/30.2/test_audit_export_verify_properties.py",
+      "sha256": "df175f180fc5b61a374ff36d562f60c8a3cb39745476ad296ac26b8e327147f4"
+    }
+  ],
+  "capme-agent-frontend/30.5": [
+    {
+      "path": "tests/properties/python/capme-agent-frontend/30.5/test_project_report_properties.py",
+      "sha256": "dccfb4494f7f2459e97bdb2955cba15027fededbc6eeb1a4d4d2e7fdadb5918b"
+    }
+  ],
+  "capme-agent-frontend/31.2": [
+    {
+      "path": "tests/properties/python/capme-agent-frontend/31.2/test_spec_inspector_properties.py",
+      "sha256": "2751cf6d825e500feaa71a784574df2156e6e8f1505fe85cd2140135bfe6d4e1"
+    }
   ]
 }

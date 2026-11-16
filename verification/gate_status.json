@@ -187,21 +187,21 @@
     },
     "capme-agent-frontend/7.2": {
       "status": "PASSED",
-      "ts_utc": "2026-11-12T13:29:16.244202+00:00",
+      "ts_utc": "2026-11-15T14:02:52.815808+00:00",
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null
     },
     "capme-agent-frontend/8.2": {
       "status": "PASSED",
-      "ts_utc": "2026-11-12T13:29:32.494526+00:00",
+      "ts_utc": "2026-11-15T14:02:19.383619+00:00",
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null
     },
     "capme-agent-frontend/11.2": {
       "status": "PASSED",
-      "ts_utc": "2026-11-12T13:23:14.636874+00:00",
+      "ts_utc": "2026-11-15T14:02:59.620326+00:00",
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null
@@ -215,7 +215,7 @@
     },
     "capme-agent-frontend/13.2": {
       "status": "PASSED",
-      "ts_utc": "2026-11-13T02:01:55.387708+00:00",
+      "ts_utc": "2026-11-15T14:02:22.730361+00:00",
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null
@@ -243,14 +243,14 @@
     },
     "capme-agent-frontend/18.3": {
       "status": "PASSED",
-      "ts_utc": "2026-11-13T04:02:40.843605+00:00",
+      "ts_utc": "2026-11-16T05:07:12.656358+00:00",
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null
     },
     "capme-agent-frontend/18.6": {
       "status": "PASSED",
-      "ts_utc": "2026-11-13T04:17:37.741441+00:00",
+      "ts_utc": "2026-11-16T05:07:17.981531+00:00",
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null
@@ -264,7 +264,7 @@
     },
     "capme-agent-frontend/20.2": {
       "status": "PASSED",
-      "ts_utc": "2026-11-13T04:56:36.985036+00:00",
+      "ts_utc": "2026-11-16T05:07:30.179809+00:00",
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null
@@ -314,6 +314,27 @@
     "capme-agent-frontend/28.2": {
       "status": "PASSED",
       "ts_utc": "2026-11-15T10:07:10.499452+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "capme-agent-frontend/30.2": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-15T14:01:40.057217+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "capme-agent-frontend/30.5": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-15T14:01:50.862088+00:00",
+      "failing_oracles": [],
+      "consecutive_failures": 0,
+      "reason": null
+    },
+    "capme-agent-frontend/31.2": {
+      "status": "PASSED",
+      "ts_utc": "2026-11-15T14:01:59.585657+00:00",
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null

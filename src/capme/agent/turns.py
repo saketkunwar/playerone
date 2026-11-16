@@ -60,6 +60,11 @@ class TurnContext:
     unflushed: int = 0
     last_flush: float = 0.0
     flush_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    started_ms: int = 0  # Req 22.1 metrics: prompt time and the first events after it
+    first_event_ms: int | None = None
+    first_text_ms: int | None = None
+    permission_open: dict[str, int] = field(default_factory=dict)  # request id -> received_at
+    permission_waits: dict[str, int] = field(default_factory=dict)  # request id -> wait in ms
 
 
 @asynccontextmanager
@@ -148,7 +153,9 @@ class TurnRecorder:
             prev,
             input=input_kind or DEFAULT_INPUT_KIND,
         )
-        turn = TurnContext(record=record, unflushed=1, last_flush=time.monotonic())
+        turn = TurnContext(
+            record=record, unflushed=1, last_flush=time.monotonic(), started_ms=self._clock_ms()
+        )
         async with emit_guard(runtime):
             runtime.turn = turn
             await self._flush(turn)
@@ -169,6 +176,13 @@ class TurnRecorder:
         if isinstance(seq, bool) or not isinstance(seq, int):
             seq = turn.last_seq + 1
         turn.last_seq = seq
+        if kind is not AgentEventKind.RAW:
+            if turn.first_event_ms is None:
+                turn.first_event_ms = max(0, received_at - turn.started_ms)
+            if kind is AgentEventKind.MESSAGE_CHUNK and turn.first_text_ms is None:
+                turn.first_text_ms = max(0, received_at - turn.started_ms)
+            if kind is AgentEventKind.PERMISSION_REQUEST and "request_id" in payload:
+                turn.permission_open.setdefault(str(payload["request_id"]), received_at)
         turn.record.append_event(seq, kind.value, iso_from_ms(received_at), payload)
         turn.unflushed += 1
         if kind is AgentEventKind.TURN_END:
@@ -205,6 +219,9 @@ class TurnRecorder:
         turn.record.append_decision(
             str(request_id), proposal_id, surface, option_kind, iso_from_ms(self._clock_ms())
         )
+        opened = turn.permission_open.pop(str(request_id), None)
+        if opened is not None:
+            turn.permission_waits[str(request_id)] = max(0, self._clock_ms() - opened)
         turn.unflushed += 1
         await self._maybe_flush(turn, force=True)
 
@@ -297,6 +314,35 @@ class TurnRecorder:
                     await store_turn_record(
                         record, self._l3, self._sources_for(runtime.project), clock_ms=self._clock_ms()
                     )
+                await self._store_metrics(runtime, turn)
             except Exception:
                 # The non-final lines stay in L3; the next turn reuses this index (next_position).
                 log.exception("could not store turn record %s", record.title)
+
+    async def _store_metrics(self, runtime: Any, turn: TurnContext) -> None:
+        """Req 22.1: one ``turn_metrics`` row and one ``permission_waits`` row per answered request.
+
+        A failure here is logged and never fails the turn.
+        """
+        try:
+            sid = runtime.record.agent_session_id
+            index = turn.record.turn_index
+            backend = getattr(runtime.record.backend, "value", runtime.record.backend)
+            usage = turn.usage
+            await self._l3.execute(
+                "INSERT OR REPLACE INTO turn_metrics (agent_session_id, turn_index, backend, first_event_ms,"
+                " first_text_ms, duration_ms, presenter_ms, credits, input_tokens, output_tokens)"
+                " VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)",
+                (
+                    str(sid), index, str(backend), turn.first_event_ms, turn.first_text_ms,
+                    max(0, self._clock_ms() - turn.started_ms),
+                    usage.get("credits"), usage.get("input_tokens"), usage.get("output_tokens"),
+                ),
+            )
+            for request_id, wait in turn.permission_waits.items():
+                await self._l3.execute(
+                    "INSERT OR REPLACE INTO permission_waits (request_key, wait_ms) VALUES (?, ?)",
+                    (f"{sid}:{index}:{request_id}", wait),
+                )
+        except Exception:
+            log.exception("could not store the metrics of turn %s", turn.record.title)

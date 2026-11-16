@@ -546,4 +546,14 @@ def build_projects_router(service: ProjectService) -> APIRouter:
         require_desktop(x_capme_client_id)
         return await run(service.store.unarchive(project_id))
 
+    @router.get("/{project_id}/inspect")
+    async def inspect(project_id: UUID) -> dict[str, Any]:
+        from capme.inspect.report import inspect_project
+
+        try:
+            project = await service.store.get(project_id)
+        except ProjectNotFound as exc:
+            raise HTTPException(status_code=404, detail=exc.reason) from exc
+        return await asyncio.to_thread(inspect_project, project.root)
+
     return router

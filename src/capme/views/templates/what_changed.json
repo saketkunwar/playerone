@@ -1,0 +1,57 @@
+{
+  "schema_version": "1",
+  "template_id": "what_changed",
+  "root": {
+    "kind": "stack",
+    "key": "root",
+    "props": {
+      "gap": 12
+    },
+    "children": [
+      {
+        "kind": "section",
+        "key": "changes",
+        "title": "What changed",
+        "children": [
+          {
+            "kind": "file_list",
+            "key": "files_by_session",
+            "title": "Files changed",
+            "bind": "project.files_by_session"
+          },
+          {
+            "kind": "item_list",
+            "key": "ungated",
+            "title": "Ungated actions",
+            "bind": "project.ungated"
+          }
+        ]
+      },
+      {
+        "kind": "section",
+        "key": "activity",
+        "title": "Activity",
+        "children": [
+          {
+            "kind": "metric_tiles",
+            "key": "summary_tiles",
+            "title": "Summary",
+            "bind": "project.summary_tiles",
+            "props": {
+              "max_tiles": 12
+            }
+          },
+          {
+            "kind": "table",
+            "key": "turns_by_session",
+            "title": "Turns",
+            "bind": "project.turns_by_session",
+            "props": {
+              "max_rows": 200
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

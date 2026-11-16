@@ -56,9 +56,9 @@ class L3SessionStore:
         )
 
     async def delete_session(self, agent_session_id: str) -> None:
-        await self._l3.execute(
-            "DELETE FROM agent_sessions WHERE agent_session_id = ?", (agent_session_id,)
-        )
+        from capme.audit.session import purge_session_rows
+
+        await purge_session_rows(self._l3, agent_session_id)
 
 
 async def store_event(l3: L3Store, event: AgentEvent) -> None:

@@ -2,8 +2,9 @@
 
 One test walks the screens a user needs: project home, create and edit a Project, start a session,
 watch it update live, an approval card (approve), the Summary tab checked tile by tile against the
-session's Turn_Facts, then the sources, budget and ungated-review pages. Each screen is saved as a
-screenshot under ``.agents/tasks/wave4-wiring/screens/``.
+session's Turn_Facts, then the sources, budget and ungated-review pages. Screenshots go to a temporary
+directory; set ``CAPME_WAVE4_SCREENS`` to a directory to keep them (the committed ones under
+``.agents/tasks/wave4-wiring/screens/`` are never overwritten by default).
 
 Real built Desktop_Client, real backend over HTTPS/WSS with a self-signed certificate. The agent is
 ``tests/unit/fixtures/acp/fake_agent.py``; the LLM is a fake provider; the risk classifier is the
@@ -13,13 +14,16 @@ Skipped when Playwright, a Chromium binary, openssl or the desktop build tooling
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import shutil
 import socket
 import sqlite3
 import ssl
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from collections.abc import Iterator
@@ -43,7 +47,8 @@ from websockets.sync.client import ClientConnection, connect  # noqa: E402
 REPO = Path(__file__).resolve().parents[3]
 DESKTOP = REPO / "src" / "desktop"
 FAKE = REPO / "tests" / "unit" / "fixtures" / "acp" / "fake_agent.py"
-SCREENS = REPO / ".agents" / "tasks" / "wave4-wiring" / "screens"
+SCREENS = Path(os.environ.get("CAPME_WAVE4_SCREENS") or tempfile.mkdtemp(prefix="capme_wave4_screens_"))
+WAVE5_SCREENS = REPO / ".agents" / "tasks" / "wave5" / "screens"
 TOKEN = "playwright-wave4-token-" + "x" * 32
 WIRE_CONNECT_TIMEOUT_S = 20.0
 
@@ -405,5 +410,137 @@ def test_projects_session_approval_summary_and_pages(browser: Browser, server: S
         else:
             expect(ungated_page).to_contain_text("No ungated actions.")
         _shot(page, "09_ungated_review")
+    finally:
+        ctx.close()
+
+
+# --- hydration, audit navigation, export and deletion (Req 17.4, 17.5, 17.7) -------------------
+
+DOC_TEXT = "The build passed on Monday.\n"
+MESSAGE_ID = "44444444-4444-4444-8444-444444444444"
+
+
+def _sql(db: Path, statements: list[tuple[str, tuple[Any, ...]]]) -> list[Any]:
+    """Run statements on a database the server also uses, retrying while it is locked."""
+    for _ in range(100):
+        try:
+            con = sqlite3.connect(db, timeout=5)
+            try:
+                rows: list[Any] = []
+                for sql, params in statements:
+                    rows = con.execute(sql, params).fetchall()
+                con.commit()
+                return rows
+            finally:
+                con.close()
+        except sqlite3.OperationalError:
+            time.sleep(0.1)
+    raise AssertionError("database stayed locked")
+
+
+def _seed_csp(server: Server) -> tuple[str, str, str]:
+    """Store a CSP for the session's turn: its document snapshot, citation, provenance span, claim and a ledger entry."""
+    data = server.tmp / "data"
+    sid, pid = _sql(data / "capme_l3.db", [("SELECT agent_session_id, project_id FROM agent_sessions", ())])[0]
+    raw = DOC_TEXT.encode()
+    source_id = hashlib.sha256(raw).hexdigest()
+    snap = data / "sources" / pid
+    snap.mkdir(parents=True, exist_ok=True)
+    (snap / source_id).write_bytes(raw)
+    now = int(time.time() * 1000)
+    _sql(data / "capme_l4.db", [
+        ("INSERT OR IGNORE INTO source_snapshots (source_id, byte_length, kind, created_at) VALUES (?,?,?,?)",
+         (source_id, len(raw), "TEXT", now)),
+        ("INSERT INTO source_titles (project_id, title, source_id, origin_path, from_ms) VALUES (?,?,?,?,?)",
+         (pid, "notes/build.txt", source_id, None, now)),
+    ])
+    csp = {
+        "message_id": MESSAGE_ID,
+        "provenance_ledger": [
+            {"span_id": "s1", "source_title": "notes/build.txt", "byte_start": 4, "byte_end": 9, "text": DOC_TEXT[4:9]}
+        ],
+        "audit_claims": [{"statement": "The build passed", "cited_span_ids": ["s1"]}],
+    }
+    _sql(data / "capme_l3.db", [
+        ("INSERT INTO csp_history (message_id, session_id, created_at, turn_text, csp_json, origin_render_cell)"
+         " VALUES (?,?,?,?,?,?)", (MESSAGE_ID, "seed", now, None, json.dumps(csp), "DEEP_AUDIT_DESKTOP")),
+        ("INSERT INTO csp_citations (message_id, source_id) VALUES (?,?)", (MESSAGE_ID, source_id)),
+        ("UPDATE turn_records SET presenter_message_id = ? WHERE agent_session_id = ? AND turn_index = 1",
+         (MESSAGE_ID, sid)),
+        ("INSERT INTO ledger_entries (entry_id, message_id, proposal_id, agent_session_id, bluf_headline, csp_ref,"
+         " status, created_at) VALUES (?,?,?,?,?,?,?,?)",
+         ("55555555-5555-4555-8555-555555555555", MESSAGE_ID, None, sid, "Build result", MESSAGE_ID, "PINNED_UNRESOLVED", now)),
+    ])
+    return sid, pid, source_id
+
+
+def _shot5(page: Page, name: str) -> None:
+    WAVE5_SCREENS.mkdir(parents=True, exist_ok=True)
+    page.screenshot(path=str(WAVE5_SCREENS / f"{name}.png"), full_page=True)
+
+
+def test_audit_navigation_export_verify_and_delete(browser: Browser, server: Server) -> None:
+    sid, pid, source_id = _seed_csp(server)
+    ctx = browser.new_context(ignore_https_errors=True, viewport={"width": 1280, "height": 900}, accept_downloads=True)
+    page = ctx.new_page()
+    try:
+        page.goto(f"{server.base}/#token={TOKEN}")
+        expect(page.get_by_test_id("status")).to_have_text("Connected", timeout=15000)
+        page.locator('[data-action="open-session"]').first.click()
+        expect(page.get_by_test_id("session-view")).to_be_visible(timeout=15000)
+        page.locator('[data-action="audit"]').click()
+        audit = page.get_by_test_id("audit-page")
+        expect(audit).to_be_visible(timeout=10000)
+
+        # ledger entry -> CSP -> claim -> span -> snapshot bytes
+        row = audit.get_by_test_id("audit-ledger-row")
+        expect(row).to_contain_text("Build result")
+        row.locator('[data-action="ledger-open-csp"]').click()
+        expect(audit.get_by_test_id("audit-claim")).to_contain_text("The build passed", timeout=10000)
+        audit.locator('[data-action="open-span"]').click()
+        expect(audit.get_by_test_id("span-bytes")).to_have_text(DOC_TEXT[4:9], timeout=10000)
+        assert audit.get_by_test_id("span-bytes").get_attribute("data-source-id") == source_id
+        _shot5(page, "30.2_audit_csp_span_bytes")
+
+        # Agent_Action -> decision -> Work_Diff entry hash
+        audit.locator('[data-action="open-turn"]').first.click()
+        action = audit.get_by_test_id("audit-action")
+        expect(action).to_have_count(1, timeout=10000)
+        expect(action.get_by_test_id("decision")).to_have_text("ALLOWED")
+        expect(action.get_by_test_id("permission")).to_contain_text("allow_once")
+        diff_hash = action.get_by_test_id("diff-hash").inner_text()
+        assert len(diff_hash) == 64
+        expect(audit.get_by_test_id("turn-audit")).to_contain_text("a.txt")
+        _shot5(page, "30.2_audit_action_decision_hash")
+
+        # export, then the CLI verifies the bundle and the zip downloads
+        audit.locator('[data-action="export-bundle"]').click()
+        result = audit.get_by_test_id("export-result")
+        expect(result).to_have_attribute("data-verified", "true", timeout=15000)
+        _shot5(page, "30.2_audit_export")
+        bundles = sorted((server.tmp / "data" / "exports").glob(f"{sid}-*"))
+        directory = next(b for b in bundles if b.is_dir())
+        done = subprocess.run([sys.executable, "-m", "capme.audit", "verify", str(directory)],
+                              capture_output=True, text=True, check=False)
+        assert done.returncode == 0 and done.stdout.strip() == "OK", done.stderr
+        with page.expect_download() as dl:
+            audit.get_by_test_id("export-download").click()
+        assert dl.value.suggested_filename == directory.name + ".zip"
+
+        # delete: the session's rows and its unreferenced snapshots go; the cited project document stays
+        snapshots = server.tmp / "data" / "sources" / pid
+        turn_sources = [p.name for p in snapshots.iterdir() if p.name != source_id]
+        assert turn_sources
+        audit.locator('[data-action="delete-session"]').click()
+        audit.locator('[data-action="confirm-delete"]').click()
+        expect(page.get_by_test_id("project-home")).to_be_visible(timeout=15000)
+        assert not _sql(server.tmp / "data" / "capme_l3.db",
+                        [("SELECT 1 FROM agent_sessions WHERE agent_session_id = ?", (sid,))])
+        assert not _sql(server.tmp / "data" / "capme_l3.db",
+                        [("SELECT 1 FROM turn_records WHERE agent_session_id = ?", (sid,))])
+        assert not _sql(server.tmp / "data" / "capme_l3.db", [("SELECT 1 FROM csp_history", ())])
+        left = {p.name for p in snapshots.iterdir()}
+        assert left == {source_id}, left
+        _shot5(page, "30.2_audit_after_delete")
     finally:
         ctx.close()

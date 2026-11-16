@@ -7,6 +7,9 @@ import type { AgentAction, AgentFeed, AgentState } from "../agent";
 import type { LedgerEntryView } from "../ledger";
 import {
   BudgetPage,
+  DoctorPage,
+  MetricsPage,
+  InspectorPage,
   ProjectApiError,
   ProjectEditor,
   ProjectHome,
@@ -18,7 +21,11 @@ import {
   toRequestBody,
   validateForm,
 } from "../projects";
-import type { BudgetRow, ProjectApi, ProjectForm, SourceRow, SourceSkip } from "../projects";
+import type { BudgetRow, DoctorReport, InspectReport, ProjectApi, ProjectMetrics, ProjectForm, SourceRow, SourceSkip } from "../projects";
+import { AuditPage } from "../audit";
+import type { AuditApi } from "../audit";
+import { ReportPage } from "../views";
+import type { ReportApi, UnseenCounts } from "../views";
 import { RESOLVE_REQUEST_TYPE, promptRequest, resolveRequest, startRequest } from "../wire/answers";
 import type { SendFn } from "../wire/answers";
 
@@ -26,8 +33,13 @@ export type Page =
   | { page: "home" }
   | { page: "edit"; projectId: string | null }
   | { page: "session"; sessionId: string }
+  | { page: "audit"; sessionId: string }
   | { page: "sources"; projectId: string }
   | { page: "budget"; projectId: string }
+  | { page: "report"; projectId: string }
+  | { page: "metrics"; projectId: string }
+  | { page: "inspect"; projectId: string }
+  | { page: "doctor" }
   | { page: "ungated" }
   | { page: "chat" };
 
@@ -39,6 +51,10 @@ export interface AppShellProps {
   send: SendFn;
   api: ProjectApi;
   fetchJson: (url: string) => Promise<unknown>;
+  /** Catch-up report calls (Req 27). */
+  reports?: ReportApi;
+  /** Hydration, audit navigation, export and deletion (Req 17). */
+  audit?: AuditApi;
   /** The text slice (message box, cell render, diff modal, ledger panel). */
   chat: ReactElement;
   confirmDelayMs?: number;
@@ -86,6 +102,23 @@ export function AppShell(props: AppShellProps): ReactElement {
       setPage({ page: "session", sessionId: fresh });
     }
   }, [agent.order, agent.sessions]);
+
+  const [unseen, setUnseen] = useState<Record<string, UnseenCounts>>({});
+  const reports = props.reports;
+  const projectKey = agent.projects.map((p) => p.project_id).join(",");
+  const loadUnseen = (): void => {
+    if (reports === undefined) return;
+    for (const p of agent.projects) {
+      reports.unseen(p.project_id).then(
+        (u) => { setUnseen((prev) => ({ ...prev, [p.project_id]: u })); },
+        () => undefined,
+      );
+    }
+  };
+  useEffect(() => {
+    if (page.page === "home") loadUnseen();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page.page, projectKey, reports]);
 
   const projectName = (id: string): string => agent.projects.find((p) => p.project_id === id)?.name ?? id;
   const note = (text: string | null): void => { setLocal(text); };
@@ -138,6 +171,9 @@ export function AppShell(props: AppShellProps): ReactElement {
           onStartSession={startSession}
           onSources={(id) => { setPage({ page: "sources", projectId: id }); }}
           onBudget={(id) => { setPage({ page: "budget", projectId: id }); }}
+          onMetrics={(id) => { setPage({ page: "metrics", projectId: id }); }}
+          onInspect={(id) => { setPage({ page: "inspect", projectId: id }); }}
+          {...(reports !== undefined ? { unseen, onReport: (id: string) => { setPage({ page: "report", projectId: id }); } } : {})}
         />
       );
       break;
@@ -159,21 +195,68 @@ export function AppShell(props: AppShellProps): ReactElement {
           {...props}
           sessionId={page.sessionId}
           note={note}
+          onAudit={() => { setPage({ page: "audit", sessionId: page.sessionId }); }}
+        />
+      );
+      break;
+    case "audit":
+      body = props.audit === undefined ? (
+        <p role="alert" data-testid="page-error">Audit is not available.</p>
+      ) : (
+        <AuditPage
+          sessionId={page.sessionId}
+          api={props.audit}
+          onBack={() => { setPage({ page: "session", sessionId: page.sessionId }); }}
+          onDeleted={() => { setPage({ page: "home" }); }}
         />
       );
       break;
     case "sources":
       body = (
-        <Loaded<{ sources: SourceRow[]; skipped: SourceSkip[] }> load={() => api.getSources(page.projectId)} deps={page.projectId}>
+        <Loaded<{ sources: SourceRow[]; skipped: SourceSkip[] }> key="sources" load={() => api.getSources(page.projectId)} deps={page.projectId}>
           {(v) => <SourcesPage projectName={projectName(page.projectId)} sources={v.sources} skipped={v.skipped} />}
         </Loaded>
       );
       break;
     case "budget":
       body = (
-        <Loaded<BudgetRow[]> load={() => api.getBudgets(page.projectId)} deps={page.projectId}>
+        <Loaded<BudgetRow[]> key="budget" load={() => api.getBudgets(page.projectId)} deps={page.projectId}>
           {(v) => <BudgetPage projectName={projectName(page.projectId)} budgets={v} />}
         </Loaded>
+      );
+      break;
+    case "metrics":
+      body = (
+        <Loaded<ProjectMetrics> key="metrics" load={() => api.getMetrics(page.projectId)} deps={page.projectId}>
+          {(v) => <MetricsPage projectName={projectName(page.projectId)} metrics={v} />}
+        </Loaded>
+      );
+      break;
+    case "inspect":
+      body = (
+        <Loaded<InspectReport> key="inspect" load={() => api.getInspect(page.projectId)} deps={page.projectId}>
+          {(v) => <InspectorPage projectName={projectName(page.projectId)} report={v} />}
+        </Loaded>
+      );
+      break;
+    case "doctor":
+      body = (
+        <Loaded<DoctorReport> key="doctor" load={() => api.getDoctor()} deps="doctor">
+          {(v) => <DoctorPage report={v} />}
+        </Loaded>
+      );
+      break;
+    case "report":
+      body = reports === undefined ? (
+        <p role="alert" data-testid="page-error">Reports are not available.</p>
+      ) : (
+        <ReportPage
+          projectId={page.projectId}
+          projectName={projectName(page.projectId)}
+          api={reports}
+          onOpenSession={openSession}
+          onSeen={loadUnseen}
+        />
       );
       break;
     case "ungated":
@@ -195,6 +278,7 @@ export function AppShell(props: AppShellProps): ReactElement {
       <nav aria-label="Pages">
         <button type="button" data-nav="home" onClick={() => { setPage({ page: "home" }); }}>Projects</button>
         <button type="button" data-nav="ungated" onClick={() => { setPage({ page: "ungated" }); }}>Ungated actions</button>
+        <button type="button" data-nav="doctor" onClick={() => { setPage({ page: "doctor" }); }}>Doctor</button>
         <button type="button" data-nav="chat" onClick={() => { setPage({ page: "chat" }); }}>Chat</button>
       </nav>
       {agent.deskOpen !== null && (
@@ -219,7 +303,7 @@ export function AppShell(props: AppShellProps): ReactElement {
   );
 }
 
-function SessionPage(props: AppShellProps & { sessionId: string; note: (t: string | null) => void }): ReactElement {
+function SessionPage(props: AppShellProps & { sessionId: string; note: (t: string | null) => void; onAudit: () => void }): ReactElement {
   const { agent, send, sessionId } = props;
   const entry = agent.sessions[sessionId];
   const input = useMemo(() => agentViewInput(agent, sessionId, viewport()), [agent, sessionId]);
@@ -239,6 +323,7 @@ function SessionPage(props: AppShellProps & { sessionId: string; note: (t: strin
       actions={actions}
       send={send}
       fetchJson={props.fetchJson}
+      onAudit={props.onAudit}
       onPrompt={(text) => {
         props.dispatchAgent({ kind: "prompt", sessionId, text });
         void send("agent.prompt", promptRequest(sessionId, text)).catch(() => undefined);

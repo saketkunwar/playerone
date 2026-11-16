@@ -5,3 +5,6 @@ export * from "./ProjectEditor";
 export * from "./SourcesPage";
 export * from "./BudgetPage";
 export * from "./UngatedReview";
+export * from "./MetricsPage";
+export * from "./DoctorPage";
+export * from "./InspectorPage";

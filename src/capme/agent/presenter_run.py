@@ -13,7 +13,8 @@ OPEN POINT: ``presenter: on_demand`` is not wired; the setting is always ``alway
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+import time
+from collections.abc import Awaitable, Callable
 from typing import Any, cast
 from uuid import UUID
 
@@ -76,7 +77,9 @@ class PresenterRunner:
         sources_for: Callable[[Any], LocalFileSourceStore],
         budget: BudgetGuard | None = None,
         setting: str = SETTING,
+        on_latency: Callable[[str, int, int], Awaitable[None]] | None = None,
     ) -> None:
+        self._on_latency = on_latency  # (agent_session_id, turn_index, ms): Req 22.1
         self._provider = provider
         self._bridge = bridge
         self._sources_for = sources_for
@@ -141,6 +144,7 @@ class PresenterRunner:
                     ids.add(record.source_id)
             await store.cite(str(csp.message_id), sorted(ids))
 
+        started = time.monotonic()
         try:
             status, csp = await run_presenter(
                 setting=self._setting,
@@ -153,4 +157,9 @@ class PresenterRunner:
         except Exception:
             log.exception("presenter failed for %s turn %s", agent_session_id, turn_index)
             return PresenterStatus.FAILED, None
+        if self._on_latency is not None and status is PresenterStatus.RELEASED:
+            try:
+                await self._on_latency(agent_session_id, turn_index, int((time.monotonic() - started) * 1000))
+            except Exception:
+                log.exception("could not store the presenter latency of %s turn %s", agent_session_id, turn_index)
         return status, (str(csp.message_id) if csp is not None else None)

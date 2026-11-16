@@ -1,0 +1,117 @@
+{
+  "schema_version": "1",
+  "template_id": "catch_up",
+  "root": {
+    "kind": "stack",
+    "key": "root",
+    "props": {
+      "gap": 12
+    },
+    "children": [
+      {
+        "kind": "section",
+        "key": "needs_you",
+        "title": "Needs you",
+        "children": [
+          {
+            "kind": "item_list",
+            "key": "open_items",
+            "title": "Open items",
+            "bind": "project.open_items"
+          },
+          {
+            "kind": "table",
+            "key": "approvals",
+            "title": "Approvals",
+            "bind": "project.approvals"
+          }
+        ]
+      },
+      {
+        "kind": "section",
+        "key": "failures",
+        "title": "Failures and fixes",
+        "children": [
+          {
+            "kind": "graph",
+            "key": "fail_fix_chains",
+            "title": "Failed, then fixed",
+            "bind": "project.fail_fix_chains"
+          },
+          {
+            "kind": "item_list",
+            "key": "crashes",
+            "title": "Crashed and failed sessions",
+            "bind": "project.crashes"
+          }
+        ]
+      },
+      {
+        "kind": "section",
+        "key": "changes",
+        "title": "What changed",
+        "children": [
+          {
+            "kind": "file_list",
+            "key": "files_by_session",
+            "title": "Files changed",
+            "bind": "project.files_by_session"
+          },
+          {
+            "kind": "item_list",
+            "key": "ungated",
+            "title": "Ungated actions",
+            "bind": "project.ungated"
+          }
+        ]
+      },
+      {
+        "kind": "section",
+        "key": "activity",
+        "title": "Activity",
+        "children": [
+          {
+            "kind": "metric_tiles",
+            "key": "summary_tiles",
+            "title": "Summary",
+            "bind": "project.summary_tiles",
+            "props": {
+              "max_tiles": 12
+            }
+          },
+          {
+            "kind": "table",
+            "key": "turns_by_session",
+            "title": "Turns",
+            "bind": "project.turns_by_session",
+            "props": {
+              "max_rows": 200
+            }
+          }
+        ]
+      },
+      {
+        "kind": "section",
+        "key": "cost",
+        "title": "Cost",
+        "children": [
+          {
+            "kind": "bar_chart",
+            "key": "usage_per_day",
+            "title": "Credits per day",
+            "bind": "project.usage_per_day",
+            "alternatives": [
+              "line_chart"
+            ]
+          },
+          {
+            "kind": "item_list",
+            "key": "budget_warnings",
+            "title": "Budget warnings",
+            "bind": "project.budget_warnings"
+          }
+        ]
+      }
+    ]
+  }
+}

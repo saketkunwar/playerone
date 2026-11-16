@@ -74,7 +74,7 @@ def test_l3_migration_preserves_rows_and_allows_agent_entries(tmp_path: Path) ->
         assert len(before["ledger_entries"]) == 3 and len(before["hitl_proposals"]) == 2
 
         store = await L3Store.open(copy)
-        assert await store.applied_migrations() == [1, 2]
+        assert await store.applied_migrations() == [1, 2, 3]
         await store.close()
         assert _dump(copy, "ledger_entries", led_cols) == before["ledger_entries"]
         assert _dump(copy, "hitl_proposals", hp_cols) == before["hitl_proposals"]

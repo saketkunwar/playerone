@@ -62,12 +62,18 @@ def test_write_command_delete_and_fetch_each_ask_permission_and_a_reject_blocks_
     turns = out["turns"]
     cap = {name: [p["_meta"]["kiro"]["consent"]["capability"] for p in t["permission_requests"]]
            for name, t in turns.items()}
-    assert cap["execute"] == ["shell"] and cap["delete"] == ["fs_write"]
+    assert cap["execute"] == ["shell"] and cap["delete"] in (["shell"], ["fs_write"])  # 3.3.0 reports shell; older versions fs_write
     assert cap["move"] == ["shell"] and cap["fetch"] == ["web_fetch"] and cap["write"] == ["fs_write"]
     assert turns["execute"]["tool_calls"][0]["kind"] == "execute"
     assert "command" in turns["execute"]["tool_calls"][0]["rawInput"]
-    assert turns["delete"]["tool_calls"][0]["kind"] == "delete"
-    assert "targetFile" in turns["delete"]["tool_calls"][0]["rawInput"]
+    # kiro-cli 3.3.0: a delete is a shell `rm` (kind execute, capability shell). Earlier versions had a
+    # `delete` tool kind with a `targetFile` input and capability fs_write. Both shapes must stay gated.
+    first_delete = turns["delete"]["tool_calls"][0]
+    assert first_delete["kind"] in {"delete", "execute"}
+    if first_delete["kind"] == "execute":
+        assert "x.txt" in str(first_delete["rawInput"].get("command"))
+    else:
+        assert "targetFile" in first_delete["rawInput"]
     assert turns["move"]["tool_calls"][0]["kind"] == "execute"  # a move is a shell `mv`, not its own kind
     assert turns["fetch"]["tool_calls"][0]["kind"] == "fetch" and "url" in turns["fetch"]["tool_calls"][0]["rawInput"]
     diff = [c for c in turns["write"]["tool_calls"] if c.get("content") and c["content"][0].get("type") == "diff"]

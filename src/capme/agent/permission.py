@@ -20,7 +20,13 @@ from pathlib import Path
 from typing import Any, Protocol
 from uuid import uuid4
 
-from capme.agent.autonomy import Decision, PolicySnapshot, decide, glob_matches
+from capme.agent.autonomy import (
+    Decision,
+    PolicySnapshot,
+    decide,
+    glob_matches,
+    shell_file_effects,
+)
 from capme.agent.models import ActionKind, AgentAction, Cancelled, Selected
 from capme.csp.models import HitlProposal, RiskTier
 from capme.hitl.executor import ExecutionResult
@@ -166,6 +172,14 @@ def _proposed_content(raw: Mapping[str, Any]) -> Any:
     return None
 
 
+def _meta_command(request: Any, tool_call: Any) -> str | None:
+    for meta in (_get(tool_call, "_meta"), _get(request, "_meta")):
+        found = _str(_mapping(_mapping(meta).get("kiro")).get("command"))
+        if found is not None:
+            return found
+    return None
+
+
 def build_action(request: Any, root: Path, fs: FsView) -> AgentAction:
     """Deterministic Agent_Action from the tool call; unknown or incomplete data is OTHER."""
     tool_call = _get(request, "tool_call", "toolCall")
@@ -221,17 +235,43 @@ def build_action(request: Any, root: Path, fs: FsView) -> AgentAction:
         )
 
     if kind == "execute":
-        command = _first(raw, "command", "cmd")
+        command = _first(raw, "command", "cmd") or _meta_command(request, tool_call)
         if command is None:
             return _other("incomplete execute request")
         args = raw.get("args")
         argv = [command, *[str(a) for a in args]] if isinstance(args, list) else [command]
         line = shlex.join(argv) if isinstance(args, list) else command
         cwd = _absolute(_first(raw, "cwd", "working_directory", "workingDirectory") or str(root), root, fs)
+        scope = _scope(cwd, root, fs)
+        try:
+            effects = shell_file_effects(line, cwd, fs.realpath)
+        except ValueError:
+            effects = None  # unparsable: the policy asks, the gate sees a plain command
+        if effects is not None:
+            if effects.simple_delete is not None:  # kiro-cli 3.3.0 sends a delete as ``rm``
+                path = effects.simple_delete
+                return AgentAction(
+                    action_kind=ActionKind.FILE_DELETE,
+                    target_resource=path,
+                    target_scope=_scope(path, root, fs),
+                    state_before=_file_state(path, fs),
+                    state_after=ABSENT,
+                )
+            if effects.simple_move is not None:
+                a_src, a_dst = effects.simple_move
+                return AgentAction(
+                    action_kind=ActionKind.FILE_MOVE,
+                    target_resource=f"{a_src} -> {a_dst}",
+                    target_scope=f"{_scope(a_src, root, fs)} -> {_scope(a_dst, root, fs)}",
+                    state_before=_file_state(a_src, fs),
+                    state_after=a_dst,
+                )
+            if effects.touched:
+                scope = " -> ".join([scope, *(_scope(path, root, fs) for path in effects.touched)])
         return AgentAction(
             action_kind=ActionKind.COMMAND_EXEC,
             target_resource=line,
-            target_scope=_scope(cwd, root, fs),
+            target_scope=scope,
             state_before=None,
             state_after={"command": line, "cwd": cwd},
         )

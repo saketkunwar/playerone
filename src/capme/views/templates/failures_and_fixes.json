@@ -1,0 +1,54 @@
+{
+  "schema_version": "1",
+  "template_id": "failures_and_fixes",
+  "root": {
+    "kind": "stack",
+    "key": "root",
+    "props": {
+      "gap": 12
+    },
+    "children": [
+      {
+        "kind": "section",
+        "key": "needs_you",
+        "title": "Needs you",
+        "children": [
+          {
+            "kind": "item_list",
+            "key": "open_items",
+            "title": "Open items",
+            "bind": "project.open_items"
+          }
+        ]
+      },
+      {
+        "kind": "section",
+        "key": "failures",
+        "title": "Failures and fixes",
+        "children": [
+          {
+            "kind": "line_chart",
+            "key": "check_results",
+            "title": "Failing checks per day",
+            "bind": "project.check_results",
+            "alternatives": [
+              "bar_chart"
+            ]
+          },
+          {
+            "kind": "graph",
+            "key": "fail_fix_chains",
+            "title": "Failed, then fixed",
+            "bind": "project.fail_fix_chains"
+          },
+          {
+            "kind": "item_list",
+            "key": "crashes",
+            "title": "Crashed and failed sessions",
+            "bind": "project.crashes"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -2,6 +2,7 @@
 
 * ``GET /api/projects/{id}/sources``: stored sources and the files skipped by the last scan.
 * ``GET /api/projects/{id}/budgets``: used and limit per budget key, for the local date.
+* ``GET /api/projects/{id}/metrics``: p50 and p95 of the per-turn metrics, per backend (Req 22.2).
 * ``GET /api/agent/sessions/{sid}/views/{template_id}``: a View_Document filled from L3. It uses
   ``build_view_document`` unchanged; the sync router in ``capme.views.routes`` cannot read L3.
 * ``GET /api/agent/capabilities``: the backend capabilities (Req 2.8), null when unknown.
@@ -19,6 +20,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
 
+from capme.agent.metrics import project_metrics
 from capme.agent.projects import ProjectNotFound
 from capme.agent.session_state import load_session_state
 from capme.views.routes import build_view_document
@@ -89,6 +91,11 @@ def build_agent_rest_router(get_stack: Callable[[], Any]) -> APIRouter:
             raise HTTPException(status_code=404, detail="unknown view template")
         document, _ = build_view_document(template, state)
         return document.model_dump(mode="json", by_alias=True)
+
+    @router.get("/api/projects/{project_id}/metrics")
+    async def metrics(project_id: str) -> dict[str, Any]:
+        project = await project_of(project_id)
+        return await project_metrics(stack().l3, str(project.project_id))
 
     @router.get("/api/agent/capabilities")
     async def capabilities() -> dict[str, Any]:

@@ -437,3 +437,68 @@ Design A14 (milestone scheduler) and Property A21 agree with Req 15.3 and 15.4 a
 The only file changed is `tests/properties/python/capme-agent-frontend/28.2/test_milestone_scheduler_property.py`. In the `_events()` strategy each event's text is now `f"{text}#{index}"`, where `index` is the event's position in the list. The trailing index makes every text unique, so each `say` call maps to exactly one input event. No assertion, oracle, kind list, timing rule or `max_examples` setting was changed or removed.
 
 The harness hash changes. The orchestrator must re-lock the harness and rerun the gate. The updated test is NOT YET MEASURED.
+
+---
+
+## Task 30.5: Project_Report backend (design component A27, Property A38)
+
+- **Gate status before arbitration:** FAILED (attempt 2), reason "locked harness failed". Referred to the Arbiter by the Wave 5 follow-up (`.agents/tasks/wave5/checkpoint.md`, open item 1), not by the three-strikes guard.
+- **Failing oracle:** `test_a38_valid_arrangement_changes_only_layout_and_narratives`, seed 1531288614. Counterexample: the generator `valid_arrangements()` produced the narrative `'\ud800'` (a lone surrogate). `capme.views.arranger.validate_arrangement` rejected it with a pydantic `string_unicode` error, and the oracle treats that as a failure because it expects every generated arrangement to be accepted.
+- **Harness file:** `<harness>/test_project_report_properties.py` (Python, spec `capme-agent-frontend`, task 30.5).
+- **Resolution:** TEST_UPDATED.
+
+### Diagnosis
+
+1. **The generator is too broad.** The narrative strategy was `st.text(alphabet=st.characters(blacklist_categories=("Nd",)))`. Hypothesis `st.characters` includes category `Cs` (surrogate code points U+D800 to U+DFFF) unless told otherwise. A lone surrogate is not a Unicode scalar value. It cannot be encoded as UTF-8, so it cannot be stored in `arrangement_json`, hashed as UTF-8 or sent to a client as text.
+2. **The implementation follows the spec.** `Arrangement.narratives` in `src/capme/views/arranger.py` is `dict[Id, Annotated[str, StringConstraints(max_length=600)]]`, the model in design A27. Pydantic v2 rejects lone surrogates for any `str` field. Req 27.6 accepts an Arrangement "only if it validates against its schema", so a narrative that fails the `str` schema is rightly rejected, and the CAPME then falls back to the default arrangement. That fail-closed path is also what A38 requires for invalid Arrangements.
+3. **Only the Cs category is affected.** Lone surrogates are the only non-digit code points the `str` schema rejects. The digit rule matches only `0` to `9`, and those are already excluded by the `Nd` blacklist. The checkpoint reports that the harness passes with other seeds (8 passed in a plain run).
+
+### Spec check
+
+Req 27.6 and design A27 and Property A38 are clear: the schema is a string of at most 600 characters, and a string in this system is Unicode text, which a lone surrogate is not. A valid Arrangement from a provider reaches the backend as UTF-8 JSON, where a lone surrogate can appear only as a `\ud800` escape. Rejecting it and using the default layout is the specified behaviour. `design.md` is unchanged, so the resolution is TEST_UPDATED, not SPEC_UPDATED or BOTH. No change is needed in `src/`.
+
+### What changed
+
+The only file changed is `<harness>/test_project_report_properties.py`. In `valid_arrangements()` the narrative alphabet is now `st.characters(blacklist_categories=("Nd", "Cs"))`, with a comment giving the reason. No assertion, other strategy, `max_examples` setting or expected value was changed or removed. No health check is suppressed.
+
+### Re-lock
+
+The Arbiter re-locked the harness with `lock_harness` (spec `capme-agent-frontend`, task 30.5). New sha256: `dccfb4494f7f2459e97bdb2955cba15027fededbc6eeb1a4d4d2e7fdadb5918b`. The Arbiter ran neither the gate nor `run_locked_harness`, so the result of the updated harness is NOT YET MEASURED.
+
+### Recording
+
+`record_arbiter_resolution` does not exist, so it was not called. The orchestrator records TEST_UPDATED and reruns the 30.5 gate (`pre` then `post`), then the 31.2 gate (`pre` then `post`), one at a time.
+
+---
+
+## Task 31.2: Spec_Inspector (design component A18, Property A26)
+
+- **Gate status before arbitration:** PASSED (attempt 3). This is not a three-strikes dispute. It was referred because the locked oracle `test_parser_preserves_generated_task_entries` failed once in a whole-tree run (`pytest tests -m "not tev1"`) and passed alone. A Builder reported it as a harness defect that depends on the seed, not on test order.
+- **Harness file:** `tests/properties/python/capme-agent-frontend/31.2/test_spec_inspector_properties.py`.
+- **Resolution:** TEST_UPDATED.
+
+### Diagnosis
+
+1. **The title generator could produce titles that no tasks.md line can hold.** `_TITLE` drew from letters, digits, space, `-` and `_`, and only rejected titles that were empty after stripping. Titles with leading or trailing spaces (for example `" a"` or `"a "`) were kept. The test writes `- [ ] 31.1. <title>` and expects the parsed title to equal the raw title.
+2. **The spec header regex strips that whitespace.** Design A18 requires the same header regex as `capme_verification/tiers.py`: `^\s*- \[[ x\-~]\]\*?\s+(\d+(?:\.\d+)*)\.?\s+(.+?)\s*$`. The `\s+` before the title absorbs leading spaces and the lazy `(.+?)\s*$` drops trailing ones. So under the spec, a parsed title never starts or ends with whitespace, and the reference parser `capme_verification.tiers` (the one Property A26 compares against) gives the stripped title too. `src/capme/inspect/parser.py` uses that exact regex, so it agrees with the spec and with `tiers.py`.
+3. **Why it was intermittent.** Hypothesis runs with random seeds here. Whether a run draws a padded title among about 200 examples depends on the seed, so the oracle fails on some runs and passes on others, alone or in the whole tree.
+4. **Reproduction.** The Arbiter has no shell, so a pytest run with derandomize off was NOT RUN. The cause was confirmed by tracing the regex by hand on `"a "` and `" a"`: both parse to `"a"`.
+
+### Spec check
+
+Req 21.1 and 21.4, design A18 and Property A26 are clear and agree with each other. `design.md` is unchanged, hence TEST_UPDATED rather than SPEC_UPDATED or BOTH. No change is needed in `src/`.
+
+### What changed
+
+The only file changed is the harness file named above:
+- `_TITLE` now maps each drawn title through `str.strip` and then rejects empty titles. This limits generated titles to the ones a tasks.md header can carry under the A18 regex. `_TITLE` is also used for the free-text prefix lines of the malformed-metadata oracle. Stripping those lines changes neither the line count nor what that oracle checks.
+- Added an `@example` to `test_parser_preserves_generated_task_entries` with the source line `- [ ]* 31.1.  a b ` (padded title) and the expected title `a b`. The raw counterexample cannot be an example as it was, because its expected title would contradict the spec regex. Instead, the example pins the spec behaviour: the padding is dropped and the inner space is kept.
+- No assertion, `max_examples` setting or other strategy was changed or removed. No health check is suppressed.
+
+### Re-lock and run
+
+The Arbiter re-locked the harness with `lock_harness` (spec `capme-agent-frontend`, task 31.2). New sha256: `2751cf6d825e500feaa71a784574df2156e6e8f1505fe85cd2140135bfe6d4e1`. `run_locked_harness` then reported all five oracles PASSED and the harness not tampered (seed 134681190; 201 examples for the parser oracle, including the explicit example). The full gate and a whole-tree run were not rerun by the Arbiter, so those results are NOT YET MEASURED.
+
+### Recording
+
+`record_arbiter_resolution` does not exist, so this entry is the record. The orchestrator reruns the 31.2 gate (pre then post).

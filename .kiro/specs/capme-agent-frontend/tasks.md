@@ -647,91 +647,91 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
 
 ### Wave 5: Audit and operations
 
-- [ ] 30. Hydration, audit export, verify and the catch-up report (components A16, A27)
+- [x] 30. Hydration, audit export, verify and the catch-up report (components A16, A27)
   - Amended 2026-11-13 (user-approved, Requirement 27): tasks 30.4 to 30.8 add the Project_Report on the A26 view layer and the audit navigation of task 30.2.
   - _Tier: 2_
   - _Requirements: 17.5, 17.6, 20.6, 27.8, 27.11_
 
-  - [ ] 30.1 (a) Write locked tests for audit export and verify
+  - [x] 30.1 (a) Write locked tests for audit export and verify
     - Harness for task 30.2; Property A30 and the bundle part of Property A25
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 17.5, 17.6, 20.6_
 
-  - [ ] 30.2 (b) Implement hydration routes, export and verify
+  - [x] 30.2 (b) Implement hydration routes, export and verify
     - REST routes for stored turns, CSPs and source bytes; `capme/audit/export.py` (bundle, manifest, redaction, final secret scan), `verify.py`, `__main__.py`; deletion with snapshot garbage collection; desktop audit navigation from ledger entry to bytes and from action to decision and diff hash
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 17.1, 17.2, 17.4, 17.5, 17.6, 17.7, 20.6_
 
-  - [ ] 30.3 (c) Write vanilla tests for audit export and verify
+  - [x] 30.3 (c) Write vanilla tests for audit export and verify
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 17.6_
 
-  - [ ] 30.4 (a) Write locked tests for the Project_Report and the Report_Arranger
+  - [x] 30.4 (a) Write locked tests for the Project_Report and the Report_Arranger
     - Harness for task 30.5; Properties A37, A38, and Property A36 for the project entries of design A27
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 27.1, 27.3, 27.5, 27.6, 27.8, 27.11_
 
-  - [ ] 30.5 (b) Implement the Project_Report backend
+  - [x] 30.5 (b) Implement the Project_Report backend
     - L3 migration `0003_reports.sql` (`view_markers`, `project_reports`); the project Data_Catalog entries of design A27, including the `graph` of fail-then-pass chains; `capme/views/report.py` (window, store, reopen without recomputation, mark seen forward only); `capme/views/arranger.py` (prompt with section keys, shapes, alternatives and counts only; Arrangement validation and the digit rule; default arrangement; Budget_Guard as Presenter usage); View_Templates `catch_up`, `failures_and_fixes`, `what_changed`, `cost`; the routes of design A27
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 27.1, 27.3, 27.4, 27.5, 27.6, 27.8, 27.11, 20.5_
 
-  - [ ] 30.6 (c) Write vanilla tests for the Project_Report
+  - [x] 30.6 (c) Write vanilla tests for the Project_Report
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 27.1, 27.6, 27.11_
 
-  - [ ] 30.7 Desktop catch-up report page
+  - [x] 30.7 Desktop catch-up report page
     - Unseen counts on the project home; `views/ReportPage.tsx` with window picker (since last viewed or a date range), template picker, "default layout" label, "Written by the model, not verified" label on narratives, links from every row, point and node through the audit navigation of task 30.2, stored report list, and "Mark as seen"; rendered through the View_Compiler of task 25.9
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 27.2, 27.7, 27.9_
 
-  - [ ] 30.8 Agent-drawn Mermaid diagrams on the desk
+  - [x] 30.8 Agent-drawn Mermaid diagrams on the desk
     - Add `mermaid` at a pinned version to `src/desktop/package.json`, loaded lazily; `views/mermaid.tsx` with `securityLevel: 'strict'` and `htmlLabels: false`, the label "Diagram drawn by the agent", and code fallback on error; used for fenced `mermaid` blocks in the Agent_View timeline and in `text` View_Data with author AGENT
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 27.10, 14.7_
 
-- [ ] 31. Spec_Inspector (component A18)
+- [x] 31. Spec_Inspector (component A18)
   - _Tier: 2_
   - _Requirements: 21.1, 21.3_
 
-  - [ ] 31.1 (a) Write locked tests for the Spec_Inspector
+  - [x] 31.1 (a) Write locked tests for the Spec_Inspector
     - Harness for task 31.2; Property A26
     - _Tier: 2_
     - _Tags: locked-tests_
     - _Model: Verifier (GPT-5.6 Luna)_
     - _Requirements: 21.1, 21.3, 21.4_
 
-  - [ ] 31.2 (b) Implement the Spec_Inspector
+  - [x] 31.2 (b) Implement the Spec_Inspector
     - `capme/inspect/` parser, verdict, CLI (`--json`), `GET /api/projects/{id}/inspect`, project-home panel; reads v1 and v2 gate files
     - _Tier: 2_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 21.6_
 
-  - [ ] 31.3 (c) Write vanilla tests for the Spec_Inspector
+  - [x] 31.3 (c) Write vanilla tests for the Spec_Inspector
     - _Tier: 2_
     - _Tags: vanilla-tests_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 21.3, 21.5_
 
-- [ ] 32. Doctor and metrics (component A22)
+- [x] 32. Doctor and metrics (component A22)
   - `capme/doctor.py` with every check of design A22 and `GET /api/doctor`; per-turn metrics and permission waits; metrics page with p50 and p95 per Project and backend
   - _Tier: 1_
   - _Model: Builder (Claude Sonnet 5.5)_
   - _Requirements: 22.1, 22.2, 22.3, 22.4, 22.5_
 
-- [ ] 33. Checkpoint: Wave 5
+- [x] 33. Checkpoint: Wave 5
   - Run all gates and tests for the wave; run the Doctor; export one session and verify it; run the Spec_Inspector on this repo; generate a catch-up report for a Project with several fake-agent sessions, reopen it and check it renders the same, then mark it seen; ask the user if questions arise.
   - _Tier: 0_
   - _Model: Builder (Claude Sonnet 5.5)_

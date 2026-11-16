@@ -49,6 +49,7 @@ L3_TABLES = {
     "feedback_events", "interactions", "policy_entries", "policy_diffs",
     "staged_policy_changes", "artifact_versions", "prompt_versions", "calibration_labels",
     "question_budget", "reconciliation_counters",
+    "view_markers", "project_reports",
     "projects", "agent_sessions", "agent_events", "turn_record_lines", "turn_records",
     "deletion_marker", "permission_requests", "agent_actions", "ungated_actions", "work_diffs",
     "check_runs", "csp_citations", "turn_record_spans", "agent_processes", "budget_ledger",
@@ -212,13 +213,13 @@ def test_migrations_apply_and_are_idempotent(
     async def go() -> None:
         store = await cls.open(path)
         assert tables <= await table_names(store)
-        assert await store.applied_migrations() == [1, 2]
+        assert await store.applied_migrations() == ([1, 2, 3] if cls is L3Store else [1, 2])
         await store.close()
 
         again = await cls.open(path)  # second open: nothing re-applied, no error
-        assert await again.applied_migrations() == [1, 2]
+        assert await again.applied_migrations() == ([1, 2, 3] if cls is L3Store else [1, 2])
         count = await again.fetchone("SELECT COUNT(*) FROM schema_migrations")
-        assert count == (2,)
+        assert count == ((3,) if cls is L3Store else (2,))
         await again.close()
 
     run(go())

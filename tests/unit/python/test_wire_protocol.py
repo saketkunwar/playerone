@@ -439,7 +439,13 @@ def test_journal_uses_the_l3_tables_without_new_migrations(tmp_path: Path) -> No
     con = sqlite3.connect(tmp_path / "l3.db")
     try:
         versions = [r[0] for r in con.execute("SELECT version FROM schema_migrations")]
-        assert versions == [1, 2]
+        shipped = sorted(
+            int(f.name.split("_", 1)[0])
+            for f in (Path(__file__).parents[3] / "src/capme/memory/migrations/l3").glob("*.sql")
+        )
+        assert shipped[:3] == [1, 2, 3]
+        # the journal adds no migration of its own: only the shipped L3 migrations are applied
+        assert versions == shipped
         assert con.execute("SELECT count(*) FROM wire_journal").fetchone() == (1,)
     finally:
         con.close()

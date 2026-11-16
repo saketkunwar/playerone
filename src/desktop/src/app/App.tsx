@@ -5,7 +5,9 @@ import { RenderCellView } from "../cells";
 import { DiffModal } from "../diff";
 import { LedgerPanel } from "../ledger";
 import { KeyHandler } from "../mode";
-import { makeProjectApi } from "../projects";
+import { makeProjectApi, restHeaders } from "../projects";
+import { makeReportApi } from "../views";
+import { makeAuditApi } from "../audit";
 import { PIN_REQUEST_TYPE, RESOLVE_REQUEST_TYPE, pinRequest, resolveRequest } from "../wire/answers";
 import { IndexedDbWireStore, MemoryWireStore, WireSession } from "../wire";
 import type { Envelope, WireStore } from "../wire";
@@ -93,6 +95,8 @@ export function App(): ReactElement {
     return {
       api: makeProjectApi((url, init) => fetch(url, init), id, token),
       fetchJson: fetchWithBearer(token ?? "", id),
+      audit: makeAuditApi((url, init) => fetch(url, init), restHeaders(id, token)),
+      reports: makeReportApi((url, init) => fetch(url, init), id, restHeaders(id, token)),
     };
   }, [token]);
   const keys = useMemo(() => new KeyHandler(send), [send]);
@@ -169,6 +173,8 @@ export function App(): ReactElement {
         send={send}
         api={rest.api}
         fetchJson={rest.fetchJson}
+        reports={rest.reports}
+        audit={rest.audit}
         chat={chat}
       />
     </main>

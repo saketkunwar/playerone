@@ -11,6 +11,7 @@ import { compileView } from "../views";
 import type { ViewDocument } from "../views";
 import { compileAgentView } from "./compiler";
 import { renderMarkdownHtml } from "./markdown";
+import { renderWithMermaid } from "../views/mermaid";
 import { AGENT_TEXT_LABEL } from "./model";
 import type { AgentViewBlock, AgentViewInput, PendingApprovalInput } from "./model";
 import { RESUMABLE_STATUSES, SUMMARY_TEMPLATE_ID, TERMINAL_STATUSES, dispatchViewAction, splitUnifiedDiff, summaryUrl } from "./sessionUi";
@@ -21,7 +22,12 @@ const arr = (v: unknown): Rec[] => (Array.isArray(v) ? (v as Rec[]) : []);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
 /** Agent and tool text as sanitized Markdown. The HTML comes from markdown-it with `html: false`. */
-export function MarkdownText({ text }: { text: string }): ReactElement {
+export function MarkdownText({ text, diagrams = true }: { text: string; diagrams?: boolean }): ReactElement {
+  if (!diagrams) return <MarkdownHtml text={text} />;
+  return <>{renderWithMermaid(text, (seg, i) => <MarkdownHtml key={i} text={seg} />)}</>;
+}
+
+function MarkdownHtml({ text }: { text: string }): ReactElement {
   const html = useMemo(() => renderMarkdownHtml(text), [text]);
   return <div className="md" data-testid="markdown" dangerouslySetInnerHTML={{ __html: html }} />;
 }
@@ -214,7 +220,7 @@ function Block(props: {
               ) : it.type === "ToolCall" ? (
                 <>
                   {str(it.title)} [{str(it.status)}]
-                  {str(it.output) !== "" && <MarkdownText text={str(it.output)} />}
+                  {str(it.output) !== "" && <MarkdownText text={str(it.output)} diagrams={false} />}
                 </>
               ) : it.type === "Decision" ? (
                 `Decision ${str(it.proposal_id)}: ${str(it.outcome)}`
@@ -343,6 +349,8 @@ export interface SessionViewProps {
   confirmDelayMs?: number;
   /** Sends `agent.prompt`; without it there is no prompt box. */
   onPrompt?: (text: string) => void;
+  /** Opens the audit page of this session (Req 17.4). */
+  onAudit?: () => void;
   onAnswered?: (proposalId: string, outcome: "APPROVED" | "DECLINED") => void;
 }
 
@@ -380,6 +388,7 @@ export function SessionView(props: SessionViewProps): ReactElement {
         </div>
       )}
       <div>
+        {props.onAudit !== undefined && <button type="button" data-action="audit" onClick={props.onAudit}>Audit</button>}
         {!ended && <button type="button" data-action="stop" onClick={actions.stop}>Stop</button>}
         {!ended && <button type="button" data-action="stop-clear" onClick={actions.stopAndClear}>Stop and clear queue</button>}
         {caps.resume === true && actions.resume !== undefined && RESUMABLE_STATUSES.includes(status) && (

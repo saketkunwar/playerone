@@ -391,9 +391,54 @@ class LocalFileSourceStore:
                     "SELECT DISTINCT source_id FROM csp_citations",
                     "SELECT DISTINCT source_id FROM turn_record_spans",
                     "SELECT DISTINCT source_id FROM turn_records",
+                    "SELECT DISTINCT source_id FROM work_diffs WHERE source_id IS NOT NULL",
+                    "SELECT DISTINCT source_id FROM check_runs WHERE source_id IS NOT NULL",
                 ):
                     cited.update(str(r[0]) for r in await l3.fetchall(sql))
         return cited
+
+    async def forget_session(self, agent_session_id: str, extra_source_ids: Iterable[str] = ()) -> list[str]:
+        """Drop one deleted session's titles and every snapshot nothing references any more (Req 17.7).
+
+        Call after the session's L3 rows are gone. The candidates are the snapshots that the
+        session's ``turn/`` and ``facts/`` titles pointed at (all history) plus ``extra_source_ids``.
+        A candidate still cited by a remaining record, or still named by a title of any Project,
+        is kept. Returns the removed source ids.
+        """
+        sid = agent_session_id
+        titles = (f"turn/{sid}/%", f"facts/{sid}/%")
+        candidates = {str(x) for x in extra_source_ids}
+        async with self._db() as db:
+            for pattern in titles:
+                rows = await db.fetchall(
+                    "SELECT DISTINCT source_id FROM source_titles WHERE project_id = ? AND title LIKE ?",
+                    (self.project_id, pattern),
+                )
+                candidates.update(str(r[0]) for r in rows)
+            async with db.write() as conn:
+                for pattern in titles:
+                    await conn.execute(
+                        "DELETE FROM source_titles WHERE project_id = ? AND title LIKE ?",
+                        (self.project_id, pattern),
+                    )
+        cited = await self.cited_source_ids()
+        removed: list[str] = []
+        async with self._db() as db:
+            async with db.write() as conn:
+                for source_id in sorted(candidates - cited):
+                    async with conn.execute(
+                        "SELECT 1 FROM source_titles WHERE source_id = ? LIMIT 1", (source_id,)
+                    ) as cur:
+                        if await cur.fetchone() is not None:
+                            continue
+                    await conn.execute("DELETE FROM source_segments WHERE source_id = ?", (source_id,))
+                    await conn.execute("DELETE FROM source_scan_state WHERE source_id = ?", (source_id,))
+                    await conn.execute("DELETE FROM source_snapshots WHERE source_id = ?", (source_id,))
+                    removed.append(source_id)
+        for source_id in removed:
+            (self.snapshot_dir / source_id).unlink(missing_ok=True)
+        await self.load_titles()
+        return removed
 
     async def prune(self, older_than_ms: int) -> list[str]:
         """Drop superseded title history older than the cutoff and unreferenced snapshots.

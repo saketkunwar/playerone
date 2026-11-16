@@ -1,0 +1,48 @@
+{
+  "schema_version": "1",
+  "template_id": "cost",
+  "root": {
+    "kind": "stack",
+    "key": "root",
+    "props": {
+      "gap": 12
+    },
+    "children": [
+      {
+        "kind": "section",
+        "key": "cost",
+        "title": "Cost",
+        "children": [
+          {
+            "kind": "bar_chart",
+            "key": "usage_per_day",
+            "title": "Credits per day",
+            "bind": "project.usage_per_day",
+            "alternatives": [
+              "line_chart"
+            ]
+          },
+          {
+            "kind": "item_list",
+            "key": "budget_warnings",
+            "title": "Budget warnings",
+            "bind": "project.budget_warnings"
+          }
+        ]
+      },
+      {
+        "kind": "section",
+        "key": "approval_waits",
+        "title": "Approvals",
+        "children": [
+          {
+            "kind": "table",
+            "key": "approvals",
+            "title": "Approvals",
+            "bind": "project.approvals"
+          }
+        ]
+      }
+    ]
+  }
+}

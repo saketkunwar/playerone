@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { ComponentProps } from "./shared";
+import { renderWithMermaid } from "../mermaid";
 import { Collapsed, Frame, prop } from "./shared";
 
 /**
@@ -38,7 +39,9 @@ export function TextView({ spec }: ComponentProps) {
   return (
     <Frame spec={spec}>
       <small data-author={prop<string>(spec, "author")}>{prop<string>(spec, "authorLabel")}</small>
-      {renderMarkdownBlocks(prop<string>(spec, "markdown") ?? "")}
+      {prop<string>(spec, "author") === "AGENT"
+        ? renderWithMermaid(prop<string>(spec, "markdown") ?? "", (t, i) => <div key={i}>{renderMarkdownBlocks(t)}</div>)
+        : renderMarkdownBlocks(prop<string>(spec, "markdown") ?? "")}
     </Frame>
   );
 }

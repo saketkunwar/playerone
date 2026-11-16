@@ -1784,3 +1784,113 @@ Commit `fc5fb54`: 195 files (Wave 4 tasks 24 to 28, with the locked harnesses, V
 - The shared `agent_view` fixtures were generated from one compiler's output (see above).
 - Stray untracked `node_modules/` in the repo root (vitest cache).
 - Mutation runs on the Wave 4 code and a full engine gate re-run: NOT YET MEASURED.
+
+## Agent-frontend Wave 5 (tasks 30 to 33: audit, catch-up report, Spec_Inspector, Doctor and metrics)
+
+Sources: `.agents/tasks/wave5/` (`checkpoint.md`, `followup.md`, `30.7-review.md`, `30.8-review.md`, `32-review.md`, `followup-30.2.review.md`, `followup-31.2.review.md`, `followup-tests.review.md`), `.kiro/specs/capme-agent-frontend/DISPUTE_RESOLUTION.md` (30.5 and 31.2 TEST_UPDATED entries), `verification/gate_status.json`, and the orchestrator's verified facts. Req 21 was looked up with `python3 scripts/spec_slice.py 31.2 --spec capme-agent-frontend`. Nothing was re-run to write this section.
+
+### Defects the hardened pipeline missed
+
+Three cases where a Tier 2 gate PASSED but the task was incomplete or wrong. A locked harness found none of them. **They are NOT logged with `record_hardened_false_negative`.** That tool was not called and `verification/` was not edited. The "Qualifies under Req 24.7" column states whether the case meets the rule as the Wave 4 section reads it (a defect in a Tier 2 task's code after its gate PASSED), so the user can decide whether to log it.
+
+| # | Case | What was wrong | Requirement | Why the gate did not catch it | What caught it | Qualifies under Req 24.7 | Fix |
+|---|---|---|---|---|---|---|---|
+| 1 | 30.2 (audit export, deletion): gate PASSED on attempt 1 during the main run | The Builder left out hydration routes, deletion with snapshot GC, desktop audit navigation and an L3 export route. Prep steps still ticked the (b) task. | Task 30.2 scope as written in its `tasks.md` block. Exact criterion numbers were not looked up for this section. | A locked harness checks properties of the module. It does not check that routes exist or that the desktop reaches them. | The Builder's own notes, then the checkpoint (no CLI or REST route builds a session export from L3). | Yes: gate PASSED for a Tier 2 task, and the task was not complete. The finder was not a harness. | Follow-up built the seven `build_audit_router` routes, the desktop Audit button, deletion with snapshot GC and the CLI `python -m capme.audit export`. Review APPROVED. The orchestrator had unticked 30.2 until then. |
+| 2 | 31.2 (Spec_Inspector): gate PASSED on attempt 1 during the main run | The desktop project-home panel was missing. Prep steps still ticked the (b) task. | Req 21.6 (the Inspector is also the project-home panel of Req 14 criterion 8). | The A26 harness tests the parser and the verdict function. It does not mount a panel. | The Builder's notes, then the checkpoint. | Yes: gate PASSED for a Tier 2 task, and the task was not complete. | Follow-up added the panel (`data-action="inspect"`, AppShell page `inspect`, existing REST route). Review APPROVED, with a Playwright test that compares the panel with the REST JSON. |
+| 3 | 31.2 Spec_Inspector false positives: same gate, PASSED | On this repo the verdict gave 91 reasons "ticked, Tier 2, and its gate entry is missing" in the v2 gate file (102 with the v1 backup). They were for implementation tasks and parents (for example 5, 5.1, 5.3) whose gate is keyed on the harness subtask (5.2). | Req 21.3 (the verdict and its reasons). Read literally, 21.3 makes a ticked Tier 2 task with no gate entry a NOT READY reason, and the Inspector did that. The spec does not say how a (b) task or a parent maps to its (a) gate, so this is a spec gap as much as a code defect. | Property A26 generates task and gate states and checks the verdict against the 21.3 rule. Whether its generated states ever keyed a gate on a different task id was not checked. | The checkpoint, by running the Inspector on this repo (a functional check). | Yes under the plain reading: gate PASSED for a Tier 2 task, and the output was wrong on real data. It is arguable, because the code matched the literal rule. The user decides. | `_resolve_gates` in `src/capme/inspect/report.py`: an own entry first, (a) maps to the next sibling, (c) to the nearest earlier (b), and a parent takes the worst (b) child status only when every (b) child has an entry. FAILED and missing gates still block. `verdict.py` unchanged. Result on this repo: 0 missing-gate reasons. |
+
+What this shows: the harnesses test the module's properties. They do not test that the task's whole scope exists. The (b) task was ticked when its gate passed, so a missing route or panel showed as done until a person compared the Builder's notes with the task block.
+
+### Summary
+
+| Run | Scope | Result |
+|---|---|---|
+| `wf_5055801ab8e4cbf7` (main) | Tier 2 30.2, 30.5, 31.2 through the `capme-tier2-feature` recipe. Tier 1 30.7, 30.8 and 32 build and review loops. Checkpoint 33. | Three Tier 2 gates PASSED on attempt 1 during the run, but 30.2 and 31.2 were missing scope. Reviews of 30.7, 30.8 and 32 APPROVED. The checkpoint found a 30.5 harness counterexample, a 31.2 `out_of_scope` record and 3 failing tests. Task 33 not done. |
+| `wf_fcbd5825159ae6ee` (follow-up) | Missing 30.2 and 31.2 scope, Arbiter 30.5, test fixes, gate reruns, task 33 checks | Gates green. The test loop exhausted 2 passes (see Gaps). The orchestrator finished it. |
+| `wf_7744ee51fe5e2d67` (side run) | Arbiter for the 31.2 harness test that failed only in the full pytest run | TEST_UPDATED (title generator). |
+
+Final state: gates PASSED 30.2 attempt 3, 30.5 attempt 4, 31.2 attempt 4, plus reruns 8.2 attempt 5, 13.2 attempt 8, 18.3 attempt 2, 18.6 attempt 5, 7.2 attempt 7 and 11.2 attempt 9. Vanilla suites: 30.2 33 passed, 30.5 54, 31.2 44. `mypy --strict src/capme src/capme_verification` clean (177 files). `tsc --noEmit` and `eslint .` clean. Vitest 207 (35 files). All Playwright tests pass. Full `pytest -m "not tev1"` (without the desk approval Playwright test): 1968 passed, 2 skipped, 32 deselected, 19m37s. Task 33 functional checks per `followup.md`: Doctor 10 PASS and 1 expected FAIL ("Bind address and token", because `config/secrets.env` does not exist here). Task 33 is not ticked.
+
+### Starting state
+
+HEAD `6518eb0` ("CAPME agent front end: Wave 4 wiring, USB phone smoke, checkpoint"). Wave 4 was committed. Nothing from Wave 5 was committed when this section was written.
+
+### Pre-launch fixes
+
+- The orchestrator made the spec slices for tasks 30 to 33.
+- The orchestrator marked 30.1 `[-]` so the Verifier guard would not block.
+
+### Timeline
+
+1. Main run (`wf_5055801ab8e4cbf7`): the three Tier 2 tasks (30.2, 30.5, 31.2) went through the `capme-tier2-feature` recipe. Each gate PASSED on attempt 1 during the run.
+2. The Builders' notes disclosed scope they left out. For 30.2: hydration routes, deletion with snapshot GC, desktop audit navigation and an L3 export route. For 31.2: the desktop project-home panel. The prep steps had still ticked those (b) tasks. The orchestrator unticked 30.2, 30.5 and 31.2.
+3. Tier 1 loops: 30.7 (desktop catch-up report page) was APPROVED on pass 2 after a flaky seeding timestamp was fixed (the test sleeps 0.3 s after seeding). 30.8 (agent-drawn Mermaid on the desk) was APPROVED. Task 32 (Doctor and metrics, A22) was APPROVED.
+4. Checkpoint step (task 33) rerun results: 3 pytest failures (see Gaps) and two gate problems:
+   - 30.5 `pre` ok, `post` FAILED on `test_a38_valid_arrangement_changes_only_layout_and_narratives`. Counterexample (seed 1531288614): `valid_arrangements()` produced the narrative `'\ud800'`, a lone surrogate. `validate_arrangement` rejects it with a pydantic `string_unicode` error.
+   - 31.2 `pre` was blocked (exit 2, "blocked by task capme-agent-frontend/30.5: FAILED"). The checkpoint step ran `post` anyway. With no fresh `pre` setting the base, the diff was the whole uncommitted tree, and `post` recorded FAILED `out_of_scope`.
+5. Two leaks into the scope check: a Wave 4 Playwright test overwrote committed screenshots under `.agents/tasks/wave4-wiring/screens/`, and the Doctor CLI created `data/capme_l3.db`. The orchestrator restored the PNGs and added `data/` to `.gitignore`.
+6. Arbiter on 30.5: TEST_UPDATED. Design A27 types a narrative as `str`, pydantic rejects lone surrogates, so the implementation was right. The harness narrative strategy now excludes category `Cs`. Re-locked, sha256 `dccfb4494f7f2459e97bdb2955cba15027fededbc6eeb1a4d4d2e7fdadb5918b`. `record_arbiter_resolution` does not exist, so the `DISPUTE_RESOLUTION.md` entry is the record.
+7. Follow-up (`wf_fcbd5825159ae6ee`): built the missing 30.2 and 31.2 scope, fixed the stale `test_wire_protocol.py` migration assertion (now `[1, 2, 3]` for `0003_reports.sql`), made the `test_kiro_acp_facts.py` delete test accept both capability shapes, and fixed the Spec_Inspector gate mapping. The orchestrator synced the Tier_Registry; only the agent-frontend `tasks_md_sha256` changed.
+8. Side Arbiter (`wf_7744ee51fe5e2d67`) for 31.2: the harness test `test_parser_preserves_generated_task_entries` failed only in the full pytest run. The `_TITLE` strategy allowed leading and trailing whitespace, and the A18 header regex strips it. TEST_UPDATED: `_TITLE` strips and rejects empty titles, and an `@example` pins the stripped behaviour (`- [ ]* 31.1.  a b ` gives `a b`). Re-locked, sha256 `2751cf6d825e500feaa71a784574df2156e6e8f1505fe85cd2140135bfe6d4e1`. No assertion changed.
+9. Gate reruns, one at a time: 30.2, 30.5, 31.2, then the earlier gates whose harnesses import a changed module (8.2, 13.2, 18.3, 18.6, and 7.2 and 11.2, found by searching harness imports).
+10. Follow-up reviews: 30.2 APPROVED, 31.2 APPROVED, tests CHANGES_REQUESTED (see Gaps).
+
+### Gaps found
+
+- Prep steps tick a (b) task when its gate passes. They do not compare the Builder's disclosed scope with the task block, so 30.2 and 31.2 showed as done with scope missing.
+- Pipeline: `capme_step.py post` runs without a fresh `pre`. After a blocked `pre` (exit 2) the checkpoint step ran `post`, which diffed the whole uncommitted tree and recorded FAILED `out_of_scope`. `post` should refuse without a fresh `pre`.
+- Scope leaks: a Playwright test overwrote committed screenshots, and the Doctor CLI created `data/capme_l3.db` when `data/` was absent. Both reached the gate's scope check.
+- The Spec_Inspector gave 91 false "gate entry is missing" reasons on this repo (case 3 above).
+- Two locked harness defects, both resolved by the Arbiter with TEST_UPDATED: the 30.5 lone-surrogate generator and the 31.2 whitespace title generator.
+- The follow-up's test loop exhausted 2 passes. The Builder cannot write `.kiro/`, and the task needed the Delete row and two open points in `acp-spike.md`. The `followup-tests` review was CHANGES_REQUESTED on exactly that. The orchestrator applied the Delete-row update.
+- kiro-cli 3.3.0 sends deletes as shell `rm` (`kind: execute`, capability `shell`), not through the delete tool (`kind: delete`, `fs_write`). This broke the `test_kiro_acp_facts.py` expectation. A re-review of the `acp-spike.md` change is outstanding.
+- Gate reruns were chosen by searching harness imports. A transitive import could reach a changed module and was not checked.
+- The checkpoint's export check had no route to build a session export from L3, so a local script assembled the input. The follow-up added the CLI and the REST route.
+- The full pytest run printed an aiosqlite "Event loop is closed" thread warning. It did not fail a test.
+
+### Findings
+
+- Both TEST_UPDATED rulings changed only a harness generator. No `src/` change was needed in either.
+- 30.5 passing on attempt 4 may reflect the Arbiter's fix or a different random draw. It is NOT YET MEASURED which.
+- The side Arbiter did not rerun the 31.2 gate or a whole-tree run. The orchestrator's gate rerun PASSED (attempt 4), and the later full pytest run passed.
+- Task 32 review, non-blocking: Presenter latency is written by an UPDATE that races with the `turn_metrics` INSERT OR REPLACE. A Presenter that finishes first would leave `presenter_ms` NULL. A real LLM call makes this unlikely.
+- Task 30.2 review, non-blocking: gateway-initiated session deletion (not through REST) purges rows but does not GC snapshots. The action-to-decision link relies on matching by order.
+- Task 30.8 review: Mermaid 11.17.2 is pinned, loaded lazily, uses `securityLevel: 'strict'` and `htmlLabels: false`, and falls back to a code block on error. Tool output is excluded.
+- Task 33 check results: export and verify gave `OK` on the directory and the zip, and exit 1 with two failures (records hash, hash chain) after one byte was appended to a copy. The catch-up report reopened with an identical row, and unseen counts dropped to empty after mark-seen.
+
+### Cost
+
+NOT YET MEASURED (tokens, credits, wall time and peak memory for each run; the only timings recorded are the 19m47s and 19m37s full pytest runs).
+
+### Files changed
+
+Uncommitted when this section was written (`git status --short`: 115 entries, on top of HEAD `6518eb0`):
+
+- `src/capme/`: `views/` (8 entries), `agent/` (7), 4 more at the package top level, plus audit, inspect, Doctor and report modules and the new L3 migration `0003_reports.sql`. Exact per-file list NOT YET MEASURED beyond these counts.
+- `src/desktop/src/`: `projects/` (6), `views/` (5, including the Mermaid renderer), `app/` (2).
+- Tests: `tests/unit/python/` (including `test_wire_protocol.py` and the new `test_wave5_report_playwright.py`, `test_wave5_inspector_playwright.py` and `test_wave5_doctor_metrics_playwright.py`), the desktop unit tests, and 3 entries in the locked harness directory (`<harness>/`, written by the Arbiter re-locks and the Verifier, not by a Builder).
+- `verification/`: `gate_status.json`, `tier_registry.json`, `harness_hashes.json`, `log/verification_log.jsonl` and `.ids`, `task_state/capme-agent-frontend/` and `runs/capme-agent-frontend/` for 30.2, 30.5, 31.2, 8.2, 7.2, 18.3, 18.6, 13.2 and 11.2, and `vanilla/capme-agent-frontend/{30.2,30.5,31.2}`.
+- `.kiro/specs/capme-agent-frontend/`: `tasks.md` (ticks 30.2, 30.5, 30.7, 30.8, 31.2, 32 and parents 30 and 31), `DISPUTE_RESOLUTION.md`, `acp-spike.md` (Delete row and open points).
+- `.gitignore` (`data/` added), `.agents/tasks/wave5/` (new) and this file.
+- Stray: untracked repo-root `node_modules/`, not part of the work.
+
+### Open items
+
+- Safety point, user decision pending: kiro-cli 3.3.0 sends a delete as shell `rm` (`kind: execute`, capability `shell`). It is not classed FILE_DELETE (`permission.py` maps only kind `delete`), and the `fs_write` Critical_Scope deny in `autonomy.py` (line 493) does not match it. NOT YET VERIFIED live: whether the model always uses shell `rm` on 3.3.0, and whether the generated Policy_Profile denies a shell `rm` inside a Critical_Scope.
+- The action-to-decision link in the audit is derived from Work_Diff decisions, because `permission_requests` and `agent_actions` are never written in production.
+- `export_session` redacts snapshot bytes but not span `text`, so `verify` would flag a secret inside a cited span (pre-existing).
+- pytest-asyncio warns that `asyncio_default_fixture_loop_scope` is unset.
+- The aiosqlite "Event loop is closed" thread warning (PytestUnhandledThreadExceptionWarning) in the full run. Its source was not diagnosed.
+- Gate reruns were chosen from direct harness imports. Transitive imports were not checked.
+- Stray untracked `node_modules/` in the repo root.
+- Task 33 is not ticked: the re-review of the `acp-spike.md` change and the user's sign-off are outstanding. The Doctor "Bind address and token" check fails until `config/secrets.env` and the TLS settings exist.
+- The three cases in the defects subsection: the user decides whether to log them with `record_hardened_false_negative`.
+- Mutation runs on Wave 5 code: NOT YET MEASURED.
+
+### Wave 5 close: shell-delete hard stop (runs wf_757504464d28de19, wf_95ae208567edfef1)
+
+- Trigger: kiro-cli 3.3.0 sends a delete as a shell `rm` (`kind: execute`, capability `shell`), so the `fs_write` Critical_Scope deny and the FILE_DELETE classification did not apply. Found by a live `kiro` test in the Wave 5 follow-up, not by any gate.
+- Fix (`src/capme/agent/autonomy.py`, `shell_file_effects`; classification in `permission.py`): shell `rm`, `unlink`, `mv`, `find -delete` / `-exec rm` are parsed; operands and find start paths go through realpath; a delete or move touching a Critical_Scope or outside the Project_Root is a hard stop at every autonomy level; a computed command word (`$A`, `$(...)`, backticks, `eval`, `source`, `.`) or other unparseable possible delete asks. Tests: `tests/unit/python/test_shell_delete_hardstop_unit.py` (210).
+- Review loop: pass 1 found 4 bypasses (mv into a symlinked dir, compound shell constructs, bare shell reading stdin, unknown wrappers such as `nice`), fixed in pass 2; pass 2 found 2 more (`find` start dir through a symlink, expanded command word), reproduced by the orchestrator and fixed in a third, single-agent Builder run. The regex for computed command words can over-flag harmless commands (fails safe: ASK).
+- Gates rerun after the final change: 18.3, 18.6, 20.2 PASSED. mypy --strict clean; the 8 unit files importing autonomy pass (285); full non-tev1 pytest before the last change: 2148 passed, 4 failed in `test_kiro_policy_facts.py` (live kiro), caused by a stale probe profile `capme-probe-0300c168d5c0-ask.json` left in `~/.kiro/agents` by an earlier interrupted run; after moving it to /tmp the 4 tests passed (13 min). Open: that test fails whenever an earlier run is killed before cleanup.
+- Hardened false negatives for 30.2 (Req 17.2, 17.4, 17.5, 17.7) and 31.2 (Req 21.6, 21.3, arguable) logged with `scripts/backfill_wave5_hardened_false_negatives.py` (6 HARDENED_FALSE_NEGATIVE events). Task 33 ticked; Tier_Registry synced.

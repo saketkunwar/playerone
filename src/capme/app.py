@@ -20,7 +20,7 @@ import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import FastAPI, WebSocket
@@ -32,6 +32,8 @@ from capme.agent.gateway import AgentGateway
 from capme.agent.projects import Host, ProjectService, ProjectStore, build_projects_router
 from capme.agent.recovery import RecoveryService, graceful_shutdown
 from capme.agent.stack import AgentStack, build_agent_stack
+from capme.audit.rest import build_audit_router
+from capme.doctor import DoctorEnv, build_doctor_router
 from capme.deskhitl import DeskHitl, attach_desk_hitl
 from capme.memory.l3 import L3Store
 from capme.bridge.journal import Journal
@@ -44,6 +46,8 @@ from capme.rest import build_rest_router
 from capme.security.auth import WS_SUBPROTOCOL_PREFIX, BearerAuthMiddleware
 from capme.sessions import Clock, SessionManager
 from capme.sources.store import LocalFileSourceStore
+from capme.views.project_records import LazyBudget, LazyReportStore, build_report_source
+from capme.views.report import build_reports_router
 from capme.textslice import TextSlice, attach_text_slice
 from capme.voicewiring import VoiceTurns
 
@@ -222,6 +226,33 @@ def build_app(
     app.include_router(build_projects_router(project_service))
     app.include_router(
         build_agent_rest_router(lambda: agent_stack[0] if agent_stack else None)
+    )
+    # Hydration, audit navigation, export and deletion (design A16, Req 17).
+    app.include_router(
+        build_audit_router(
+            lambda: agent_stack[0] if agent_stack else None,
+            Path(l3_path).resolve().parent / "exports",
+        )
+    )
+    # Doctor (design A22, Req 22.4): read at request time, so the config file is current.
+    async def doctor_env() -> DoctorEnv:
+        data_dir = Path(l3_path).resolve().parent
+        fe = frontend if frontend is not None else _frontend_from(data_dir.parent / "config" / "capme.toml")
+
+        async def list_projects() -> list[Any]:
+            return await project_store.list()
+
+        return DoctorEnv(cfg, fe, data_dir, os.environ, list_projects)
+
+    app.include_router(build_doctor_router(doctor_env))
+    # Catch-up report (design A27, Req 27): records come from L3; the Arranger uses the Presenter's provider.
+    app.include_router(
+        build_reports_router(
+            build_report_source(l3_path, lambda: bool(agent_stack)),
+            store=LazyReportStore(l3_path),
+            provider=llm,
+            budget=LazyBudget(lambda: agent_stack[0] if agent_stack else None),
+        )
     )
 
     @app.websocket("/ws")

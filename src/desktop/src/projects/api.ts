@@ -2,6 +2,12 @@
 import { parseProject } from "./model";
 import type { Project } from "./model";
 import type { BudgetRow } from "./BudgetPage";
+import { parseMetrics } from "./MetricsPage";
+import type { ProjectMetrics } from "./MetricsPage";
+import { parseDoctor } from "./DoctorPage";
+import { parseInspect } from "./InspectorPage";
+import type { InspectReport } from "./InspectorPage";
+import type { DoctorReport } from "./DoctorPage";
 import type { SourceRow, SourceSkip } from "./SourcesPage";
 
 export type FetchLike = (
@@ -18,6 +24,12 @@ export interface ProjectApi {
   getSources(projectId: string): Promise<{ sources: SourceRow[]; skipped: SourceSkip[] }>;
   /** Used and limit per budget for today (Req 18.2). */
   getBudgets(projectId: string): Promise<BudgetRow[]>;
+  /** p50 and p95 of the per-turn metrics, per backend (Req 22.2). */
+  getMetrics(projectId: string): Promise<ProjectMetrics>;
+  /** The Doctor's checks (Req 22.4). */
+  getDoctor(): Promise<DoctorReport>;
+  /** The Spec_Inspector report for the project root (Req 21.6). */
+  getInspect(projectId: string): Promise<InspectReport>;
 }
 
 type Rec = Record<string, unknown>;
@@ -103,5 +115,8 @@ export function makeProjectApi(fetchFn: FetchLike, clientId: string, token?: str
     unarchive: (id) => call("POST", url(id, "/unarchive")),
     getSources: async (id) => parseSources(await read(url(id, "/sources"))),
     getBudgets: async (id) => parseBudgetRows(await read(url(id, "/budgets"))),
+    getMetrics: async (id) => parseMetrics(await read(url(id, "/metrics"))),
+    getInspect: async (id) => parseInspect(await read(url(id, "/inspect"))),
+    getDoctor: async () => parseDoctor(await read("/api/doctor")),
   };
 }

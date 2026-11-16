@@ -14,6 +14,7 @@ import os
 import re
 import shlex
 from dataclasses import dataclass, field
+from collections.abc import Callable
 from enum import StrEnum
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -178,6 +179,16 @@ def _peel(argv: list[str]) -> list[str]:
         elif name == "timeout":
             i = _skip_options(argv, 1, {"-s", "--signal", "-k", "--kill-after"})
             argv = argv[i + 1 :]  # the duration
+        elif name in {"nice", "setsid", "watch", "busybox"}:
+            argv = argv[_skip_options(argv, 1, {"-n", "--adjustment", "--interval"}) :]
+        elif name == "stdbuf":
+            argv = argv[_skip_options(argv, 1, {"-i", "-o", "-e", "--input", "--output", "--error"}) :]
+        elif name == "ionice":
+            argv = argv[_skip_options(argv, 1, {"-c", "-n", "-p", "-P", "-u", "--class", "--classdata"}) :]
+        elif name == "chroot":
+            argv = argv[_skip_options(argv, 1, {"--userspec", "--groups"}) + 1 :]  # the new root
+        elif name == "flock":
+            argv = argv[_skip_options(argv, 1, {"-w", "-E", "--timeout", "--conflict-exit-code"}) + 1 :]  # lock
         elif name == "xargs":
             argv = argv[_skip_options(argv, 1, {"-I", "-n", "-P", "-L", "-d", "-E", "-s", "-a"}) :]
         else:
@@ -309,6 +320,342 @@ def _outside_root(operand: str, root: str) -> bool:
     return not _inside(path, root)
 
 
+# ------------------------------------------------------------------ shell file effects
+#
+# kiro-cli 3.3.0 sends a file delete as a shell command (``kind: "execute"``). These helpers
+# find the paths a command deletes or moves, so a shell ``rm`` or ``mv`` is judged like the
+# ``fs_write`` it replaces. Anything that might delete but cannot be resolved sets ``unsafe``.
+
+_DELETERS = frozenset({"rm", "unlink", "rmdir", "trash", "trash-put", "shred"})
+_INTERPRETER_CODE_FLAGS = frozenset({"-c", "-e", "-E", "-p", "-pe", "-ne", "-i", "--eval", "--print"})
+_INLINE_DELETE = re.compile(
+    r"\b(rm|remove|unlink|rmdir|delete|shred|rename|replace|move|trash)\w*"
+    r"|\bshutil\b|\bos\.|\brimraf\b|\bfs\.",
+)
+_COMPUTED_COMMAND_WORD = re.compile(r"(?:^|[;&|(\n{]|\bthen\b|\bdo\b)\s*(?:\w+=\S*\s+)*[\"']?(?:\$|`)")
+_FIND_EXPR_START = ("-", "(", "!")
+_FIND_EXEC = frozenset({"-exec", "-execdir", "-ok", "-okdir"})
+_SHELL_KEYWORDS = frozenset(
+    {"{", "}", "!", "if", "then", "else", "elif", "fi", "for", "while", "until", "do", "done", "case", "esac", "select"}
+)
+_DELETE_WORD = re.compile(r"\b(rm|unlink|rmdir|shred|trash|trash-put|mv)\b|(?<![\w-])-delete\b")
+_HARMLESS_ARG_WORDS = frozenset(
+    {"echo", "printf", "grep", "egrep", "fgrep", "rg", "man", "which", "type", "whereis", "ls", "cat",
+     "head", "tail", "less", "more", "apropos", "help", "whatis", "test", "[", "true", "false", "sleep",
+     "wc", "diff", "stat", "file", "pwd", "cd", "pushd", "popd"}
+)
+_MAX_SCRIPT_BYTES = 65536
+Realpath = Callable[[str], str]
+
+
+@dataclass(frozen=True)
+class ShellEffects:
+    """Paths a shell command deletes or moves (absolute, symlinks resolved except the last part)."""
+
+    deletes: tuple[str, ...] = ()
+    moves: tuple[str, ...] = ()
+    recursive: bool = False
+    unsafe: bool = False  # might delete or move something that could not be resolved
+    simple_delete: str | None = None  # the command is exactly one non-recursive delete of one path
+    simple_move: tuple[str, str] | None = None  # the command is exactly ``mv SRC DST``
+
+    @property
+    def touched(self) -> tuple[str, ...]:
+        return (*self.deletes, *self.moves)
+
+
+def _strip_redirects(argv: list[str]) -> list[str]:
+    out: list[str] = []
+    skip = False
+    for tok in argv:
+        if skip:
+            skip = False
+        elif _is_redirect(tok):
+            skip = True
+            if out and out[-1].isdigit():
+                out.pop()
+        else:
+            out.append(tok)
+    return out
+
+
+def _resolve_operand(operand: str, cwd: str | None, realpath: Realpath) -> str | None:
+    """Absolute path of an operand, or None when it cannot be known statically."""
+    if not operand or any(c in operand for c in "$`{"):
+        return None
+    path = operand
+    if path.startswith("~"):
+        expanded = os.path.expanduser(path)
+        if expanded.startswith("~"):
+            return None
+        path = expanded
+    if not os.path.isabs(path):
+        if cwd is None:
+            return None
+        path = os.path.join(cwd, path)
+    if ".." in path.split("/"):
+        return os.path.normpath(realpath(path))
+    norm = os.path.normpath(path)
+    parent, last = os.path.split(norm)
+    if not last:
+        return norm
+    return os.path.join(os.path.normpath(realpath(parent)), last)
+
+
+def _operands(argv: list[str], with_arg: frozenset[str] = frozenset()) -> tuple[list[str], set[str], dict[str, str]]:
+    """Split ``argv[1:]`` into operands, short/long flags and option values."""
+    operands: list[str] = []
+    flags: set[str] = set()
+    values: dict[str, str] = {}
+    done = False
+    i = 1
+    while i < len(argv):
+        tok = argv[i]
+        if done or not tok.startswith("-") or tok == "-":
+            operands.append(tok)
+        elif tok == "--":
+            done = True
+        elif tok.startswith("--"):
+            name, eq, val = tok.partition("=")
+            flags.add(name)
+            if eq:
+                values[name] = val
+            elif name in with_arg and i + 1 < len(argv):
+                values[name] = argv[i + 1]
+                i += 1
+        else:
+            flags.update(tok[1:])
+            last = "-" + tok[-1]
+            if last in with_arg and i + 1 < len(argv):
+                values[last] = argv[i + 1]
+                i += 1
+        i += 1
+    return operands, flags, values
+
+
+def _find_effects(
+    argv: list[str], command: str, cwd: str | None, realpath: Realpath
+) -> tuple[list[str], bool, bool]:
+    """(paths a find deletes, recursive, unsafe)."""
+    paths: list[str] = []
+    for tok in argv[1:]:
+        if not paths and re.fullmatch(r"-[HLP]|-O\d?|-D\w+", tok):
+            continue  # find's global options (-L follows symlinks)
+        if tok.startswith(_FIND_EXPR_START) and tok != "-":
+            break
+        paths.append(tok)
+    deletes = bool(re.search(r"(?<![\w-])-delete\b", command))
+    unsafe = False
+    for i, tok in enumerate(argv):
+        if tok in _FIND_EXEC and i + 1 < len(argv):
+            target = _base(argv[i + 1])
+            if target in _DELETERS:
+                deletes = True
+            elif target == "mv" or _is_interpreter(target) or target in {"xargs", "eval"}:
+                deletes = True
+                unsafe = True
+    if not deletes:
+        return [], False, False
+    resolved: list[str] = []
+    for p in paths or ["."]:
+        found = _resolve_operand(p, cwd, realpath)
+        if found is None:
+            unsafe = True
+        else:
+            resolved.append(found)
+            real = os.path.normpath(realpath(found))  # find traverses a symlinked start directory
+            if real != found:
+                resolved.append(real)
+    return resolved, True, unsafe
+
+
+def shell_file_effects(command: str, cwd: str, realpath: Realpath = os.path.realpath) -> ShellEffects:
+    """Paths the shell ``command`` deletes or moves, resolved against ``cwd``.
+
+    Understands rm, unlink, rmdir, trash, shred, mv, ``find ... -delete`` and ``-exec rm``, ``cd``
+    before them, and ``;``, ``&&``, ``||``, ``|`` chains. A deleter whose operands cannot be
+    resolved (variables, command substitution, braces, pipes into xargs, inline interpreter
+    code that deletes) sets ``unsafe``. Raises ``ValueError`` if the command cannot be parsed.
+    """
+    return _effects(command, cwd, realpath, 0)
+
+
+def _effects(command: str, cwd0: str, realpath: Realpath, depth: int) -> ShellEffects:
+    if depth > _MAX_DEPTH:
+        raise ValueError("command nesting is too deep")
+    segs = _parse(command)
+    cwd: str | None = os.path.normpath(cwd0)
+    deletes: list[str] = []
+    moves: list[str] = []
+    recursive = False
+    unsafe = False
+    pure = True
+    n_delete_ops = 0
+    mv_ops: list[tuple[str, str]] = []
+    if _COMPUTED_COMMAND_WORD.search(command):
+        unsafe = True  # a command word made by expansion or substitution (the parser splits those out)
+    has_xargs = re.search(r"\bxargs\b", command) is not None
+    substitution = "`" in command or "$(" in command
+    scoping = any(c in command for c in "({")
+
+    for seg in segs:
+        argv = _strip_redirects(list(seg.argv))
+        if not argv:
+            continue
+        if argv[0] in _SHELL_KEYWORDS:
+            rest = list(argv)
+            while rest and rest[0] in _SHELL_KEYWORDS:
+                rest.pop(0)
+            if not rest:
+                continue
+            inner = _effects(shlex.join(rest), cwd or cwd0, realpath, depth + 1)
+            deletes += inner.deletes
+            moves += inner.moves
+            recursive = recursive or inner.recursive
+            unsafe = unsafe or inner.unsafe or cwd is None
+            pure = False
+            continue
+        name = _base(argv[0])
+        if "$" in argv[0] or "`" in argv[0] or name in {"eval", "source", "."} or argv[0] == ".":
+            unsafe = True  # the command word is computed or sourced: it could be a deleter
+            pure = False
+            if name not in {"eval"}:
+                continue
+        if name in _SHELLS:  # a shell that reads its script from stdin, a pipe or a file
+            reads_stdin = any(_is_redirect(t) and "<" in t for t in seg.argv)
+            file_ops = [a for a in argv[1:] if not a.startswith("-")]
+            if _DELETE_WORD.search(command) or reads_stdin:
+                unsafe = True
+            elif file_ops:
+                script_path = _resolve_operand(file_ops[0], cwd, realpath)
+                try:
+                    if script_path is None:
+                        raise OSError
+                    with open(script_path, encoding="utf-8") as fh:
+                        body = fh.read(_MAX_SCRIPT_BYTES + 1)
+                    if len(body) > _MAX_SCRIPT_BYTES:
+                        raise OSError
+                    inner = _effects(body, cwd or cwd0, realpath, depth + 1)
+                    deletes += inner.deletes
+                    moves += inner.moves
+                    recursive = recursive or inner.recursive
+                    unsafe = unsafe or inner.unsafe or cwd is None
+                except (OSError, UnicodeDecodeError):
+                    unsafe = True
+            pure = False
+            continue
+        if name in {"cd", "pushd", "popd"}:
+            if scoping:
+                unsafe = True
+            args, _, _ = _operands(argv)
+            if name == "popd" or len(args) > 1:
+                cwd = None
+            elif not args:
+                cwd = os.path.normpath(os.path.expanduser("~")) if name == "cd" else None
+            elif args[0] == "-":
+                cwd = None
+            else:
+                cwd = _resolve_operand(args[0], cwd, realpath)
+            continue
+        if name == "eval":
+            inner = _effects(" ".join(argv[1:]), cwd or cwd0, realpath, depth + 1)
+            deletes += inner.deletes
+            moves += inner.moves
+            recursive = recursive or inner.recursive
+            unsafe = unsafe or inner.unsafe or cwd is None
+            pure = False
+            continue
+        if _is_interpreter(name) and name not in _SHELLS:
+            code_flag = any(t in _INTERPRETER_CODE_FLAGS for t in argv[1:])
+            if code_flag and _INLINE_DELETE.search(" ".join(argv[1:])):
+                unsafe = True
+                pure = False
+            continue
+        if name == "find":
+            found, rec, bad = _find_effects(argv, command, cwd, realpath)
+            if found or bad:
+                deletes += found
+                recursive = recursive or rec
+                unsafe = unsafe or bad
+                pure = False
+            continue
+        if name in _DELETERS:
+            operands, flags, _ = _operands(argv)
+            rec = bool({"r", "R", "--recursive"} & flags) or name in {"rmdir"}
+            recursive = recursive or rec
+            if has_xargs or substitution or (name == "unlink" and not operands):
+                unsafe = True
+            if not operands:
+                continue
+            for op in operands:
+                found_path = _resolve_operand(op, cwd, realpath)
+                if found_path is None:
+                    unsafe = True
+                else:
+                    deletes.append(found_path)
+            n_delete_ops += 1
+            if rec or name in {"rmdir", "trash", "trash-put", "shred"}:
+                pure = False
+            continue
+        if name == "mv":
+            operands, flags, values = _operands(argv, frozenset({"-t", "-S", "--target-directory", "--suffix"}))
+            target_dir = values.get("-t") or values.get("--target-directory")
+            if has_xargs or substitution:
+                unsafe = True
+            sources = operands if target_dir is not None else operands[:-1]
+            dest = target_dir if target_dir is not None else (operands[-1] if operands else None)
+            if dest is None or not sources:
+                unsafe = True
+                pure = False
+                continue
+            dest_abs = _resolve_operand(dest, cwd, realpath)
+            dest_dir: str | None = None
+            if dest_abs is None:
+                unsafe = True
+            else:
+                if os.path.isdir(dest_abs):
+                    dest_dir = os.path.normpath(realpath(dest_abs))  # follows a symlinked directory
+                    moves.append(dest_dir)
+                else:
+                    moves.append(dest_abs)
+            src_abs: list[str] = []
+            for src in sources:
+                found_path = _resolve_operand(src, cwd, realpath)
+                if found_path is None:
+                    unsafe = True
+                else:
+                    src_abs.append(found_path)
+                    moves.append(found_path)
+                    if dest_dir is not None:
+                        moves.append(os.path.join(dest_dir, os.path.basename(found_path)))
+            if target_dir is None and len(sources) == 1 and dest_abs is not None and src_abs and not flags & {"t"}:
+                final_dst = os.path.join(dest_dir, os.path.basename(src_abs[0])) if dest_dir is not None else dest_abs
+                mv_ops.append((src_abs[0], final_dst))
+            else:
+                pure = False
+            continue
+        if name not in _HARMLESS_ARG_WORDS and any(
+            _base(w) in _DELETERS or _base(w) == "mv" for a in argv[1:] for w in a.split()
+        ):
+            unsafe = True  # a deleter behind a wrapper we do not know
+        pure = False
+
+    simple_delete = (
+        deletes[0] if pure and not unsafe and not moves and n_delete_ops == 1 and len(deletes) == 1 else None
+    )
+    simple_move = (
+        mv_ops[0] if pure and not unsafe and not deletes and len(mv_ops) == 1 and len(moves) in {2, 3} else None
+    )
+    return ShellEffects(
+        deletes=tuple(dict.fromkeys(deletes)),
+        moves=tuple(dict.fromkeys(moves)),
+        recursive=recursive,
+        unsafe=unsafe,
+        simple_delete=simple_delete,
+        simple_move=simple_move,
+    )
+
+
 # ------------------------------------------------------------------ hard stops
 
 
@@ -414,6 +761,9 @@ def decide(p: PolicySnapshot, a: AgentAction) -> PolicyDecision:
             return PolicyDecision(Decision.DENY, stop)
         if not segs:
             return PolicyDecision(Decision.ASK, "ask:empty_command")
+        shell_stop = _shell_file_decision(p, a, command, root)
+        if shell_stop is not None:
+            return shell_stop
         if level == "YOLO":
             return PolicyDecision(Decision.ALLOW, "yolo:allow")
         allowed = [*p.routine_commands, *p.check_commands]
@@ -426,6 +776,37 @@ def decide(p: PolicySnapshot, a: AgentAction) -> PolicyDecision:
     if kind in {ActionKind.NETWORK, ActionKind.MCP_TOOL} and level == "YOLO":
         return PolicyDecision(Decision.ALLOW, "yolo:allow")
     return PolicyDecision(Decision.ASK, "ask:unlisted_action")
+
+
+def _action_cwd(a: AgentAction, root: str) -> str:
+    state = a.state_after
+    if isinstance(state, dict):
+        cwd = state.get("cwd")
+        if isinstance(cwd, str) and cwd:
+            return cwd
+    return root
+
+
+def _shell_file_decision(
+    p: PolicySnapshot, a: AgentAction, command: str, root: str
+) -> PolicyDecision | None:
+    """A shell delete or move is judged like an fs_write to the same paths (kiro-cli 3.3.0)."""
+    try:
+        fx = shell_file_effects(command, _action_cwd(a, root))
+    except ValueError:
+        return PolicyDecision(Decision.ASK, "ask:unparsable_command")
+    real_root = os.path.normpath(os.path.realpath(root))
+    hard = _hard_scopes(p)
+    scopes = [_scope_path(path, real_root) for path in fx.touched]
+    if any(t.startswith("outside:") or any(_glob_matches(t, g) for g in hard) for t in scopes):
+        return PolicyDecision(Decision.DENY, "hard_stop:critical_scope")
+    if any(_glob_matches(t, g) for t in scopes for g in p.critical_scopes):
+        return PolicyDecision(Decision.ASK, "ask:project_critical_scope")
+    if fx.unsafe:
+        return PolicyDecision(Decision.ASK, "ask:unresolvable_file_operation")
+    if "." in scopes:
+        return PolicyDecision(Decision.ASK, "ask:project_root_target")
+    return None
 
 
 def _has_redirect(command: str) -> bool:
@@ -454,6 +835,8 @@ def _hard_stop_shell_globs() -> list[str]:
         globs += [f"*{dl}*|*{i}*" for i in _INTERPRETERS]
     for flag in _RECURSIVE_FLAGS:
         globs += [f"*rm *{flag}* {op}*" for op in ("/", "..", "~", "$")]
+    for cmd in ("rm", "unlink", "rmdir", "mv"):
+        globs += [f"*{cmd} *../*", f"*{cmd} *~*", f"*{cmd} * .."]
     return globs
 
 
@@ -465,6 +848,18 @@ def _abs_globs(root: str, scope: str) -> list[str]:
     out = [f"{base}/{scope}"]
     if scope.startswith("**/"):
         out.append(f"{base}/{scope[3:]}")
+    return out
+
+
+def _scope_shell_globs(fs_globs: list[str]) -> list[str]:
+    """Shell delete and move patterns for each fs_write deny path (kiro-cli 3.3.0 deletes by shell)."""
+    out: list[str] = []
+    for glob in fs_globs:
+        path = glob[:-3] if glob.endswith("/**") else glob
+        if not path.startswith("/") or path in {"", "/"}:
+            continue
+        for cmd in ("rm", "unlink", "rmdir", "mv"):
+            out.append(f"*{cmd} *{path}*")
     return out
 
 
@@ -491,7 +886,13 @@ def render_profile(p: PolicySnapshot) -> tuple[str, str]:
     fs_deny = _unique([g for s in _hard_scopes(p) for g in _abs_globs(root, s)])
     if fs_deny:
         rules.append(_rule("fs_write", "deny", fs_deny))
-    shell_deny = _unique([*_hard_stop_shell_globs(), *p.hard_stop_commands])
+    shell_deny = _unique(
+        [
+            *_hard_stop_shell_globs(),
+            *_scope_shell_globs(fs_deny),
+            *p.hard_stop_commands,
+        ]
+    )
     rules.append(_rule("shell", "deny", shell_deny))
 
     level = str(p.autonomy)

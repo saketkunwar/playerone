@@ -554,7 +554,7 @@ def test_empty_file_is_treated_as_a_new_database(tmp_path: Path) -> None:
         finally:
             await s.close()
 
-    assert run(go()) == [1, 2]
+    assert run(go()) == [1, 2, 3]
 
 
 def test_write_lock_held_by_another_connection_times_out_then_recovers(tmp_path: Path) -> None:
@@ -661,7 +661,7 @@ def test_failed_first_migration_leaves_no_trace_and_real_schema_applies_later(
         finally:
             await s.close()
 
-    assert run(real()) == [1, 2]
+    assert run(real()) == [1, 2, 3]
 
 
 def test_reopen_after_failure_in_later_migration_does_not_rerun_applied_ones(
@@ -795,7 +795,7 @@ def test_closing_twice_and_using_after_close(tmp_path: Path, cls: type[SqliteSto
             await s.applied_migrations()
         # a new store on the same file works after the old one closed
         again = await cls.open(tmp_path / "db.sqlite")
-        assert await again.applied_migrations() == [1, 2]
+        assert await again.applied_migrations() == ([1, 2, 3] if cls is L3Store else [1, 2])
         await again.close()
 
     run(go())
