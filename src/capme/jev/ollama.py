@@ -305,6 +305,10 @@ class OllamaJevClient:
             raise JevWarmUpError(f"Ollama is unreachable ({type(error).__name__})") from error
         if response.status_code == 404:
             raise JevWarmUpError(f"model {self.model} is not installed")
+        if response.status_code == 400 and "does not support generate" in response.text:
+            # Ollama 0.40+ rejects /api/generate for decision models. The systemone
+            # probe that follows sends the keep-alive and loads the model instead.
+            return
         if response.status_code != 200:
             raise JevWarmUpError(f"model load returned HTTP {response.status_code}")
 

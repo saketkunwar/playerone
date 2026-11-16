@@ -142,3 +142,13 @@ free -h && df -h ~
 - kiro-cli as the agent backend: `kiro-cli acp --agent-engine v3` with no other flags; details in `.kiro/specs/capme-agent-frontend/acp-spike.md`.
 - Commits: gpg signing works only while the passphrase cache is warm. If it times out, commit unsigned with `git -c commit.gpgsign=false commit` and re-sign in your own terminal (`git rebase --exec 'git commit --amend --no-edit -S' origin/main`). Never push unless asked.
 - Work on one machine at a time and pull first. `verification/gate_status.json` and `harness_hashes.json` conflict otherwise, and a mismatched harness hash fails a gate as tampered.
+
+## Laptop state (`pop-os`, set up 2026-11-16)
+
+- 7.1 GiB RAM, 6 cores. The memory-budget numbers above are from the 15 GiB desktop.
+- Python venv made with `uv` (the system has no `python3.12-venv`). Node 22.23.1. kiro-cli 3.3.0.
+- Ollama 0.40.16 in `~/.local/ollama` (user space, not a service; start with `ollama serve`). The model is `tev1:0.8b`, copied to the name `tev1`. The 4B `tev1:latest` needs about 5.5 GiB and did not load here under a 5 GiB cap.
+- Ollama 0.40 rejects `/api/generate` for decision models; `src/capme/jev/ollama.py` now lets the systemone probe do the load. With 0.8b, `-m tev1` gives 29 passed, 3 failed (direction checks: reask, `text_affect.reask`, `mutation_risk.cosmetic`). Run the `-m tev1` tests on the desktop with the 4B model.
+- Android: JDK 17.0.21 and SDK 36 in `~/android`; Gradle home is the default `~/.gradle`. `:app:compileDebugKotlin` passes.
+- Chromium: Playwright's Chrome for Testing, linked as `~/.local/bin/chromium`. The desk Playwright test passes.
+- Secrets: `config/secrets.env` is NOT in `.gitignore`. The laptop keeps them in `~/.config/capme/secrets.env` (mode 600), and `~/.bashrc` sets `CAPME_SECRETS_FILE` to it. TLS cert and key go in `~/.config/capme/tls/` (needs `sudo tailscale cert` once).
