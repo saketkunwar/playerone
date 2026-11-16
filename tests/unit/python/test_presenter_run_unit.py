@@ -119,3 +119,30 @@ async def test_exhausted_budget_gives_budget_blocked_and_no_model_call(tmp_path:
         assert c.of("agent.facts")[-1]["facts"]["presenter_status"] == "BUDGET_BLOCKED"
     finally:
         await close()
+
+
+async def test_released_csp_is_kept_in_csp_history_and_a_failed_one_is_not(tmp_path: Path) -> None:
+    """Req 17.1, 17.5: the Audit_Bundle and hydration read the released CSP from ``csp_history``."""
+    from capme.audit.session import stored_csp
+
+    r, close = await make_rig(tmp_path, presenter_provider=FakeProvider())
+    try:
+        c, sid = await one_turn(r)
+        message_id = (await stored_status(r, sid))[1]
+        row = await r.l3.fetchone(
+            "SELECT session_id, origin_render_cell, csp_json FROM csp_history WHERE message_id = ?", (message_id,)
+        )
+        assert row is not None and row[0] and row[1] in {
+            "GLANCEABLE_MOBILE", "GLANCEABLE_DESKTOP", "DEEP_AUDIT_MOBILE", "DEEP_AUDIT_DESKTOP"
+        }
+        stored = await stored_csp(r.l3, message_id)
+        assert stored is not None and stored["message_id"] == message_id
+        assert stored["spoken_projection"]["bluf_headline"] == HEADLINE
+    finally:
+        await close()
+    r2, close2 = await make_rig(tmp_path / "failed", presenter_provider=FakeProvider(fail=True))
+    try:
+        await one_turn(r2)
+        assert await r2.l3.fetchone("SELECT 1 FROM csp_history") is None
+    finally:
+        await close2()

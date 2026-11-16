@@ -30,17 +30,36 @@ from capme.agent.presenter import (
     build_segments,
     run_presenter,
 )
+from capme.bridge.mode_detector import render_cell_for
 from capme.bridge.server import CapmeBridge, ClientConnection
 from capme.csp.enrich import CspEnricher
 from capme.csp.models import CSP
 from capme.csp.pipeline import CspPipeline
 from capme.epistemic.derivation import CallsiteEntailment
 from capme.llm.provider import LLMProvider
+from capme.memory.l3 import L3Store
 from capme.sources.store import LocalFileSourceStore
 
 log = logging.getLogger(__name__)
 
 SETTING = "always"
+
+#: ``(csp, engine session id, origin Render_Cell)``: keeps the released CSP (Req 17.1, 17.5).
+StoreCsp = Callable[[CSP, str, str], Awaitable[None]]
+
+
+def store_released_csp(l3: L3Store) -> StoreCsp:
+    """Write a released Presenter CSP to ``csp_history``, so the Audit_Bundle export finds it."""
+
+    async def store(csp: CSP, session_id: str, origin_render_cell: str) -> None:
+        await l3.execute(
+            "INSERT OR REPLACE INTO csp_history"
+            " (message_id, session_id, created_at, turn_text, csp_json, origin_render_cell)"
+            " VALUES (?,?,?,?,?,?)",
+            (str(csp.message_id), session_id, int(time.time() * 1000), None, csp.model_dump_json(), origin_render_cell),
+        )
+
+    return store
 
 
 class _AlwaysOn:
@@ -78,7 +97,9 @@ class PresenterRunner:
         budget: BudgetGuard | None = None,
         setting: str = SETTING,
         on_latency: Callable[[str, int, int], Awaitable[None]] | None = None,
+        store_csp: StoreCsp | None = None,
     ) -> None:
+        self._store_csp = store_csp
         self._on_latency = on_latency  # (agent_session_id, turn_index, ms): Req 22.1
         self._provider = provider
         self._bridge = bridge
@@ -143,6 +164,12 @@ class PresenterRunner:
                 if record is not None:
                     ids.add(record.source_id)
             await store.cite(str(csp.message_id), sorted(ids))
+            if self._store_csp is not None:
+                cell = render_cell_for(origin.cognitive_mode, origin.device_class).value
+                try:
+                    await self._store_csp(csp, str(origin.session_id), cell)
+                except Exception:
+                    log.exception("could not store the released CSP of %s turn %s", agent_session_id, turn_index)
 
         started = time.monotonic()
         try:

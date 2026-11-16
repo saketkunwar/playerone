@@ -1,0 +1,11 @@
+{
+  "approved": true,
+  "findings": [
+    "Docstring of store_released_csp claims hydration reads csp_history; only audit/session.py does (likely). Reword.",
+    "Crash between cite and the turn_record presenter_message_id update leaves an orphan csp_history row that purge cannot find (possible).",
+    "Wave 4 assertion narrowing is justified (test re-points the turn), but no test now shows session delete removes the Presenter's own CSP row (confirmed). Add a delete check.",
+    "No direct csp_history assertion on session_id / origin_render_cell == DEEP_AUDIT_DESKTOP (confirmed, minor).",
+    "Approve 2 s delay is described but never asserted as disabled first (confirmed, minor)."
+  ],
+  "reviewDoc": ".agents/tasks/wave6/34.1-review.md"
+}

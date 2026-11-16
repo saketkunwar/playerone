@@ -38,7 +38,7 @@ from capme.agent.permission import (
 )
 from capme.agent.projects import HostPaths, Project, ProjectStore
 from capme.agent.metrics import store_presenter_latency
-from capme.agent.presenter_run import PresenterRunner
+from capme.agent.presenter_run import PresenterRunner, store_released_csp
 from capme.agent.session_state import L3SessionStore, store_event
 from capme.agent.wire import AgentWire
 from capme.agent.recovery import RecoveryService, crash_handler_for
@@ -471,6 +471,7 @@ async def build_agent_stack(
             budget=budget,
             setting=presenter_setting,
             on_latency=store_presenter_latency(l3),
+            store_csp=store_released_csp(l3),
         )
         if presenter_provider is not None
         else None

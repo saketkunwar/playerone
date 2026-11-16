@@ -16,6 +16,9 @@ task 2.1). Scenario keys (all optional):
                                                         send a request, wait for the answer,
                                                         check it against ``expect`` (subset match)
     {"wait_cancel": true}                               wait for session/cancel, stop "cancelled"
+    {"write_file": {"path": ..., "text": ..., "if_selected": "<optionId>"}}
+                                                        write the file, only when the last permission
+                                                        answer selected that option (an approved write)
     {"sleep_ms": N}
     {"raw": <any JSON object>}                          send the object unchanged
     {"crash": <exit code>}                              exit at once (crash point)
@@ -98,6 +101,7 @@ class FakeAgent:
         self.prompt_index = 0
         self.next_id = 1000
         self.session_id = DEFAULT_SESSION_ID
+        self.last_option: str | None = None  # optionId of the latest permission answer
         self.pending: list[Json] = []  # messages read while waiting, replayed in order
 
     # ------------------------------------------------------------ plumbing
@@ -152,6 +156,11 @@ class FakeAgent:
                 self.update(step["update"])
             elif "raw" in step:
                 self.send(step["raw"])
+            elif "write_file" in step:
+                spec_w = step["write_file"]
+                needed = spec_w.get("if_selected")
+                if needed is None or self.last_option == needed:
+                    Path(spec_w["path"]).write_text(spec_w["text"], encoding="utf-8")
             elif "sleep_ms" in step:
                 time.sleep(step["sleep_ms"] / 1000)
             elif "crash" in step:
@@ -192,6 +201,7 @@ class FakeAgent:
                 return "cancelled"
             if m.get("id") == rid and "method" not in m:
                 answer = m.get("result", {}).get("outcome", {})
+                self.last_option = answer.get("optionId")
                 expect = step.get("expect")
                 ok = expect is None or all(answer.get(k) == v for k, v in expect.items())
                 self.record({"answer": answer, "request_id": rid, "matched_expect": ok})

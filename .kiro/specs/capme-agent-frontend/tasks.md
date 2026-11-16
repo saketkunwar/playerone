@@ -743,7 +743,7 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
   - _Tier: 1_
   - _Requirements: 9.13, 15.6, 16.3_
 
-  - [ ] 34.1 Desktop end-to-end (Playwright, fake ACP agent)
+  - [x] 34.1 Desktop end-to-end (Playwright, fake ACP agent)
     - Start a session, approve a write on the desk, see facts and a Presenter CSP on an injected provider, export and verify the session
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_

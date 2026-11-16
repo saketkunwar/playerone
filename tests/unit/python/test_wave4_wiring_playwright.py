@@ -538,7 +538,10 @@ def test_audit_navigation_export_verify_and_delete(browser: Browser, server: Ser
                         [("SELECT 1 FROM agent_sessions WHERE agent_session_id = ?", (sid,))])
         assert not _sql(server.tmp / "data" / "capme_l3.db",
                         [("SELECT 1 FROM turn_records WHERE agent_session_id = ?", (sid,))])
-        assert not _sql(server.tmp / "data" / "capme_l3.db", [("SELECT 1 FROM csp_history", ())])
+        # The Presenter's own released CSP is also in csp_history now (task 34.1 fix). _seed_csp re-pointed the
+        # turn at the seeded CSP, so only the seeded one is the session's CSP here.
+        assert not _sql(server.tmp / "data" / "capme_l3.db",
+                        [("SELECT 1 FROM csp_history WHERE message_id = ?", (MESSAGE_ID,))])
         left = {p.name for p in snapshots.iterdir()}
         assert left == {source_id}, left
         _shot5(page, "30.2_audit_after_delete")
