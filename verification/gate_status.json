@@ -236,7 +236,7 @@
     },
     "capme-agent-frontend/16.2": {
       "status": "PASSED",
-      "ts_utc": "2026-11-13T02:03:02.704106+00:00",
+      "ts_utc": "2026-11-16T12:51:30.827025+00:00",
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null

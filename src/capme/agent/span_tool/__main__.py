@@ -56,7 +56,12 @@ class SpanStore:
         return str(row[0]), int(row[1])
 
     def _slice(self, source_id: str, start: int, end: int) -> str:
-        with open(self.sources / source_id, "rb") as fh:
+        # The stack keeps a Project's snapshots in ``sources/<project_id>/<source_id>`` (stack.sources_for);
+        # ``sources/<source_id>`` is the flat layout of the design. Look in the Project directory first.
+        path = self.sources / self.project_id / source_id
+        if not path.is_file():
+            path = self.sources / source_id
+        with open(path, "rb") as fh:
             fh.seek(start)
             data = fh.read(end - start)
         try:

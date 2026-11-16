@@ -17,6 +17,8 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import shutil
+import tempfile
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -57,9 +59,13 @@ from capme.ledger.ledger import DeferReason as LedgerDeferReason
 from capme.llm.provider import LLMProvider
 from capme.memory.l3 import L3Store
 from capme.memory.l4 import L4Store
+from capme.sources.indexer import ScanConfig, scan_folders
+from capme.sources.indexer import SourceFolder as ScanFolder
 from capme.sources.store import LocalFileSourceStore
 
 log = logging.getLogger(__name__)
+
+INDEX_INTERVAL_S = 60.0  # design A9: the indexer re-scans every Source_Folder this often
 
 AGENT_PREFIX = "agent:"
 _CLOSED_LEDGER = frozenset({"SUPERSEDED", "DECLINED"})
@@ -314,10 +320,43 @@ class AgentStack:
     sources_for: Callable[[Any], LocalFileSourceStore]
     _closers: list[Callable[[], Any]] = field(default_factory=list)
     _tasks: set[asyncio.Task[None]] = field(default_factory=set)
+    _index_task: asyncio.Task[None] | None = None
+    _index_next_check: float = 0.0
+    _index_state: dict[str, tuple[float, tuple[tuple[str, str], ...]]] = field(default_factory=dict)
 
     async def tick(self) -> None:
-        """Expire approval holds (Req 9.8, 25.14). Called from the maintenance loop."""
+        """Expire approval holds (Req 9.8, 25.14) and start the Source_Folder indexer. Called from the maintenance loop."""
         await self.permission_bridge.tick()
+        self._schedule_index()
+
+    def _schedule_index(self) -> None:
+        """At most one indexer run at a time, checked once a second (design A9: on Project save and every 60 s)."""
+        if self._index_task is not None and not self._index_task.done():
+            return
+        now = time.monotonic()
+        if now < self._index_next_check:
+            return
+        self._index_next_check = now + 1.0
+        task = asyncio.get_running_loop().create_task(self._index_due(now))
+        self._index_task = task
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _index_due(self, now: float) -> None:
+        """Scan the Source_Folders of every Project that is new, changed, or not scanned for ``INDEX_INTERVAL_S``."""
+        try:
+            for project in await self.projects.list(include_archived=False):
+                if not project.source_folders:
+                    continue
+                signature = tuple((f.path, f.label) for f in project.source_folders)
+                last = self._index_state.get(str(project.project_id))
+                if last is not None and last[1] == signature and now - last[0] < INDEX_INTERVAL_S:
+                    continue
+                self._index_state[str(project.project_id)] = (now, signature)
+                folders = [ScanFolder(Path(f.path), f.label) for f in project.source_folders]
+                await scan_folders(self.sources_for(project), folders, ScanConfig(project_root=Path(project.root)))
+        except Exception:
+            log.exception("source indexing failed")
 
     async def aclose(self) -> None:
         await self.wire.aclose()
@@ -375,12 +414,19 @@ async def build_agent_stack(
     closers.append(budget.close)
 
     recovery = RecoveryService(l3)
+    # The Span_Tool (Req 13): each session of the Kiro backend gets the ``capme-sources`` MCP server and a sink
+    # socket. The socket directory is short (a Unix socket path is limited) and private to this process.
+    gateway_holder: list[AgentGateway] = []
+    span_dir: Path | None = None
     if backend is None:
+        span_dir = Path(tempfile.mkdtemp(prefix="capme-sp-"))
+        closers.append(lambda: shutil.rmtree(span_dir, ignore_errors=True))
         backend = KiroAcpBackend(
             kiro_bin=kiro_bin,
             policy_snapshot=lambda project: snapshot_from_project(project, host),
             agents_dir=agents_dir,
             recorder=recovery.record_process,
+            session_span_tool_server=lambda project, sid: gateway_holder[0].span_tool_entry(project, sid),
         )
 
     if turn_sources is None:
@@ -431,7 +477,10 @@ async def build_agent_stack(
         turn_db=l3,
         turn_sources=turn_sources,
         orchestrator=orchestrator,
+        span_socket_dir=span_dir,
+        data_dir=data_dir if span_dir is not None else None,
     )
+    gateway_holder.append(gateway)
 
     async def persist_event(event: Any) -> None:
         await store_event(l3, event)
