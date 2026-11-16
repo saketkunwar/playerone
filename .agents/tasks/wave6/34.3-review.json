@@ -1,0 +1,16 @@
+{
+  "approved": false,
+  "findings": [
+    "Origin recorded at submit, not at turn start: a queued prompt from the other device re-routes a running turn (confirmed). Carry the origin on QueuedPrompt/turn.",
+    "Origin is set before submit_prompt, so refused prompts (closed, budget, queue full, ungated hold) still change routing (confirmed). Set it after a successful submit.",
+    "Fallback to DEEP_AUDIT_DESKTOP when the origin client is gone means a HIGH_CRITICAL request from a KINETIC phone turn is no longer deferred after disconnect (confirmed). Prefer failing toward DEFER or document the decision.",
+    "Origin stores a connection UUID, so a reconnect with a new client id loses it (confirmed from code, untested). Store the cell or device info instead.",
+    "Voice prompts that bypass AgentWire.on_prompt inherit a stale origin (likely).",
+    "_prompt_client is never pruned on session close or delete (confirmed, small).",
+    "Credits fallback to usage.credits could double count a numeric session_usage total (possible). Restrict to turn_completion and add a test.",
+    "Live test: phone TAP rejection checked only by sleep(3) and no file; credits amount not compared with the turn_completion value; headline minimum words not asserted (confirmed).",
+    "Missing unit tests for phone plus desk both prompting, a mode change between prompt and request, and a reconnect (confirmed).",
+    "Fix 2 cannot add TAP to a HIGH_CRITICAL request (surfaces do not depend on the cell); _drain re-check has no lost-prompt or double-processing window (confirmed, no action)."
+  ],
+  "reviewDoc": ".agents/tasks/wave6/34.3-review.md"
+}

@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from capme.csp.models import CSP
-from capme.csp.validator import SUPPORTED_CSP_VERSION
+from capme.csp.validator import MIN_HEADLINE_WORDS, SUPPORTED_CSP_VERSION
 
 GLOSSARY_WORD_LIMIT = 25
 
@@ -48,7 +48,7 @@ def build_system_prompt(
         "then the remaining fields. Inside `epistemic_summary`, `earcon_cue` must be the "
         "first key.",
         f"Set `csp_version` to {SUPPORTED_CSP_VERSION!r} and `message_id` to {message_id}.",
-        f"The `bluf_headline` must be at most {headline_ceiling} words.",
+        f"The `bluf_headline` must have at least {MIN_HEADLINE_WORDS} and at most {headline_ceiling} words.",
     ]
     if sources:
         table = "\n".join(f"- {s.title} ({s.length} bytes)" for s in sources)

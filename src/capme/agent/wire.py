@@ -24,6 +24,7 @@ import logging
 import time
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
@@ -53,7 +54,9 @@ from capme.bridge.agent_events import (
     withdraw_hitl_request,
 )
 from capme.bridge.events import HitlAnswer, Notice
+from capme.bridge.mode_detector import render_cell_for
 from capme.bridge.server import CapmeBridge, ClientConnection
+from capme.csp.models import RenderCell
 from capme.memory.l3 import L3Store
 from capme.sources.store import LocalFileSourceStore
 
@@ -100,6 +103,14 @@ def _message_lines(lines: tuple[str, ...]) -> list[str]:
     return text.splitlines()
 
 
+@dataclass(frozen=True)
+class PromptOrigin:
+    """Who sent a prompt: the client id and the Render_Cell it had at that moment."""
+
+    client_id: UUID
+    cell: RenderCell
+
+
 class AgentWire:
     def __init__(
         self,
@@ -124,6 +135,45 @@ class AgentWire:
         self._facts: dict[tuple[str, int], TurnFacts] = {}
         self._tasks: set[asyncio.Task[None]] = set()
         self._desk_proposals: dict[UUID, Any] = {}
+
+    def origin_cell(self, session_id: str) -> RenderCell | None:
+        """Render_Cell a request of the session's running turn is routed from, or None between turns.
+
+        The origin is the client that sent the prompt of the running turn (the gateway sets it when
+        that turn starts). While that client is connected its CURRENT cell is used: engine Req 13.8
+        defers WHILE the Cognitive_Mode is KINETIC or GLANCEABLE, when the request arrives. When it is
+        gone (disconnected, or reconnected under a new client id) the cell it had at prompt time is
+        used, so the routing does not depend on the connection.
+        """
+        origin = self._gateway.origin_of(session_id)
+        if not isinstance(origin, PromptOrigin):
+            return None
+        conn = self._bridge.connection(origin.client_id)
+        if conn is None:
+            return origin.cell
+        return render_cell_for(conn.cognitive_mode, conn.device_class)
+
+    def voice_submitter(self, conn: ClientConnection, session_id: str) -> Callable[[str], Any]:
+        """``submit_prompt`` callable for a ``ReadBackController``: sends a voice prompt with its origin."""
+
+        async def submit(text: str) -> None:
+            try:
+                await self._submit(conn, session_id, text, "voice")
+            except GatewayNotice as notice:
+                await self._notice(conn, notice.code, notice.message)
+
+        return submit
+
+    async def _submit(self, conn: ClientConnection, session_id: str, text: str, input_kind: str) -> None:
+        origin = PromptOrigin(conn.client_id, render_cell_for(conn.cognitive_mode, conn.device_class))
+        await self._gateway.submit_prompt(
+            session_id,
+            text,
+            client_id=str(conn.client_id),
+            input_kind=input_kind,
+            device_class=conn.device_class.value,
+            origin=origin,
+        )
 
     # ----- install -----
 
@@ -270,13 +320,7 @@ class AgentWire:
 
     async def on_prompt(self, conn: ClientConnection, prompt: AgentPrompt) -> None:
         try:
-            await self._gateway.submit_prompt(
-                str(prompt.agent_session_id),
-                prompt.text,
-                client_id=str(conn.client_id),
-                input_kind=prompt.input.lower(),
-                device_class=conn.device_class.value,
-            )
+            await self._submit(conn, str(prompt.agent_session_id), prompt.text, prompt.input.lower())
         except GatewayNotice as notice:
             await self._notice(conn, notice.code, notice.message)
 

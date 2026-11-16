@@ -755,7 +755,7 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 14.4, 15.6, 16.3_
 
-  - [ ] 34.3 Live kiro-cli and Muse run (tests marked `kiro` and `muse`)
+  - [x] 34.3 Live kiro-cli and Muse run (tests marked `kiro` and `muse`)
     - A real session in a temporary git repo: approved write, declined write, approved command, HIGH_CRITICAL write deferred from KINETIC and approved at the desk, ungated check, Presenter on Muse, budget warning with a low test budget
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_

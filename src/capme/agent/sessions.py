@@ -58,17 +58,27 @@ Subscriber = Callable[[AgentEvent], Awaitable[None]]
 
 
 class QueuedPrompt(str):
-    """A queued prompt text that remembers its input kind and the prompting Device_Class."""
+    """A queued prompt text that remembers its input kind, the prompting Device_Class and its origin.
+
+    ``origin`` is an opaque value the caller attached (the wire stores a ``PromptOrigin``). The gateway
+    copies it to ``SessionRuntime.origin`` when this prompt's turn starts, not when it is submitted.
+    """
 
     input_kind: str | None
     device_class: str | None
+    origin: Any
 
     def __new__(
-        cls, text: str, input_kind: str | None = None, device_class: str | None = None
+        cls,
+        text: str,
+        input_kind: str | None = None,
+        device_class: str | None = None,
+        origin: Any = None,
     ) -> QueuedPrompt:
         obj = super().__new__(cls, text)
         obj.input_kind = input_kind
         obj.device_class = device_class
+        obj.origin = origin
         return obj
 
 
@@ -100,6 +110,7 @@ class SessionRuntime:
     abort_reason: str | None = None  # stop reason for a drain cancelled from outside
     crashed: bool = False  # the open turn ended with BACKEND_CRASHED (Req 19.1)
     guard: Any = None  # per-turn state of the AgentOrchestrator (agent/orchestrator.py), or None
+    origin: Any = None  # origin of the prompt whose turn is running, or None between turns
 
     @property
     def running(self) -> bool:

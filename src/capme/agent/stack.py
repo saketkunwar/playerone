@@ -63,8 +63,9 @@ log = logging.getLogger(__name__)
 
 AGENT_PREFIX = "agent:"
 _CLOSED_LEDGER = frozenset({"SUPERSEDED", "DECLINED"})
-#: Heads-down cells defer HIGH_CRITICAL requests (engine Req 13.8). The agent request does not know
-#: the origin client, so it is routed as from the desktop: the answer rules still apply.
+#: Heads-down cells defer HIGH_CRITICAL requests (engine Req 13.8). When the client that sent the
+#: session's latest prompt is not known (not connected any more), a request is routed as from the
+#: desktop: the answer rules still apply.
 DEFAULT_ORIGIN_CELL = RenderCell.DEEP_AUDIT_DESKTOP
 
 
@@ -186,6 +187,8 @@ class EngineProposalGate:
         self._bridge = bridge
         self._permission = permission_bridge
         self._cell = origin_cell
+        #: Render_Cell of the client that prompted a session, or None (then ``origin_cell`` is used).
+        self.origin_for: Callable[[str], RenderCell | None] | None = None
         self._timeout = approval_timeout_s
         self._classify = classify if classify is not None else self._engine_classify
         self._deadlines: set[asyncio.Task[None]] = set()
@@ -216,7 +219,8 @@ class EngineProposalGate:
             if parts_hit(ctx.action.target_scope, ctx.scopes):
                 tier = RiskTier.HIGH_CRITICAL
             classification = RiskClassification(risk_tier=tier, reversible=base.reversible)
-            decision = route(proposal, classification, self._cell)
+            cell = self.origin_for(ctx.session_id) if self.origin_for is not None else None
+            decision = route(proposal, classification, cell or self._cell)
             if decision.action == "EXECUTE_NOW":  # tier NONE (engine Req 13.15)
                 await self._desk.gate.executor.execute(proposal)
             elif decision.action == "DEFER":
@@ -485,6 +489,7 @@ async def build_agent_stack(
         presenter=presenter,
     )
     wire.install(desk, orchestrator)
+    proposal_gate.origin_for = wire.origin_cell
     return AgentStack(
         gateway=gateway,
         orchestrator=orchestrator,

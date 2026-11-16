@@ -522,11 +522,13 @@ class AgentGateway:
         client_id: str | None = None,
         input_kind: str | None = None,
         device_class: str | None = None,
+        origin: Any = None,
     ) -> SessionRecord:
         runtime = self._runtime(session_id)
         if runtime.record.status in _TERMINAL:
             raise GatewayNotice("SESSION_CLOSED", runtime.record.agent_session_id)
-        prompt = QueuedPrompt(prompt, input_kind, device_class)
+        # The origin travels with the prompt; it becomes the session's origin only when the turn starts.
+        prompt = QueuedPrompt(prompt, input_kind, device_class, origin)
         if self._orch is not None:
             await self._orch.check_prompt(runtime)  # Budget_Guard and ungated hold (Req 18.3, 10.4)
         if runtime.running or runtime.started is None:
@@ -559,42 +561,54 @@ class AgentGateway:
     async def _drain(self, runtime: SessionRuntime, text: str | None) -> None:
         self._cancel_idle(runtime)
         try:
-            while text is not None:
-                started = runtime.started
-                if started is None:
+            while True:
+                while text is not None:
+                    started = runtime.started
+                    if started is None:
+                        break
+                    if not await self._prepare_turn(runtime):
+                        break
+                    runtime.origin = getattr(text, "origin", None)  # this turn's requests route from it
+                    try:
+                        runtime.crashed = False
+                        await self._begin_guard(runtime)
+                        await self._open_turn(runtime, text)
+                        await self._set_status(runtime, SessionStatus.RUNNING)
+                        await self._backend.prompt(started, text)
+                    except asyncio.CancelledError:
+                        await self._abandon_guard(runtime)
+                        await self._finish_turn(runtime, runtime.abort_reason or "CANCELLED")
+                        raise
+                    except Exception:
+                        await self._set_status(runtime, SessionStatus.FAILED)
+                        await self._end_guard(runtime, "BACKEND_ERROR")
+                        await self._finish_turn(runtime, "BACKEND_ERROR")
+                        return
+                    if runtime.crashed:
+                        await self._end_guard(runtime, "BACKEND_CRASHED")
+                        await self._finish_turn(runtime, "BACKEND_CRASHED")
+                        await self._fail_after_crash(runtime)
+                        return
+                    await self._end_guard(runtime, "END_TURN")
+                    await self._finish_turn(runtime, "END_TURN")
+                    text = runtime.queue.popleft() if runtime.queue else None
+                if runtime.started is not None:
+                    await self._set_status(runtime, SessionStatus.IDLE)
+                # A prompt queued while the IDLE status was being sent would be stranded: run it now.
+                if runtime.started is None or not runtime.queue or runtime.record.status in _TERMINAL:
                     break
-                if not await self._prepare_turn(runtime):
-                    break
-                try:
-                    runtime.crashed = False
-                    await self._begin_guard(runtime)
-                    await self._open_turn(runtime, text)
-                    await self._set_status(runtime, SessionStatus.RUNNING)
-                    await self._backend.prompt(started, text)
-                except asyncio.CancelledError:
-                    await self._abandon_guard(runtime)
-                    await self._finish_turn(runtime, runtime.abort_reason or "CANCELLED")
-                    raise
-                except Exception:
-                    await self._set_status(runtime, SessionStatus.FAILED)
-                    await self._end_guard(runtime, "BACKEND_ERROR")
-                    await self._finish_turn(runtime, "BACKEND_ERROR")
-                    return
-                if runtime.crashed:
-                    await self._end_guard(runtime, "BACKEND_CRASHED")
-                    await self._finish_turn(runtime, "BACKEND_CRASHED")
-                    await self._fail_after_crash(runtime)
-                    return
-                await self._end_guard(runtime, "END_TURN")
-                await self._finish_turn(runtime, "END_TURN")
-                text = runtime.queue.popleft() if runtime.queue else None
-            if runtime.started is not None:
-                await self._set_status(runtime, SessionStatus.IDLE)
+                text = runtime.queue.popleft()
         finally:
             if runtime.turn is not None:  # no open record is left behind
                 await self._finish_turn(runtime, runtime.abort_reason or "BACKEND_ERROR")
             if runtime.drain is asyncio.current_task():
                 runtime.drain = None
+                runtime.origin = None
+
+    def origin_of(self, session_id: str) -> Any:
+        """Origin of the prompt whose turn is running in the session, or None."""
+        runtime = self._runtimes.get(session_id)
+        return None if runtime is None else runtime.origin
 
     async def _prepare_turn(self, runtime: SessionRuntime) -> bool:
         """Before a turn: current Project, then Budget_Guard and ungated hold (design A3).
@@ -784,6 +798,7 @@ class AgentGateway:
         await self._cancel_drain(runtime)
         runtime.abort_reason = None
         await self._stop_child(runtime)
+        runtime.origin = None
         await self._set_status(runtime, SessionStatus.CLOSED)
         return runtime.record
 

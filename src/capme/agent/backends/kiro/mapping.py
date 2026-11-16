@@ -40,10 +40,30 @@ def _number(value: object) -> int | float | None:
     return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
+def _turn_credits(kiro: dict[str, Any]) -> int | float | None:
+    """Credits of one turn from ``turn_completion``: ``promptTurnSummaries: [{unit: credit, usage: n}]``.
+
+    ``session_usage`` carries the session total, not the turn, so it is not read here.
+    """
+    summaries = kiro.get("promptTurnSummaries")
+    if kiro.get("kind") != "turn_completion" or not isinstance(summaries, list):
+        return None
+    amounts = [
+        n
+        for item in summaries
+        if isinstance(item, dict) and item.get("unit") == "credit"
+        for n in [_number(item.get("usage"))]
+        if n is not None
+    ]
+    return sum(amounts) if amounts else None
+
+
 def _usage_payload(update: dict[str, Any]) -> dict[str, JsonValue]:
     kiro = kiro_meta(update)
     usage = _dict(kiro.get("usage")) or kiro
-    credits = _number(usage.get("credits"))
+    credits = _turn_credits(kiro)
+    if credits is None:
+        credits = _number(usage.get("credits"))
     inp = usage.get("input_tokens", usage.get("inputTokens"))
     out = usage.get("output_tokens", usage.get("outputTokens"))
     ctx = _number(usage.get("context_percent", usage.get("contextPercent")))

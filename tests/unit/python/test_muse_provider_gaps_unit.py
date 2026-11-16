@@ -250,3 +250,12 @@ def test_config_value_feeds_key_loader(tmp_path: Path) -> None:
     other = tmp_path / "missing.json"
     with pytest.raises(ConfigError):  # the env variable wins over the configured value
         load_muse_key({"CAPME_MUSE_AUTH_FILE": str(other)}, str(path))
+
+
+def test_system_prompt_states_the_headline_minimum_the_validator_enforces() -> None:
+    """Task 34.3: Muse wrote 10 and 11 word headlines because the prompt only gave the maximum."""
+    from capme.csp.prompts import build_system_prompt
+    from capme.csp.validator import MIN_HEADLINE_WORDS
+
+    text = build_system_prompt(message_id=uuid.uuid4(), headline_ceiling=20)
+    assert f"at least {MIN_HEADLINE_WORDS} and at most 20 words" in text
