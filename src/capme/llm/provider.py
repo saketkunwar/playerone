@@ -66,8 +66,11 @@ ANTHROPIC = "anthropic"
 MUSE = "muse"
 
 
-def get_provider(settings: Settings) -> LLMProvider:
-    """``AnthropicProvider`` unless another provider is named (Req 2.2)."""
+def get_provider(settings: Settings, muse_auth_file: str | None = None) -> LLMProvider:
+    """``AnthropicProvider`` unless another provider is named (Req 2.2).
+
+    ``muse_auth_file`` is the ``[muse].auth_file`` value; ``CAPME_MUSE_AUTH_FILE`` wins (Req 5.4).
+    """
     name = (settings.llm_provider or ANTHROPIC).strip().lower()
     if name == MUSE:
         from capme.llm.muse_provider import MuseProvider, load_muse_key
@@ -75,7 +78,7 @@ def get_provider(settings: Settings) -> LLMProvider:
         if not settings.llm_model:
             raise ConfigError("CAPME_LLM_MODEL is not set")
         return MuseProvider(
-            load_muse_key(), settings.llm_model, max_tokens=settings.llm_max_tokens
+            load_muse_key(auth_file=muse_auth_file), settings.llm_model, max_tokens=settings.llm_max_tokens
         )
     if name != ANTHROPIC:
         raise ConfigError(f"unsupported CAPME_LLM_PROVIDER {settings.llm_provider!r}")

@@ -374,3 +374,15 @@ def load_frontend_config(path: Path, environ: Mapping[str, str] | None = None) -
         else:
             why = str(err["msg"])
         raise _fmt(name, full, line, why) from None
+
+
+DEFAULT_L3_PATH = "data/capme_l3.db"
+
+
+def frontend_config_path(l3_path: str | Path = DEFAULT_L3_PATH) -> Path:
+    """``config/capme.toml`` next to the ``data/`` directory that holds the L3 database.
+
+    Startup (``prepare_startup``) and the app (``build_app``) both resolve the file through this
+    function, so they read the same ``[muse].auth_file``.
+    """
+    return Path(l3_path).resolve().parent.parent / "config" / "capme.toml"

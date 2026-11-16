@@ -1,0 +1,14 @@
+{
+  "approved": false,
+  "findings": [
+    "uvicorn.error and uvicorn.access keep their own handlers (propagate=False) and never get the redaction filter, so access lines with ?token= and app tracebacks are unredacted at the production INFO level (likely). Attach the filter to them and test it.",
+    "security_backend.py runs uvicorn at log_level=warning, so the session log scan cannot see access lines (confirmed). Match production logging.",
+    "RedactionConfigError for a Muse key under 8 characters is not a ConfigError, so main prints a traceback instead of a clean startup refusal (confirmed). Convert it in prepare_startup.",
+    "Startup and build_app resolve config/capme.toml from different roots (cwd or repo_dir versus the L3 path), so they can use different auth files (likely).",
+    "The Muse key is read twice, at startup and in get_provider (confirmed, small).",
+    "scrubbed_env with a short non-empty secret drops most variables; production is protected by the redactor's 8-character minimum (possible). Add a test or guard.",
+    "The root handler added by install_log_filter makes a later logging.basicConfig a no-op (possible).",
+    "The history scan misses secrets added only in merge commits or in non-branch refs (possible)."
+  ],
+  "reviewDoc": ".agents/tasks/wave6/34.4-review.md"
+}

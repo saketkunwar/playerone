@@ -32,6 +32,7 @@ verification/log/summary_report.md
 *.key
 *.pem
 secrets/
+config/secrets.env
 config.yaml
 tk.txt
 

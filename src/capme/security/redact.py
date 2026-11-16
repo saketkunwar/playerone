@@ -97,7 +97,13 @@ class RedactingFilter(logging.Filter):
 
 
 def install_log_filter() -> RedactingFilter:
-    """Install the filter on the root logger and its handlers; idempotent."""
+    """Install the filter on the root logger and its handlers; idempotent.
+
+    A filter on the root logger only sees records logged on the root logger itself, so the
+    filter must sit on the handlers. When the root has no handler, Python writes records
+    through ``logging.lastResort``, which no filter reaches (Req 23.9). Then a stderr handler
+    that carries the filter is added to the root, so that a ``capme`` log line is redacted.
+    """
     root = logging.getLogger()
     for existing in root.filters:
         if isinstance(existing, RedactingFilter):
@@ -106,6 +112,8 @@ def install_log_filter() -> RedactingFilter:
     else:
         flt = RedactingFilter()
         root.addFilter(flt)
+    if not root.handlers:
+        root.addHandler(logging.StreamHandler())  # stderr, as the last-resort handler would
     for handler in root.handlers:
         if not any(isinstance(f, RedactingFilter) for f in handler.filters):
             handler.addFilter(flt)

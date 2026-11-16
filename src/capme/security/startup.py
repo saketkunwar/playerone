@@ -8,14 +8,28 @@ the failed item and never a secret value.
 
 from __future__ import annotations
 
+import os
 import ssl
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from capme.config import ConfigError, Settings, load_settings
+from capme.config import (
+    DEFAULT_L3_PATH,
+    ConfigError,
+    Settings,
+    frontend_config_path,
+    load_frontend_config,
+    load_settings,
+)
+from capme.llm.muse_provider import load_muse_key, muse_auth_path
 from capme.security.bind import TailscaleRunner, resolve_bind_address, run_tailscale_ip
-from capme.security.redact import configure_secrets, install_log_filter
+from capme.security.redact import (
+    MIN_SECRET_LENGTH,
+    RedactionConfigError,
+    configure_secrets,
+    install_log_filter,
+)
 
 
 @dataclass(frozen=True)
@@ -64,6 +78,16 @@ def load_tls_context(cert: str | None, key: str | None) -> ssl.SSLContext:
     return ctx
 
 
+def muse_auth_file(repo_dir: Path | None) -> str | None:
+    """``[muse].auth_file`` of ``config/capme.toml``; None (the default path) when the file is unusable."""
+    try:
+        # The same resolution as build_app (frontend_config_path of the default L3 path under the same root).
+        root = repo_dir or Path.cwd()
+        return load_frontend_config(frontend_config_path(root / DEFAULT_L3_PATH)).muse.auth_file
+    except ConfigError:
+        return None  # the app also falls back to the defaults for an invalid frontend config
+
+
 def prepare_startup(
     environ: Mapping[str, str] | None = None,
     *,
@@ -75,6 +99,22 @@ def prepare_startup(
     settings = load_settings(environ, repo_dir=repo_dir, check_git=check_git)
     ctx = load_tls_context(settings.tls_cert, settings.tls_key)
     host = resolve_bind_address(settings.bind_address, tailscale_runner)
-    configure_secrets(settings.secret_values())
+    secrets = list(settings.secret_values())
+    if (settings.llm_provider or "").strip().lower() == "muse":
+        # Req 5.6: no key, an unparsable auth file or a group/other-readable one refuses the start.
+        # The key is registered for redaction here, before anything can log it (Req 5.10).
+        auth_file = muse_auth_file(repo_dir)
+        key = load_muse_key(environ, auth_file).get_secret_value()
+        if len(key) < MIN_SECRET_LENGTH:
+            # Too short to redact safely. Name the condition and the source, never the value.
+            source = "MODEL_API_KEY" if (environ if environ is not None else os.environ).get("MODEL_API_KEY") else str(
+                muse_auth_path(environ, auth_file)
+            )
+            raise ConfigError(f"Muse API key from {source} is shorter than {MIN_SECRET_LENGTH} characters")
+        secrets.append(key)
+    try:
+        configure_secrets(secrets)
+    except RedactionConfigError as exc:
+        raise ConfigError(f"secret cannot be redacted safely: {exc}") from None
     install_log_filter()
     return StartupResult(settings=settings, bind_host=host, ssl_context=ctx)

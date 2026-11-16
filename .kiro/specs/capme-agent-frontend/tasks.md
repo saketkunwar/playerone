@@ -739,7 +739,7 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
 
 ### Wave 6: Release
 
-- [ ] 34. End-to-end and live tests
+- [x] 34. End-to-end and live tests
   - _Tier: 1_
   - _Requirements: 9.13, 15.6, 16.3_
 
@@ -761,7 +761,7 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 8.3, 9.8, 9.13, 10.1, 18.2_
 
-  - [ ] 34.4 Security pass
+  - [x] 34.4 Security pass
     - Secret scan of logs, records, exports and the repo; bind and bearer-token checks; child environment check on a live child; Muse auth file mode check
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_

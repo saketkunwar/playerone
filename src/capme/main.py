@@ -12,6 +12,7 @@ import sys
 from collections.abc import Mapping
 
 from capme.config import ConfigError
+from capme.security.logconfig import uvicorn_log_config
 from capme.security.redact import redact
 from capme.security.startup import prepare_startup
 
@@ -45,6 +46,7 @@ def main(environ: Mapping[str, str] | None = None) -> int:
         port=port,
         ssl_certfile=settings.tls_cert,
         ssl_keyfile=settings.tls_key,
+        log_config=uvicorn_log_config(),  # every uvicorn line passes the redactor (Req 23.9)
     )
     return 0
 

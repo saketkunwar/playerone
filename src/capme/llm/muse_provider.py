@@ -30,6 +30,12 @@ DEFAULT_AUTH_FILE = DEFAULT_MUSE_AUTH_FILE
 LLM_AUTH_FAILED = "LLM_AUTH_FAILED"
 
 
+def muse_auth_path(env: Mapping[str, str] | None = None, auth_file: str | None = None) -> Path:
+    """The auth file ``load_muse_key`` reads: ``CAPME_MUSE_AUTH_FILE``, else ``auth_file``, else the default."""
+    env = os.environ if env is None else env
+    return Path(env.get("CAPME_MUSE_AUTH_FILE") or auth_file or DEFAULT_AUTH_FILE).expanduser()
+
+
 def load_muse_key(env: Mapping[str, str] | None = None, auth_file: str | None = None) -> SecretStr:
     """Req 5.4 to 5.6. Errors name the condition and path, never a secret value.
 
@@ -39,7 +45,7 @@ def load_muse_key(env: Mapping[str, str] | None = None, auth_file: str | None = 
     key = env.get("MODEL_API_KEY")
     if key:
         return SecretStr(key)
-    path = Path(env.get("CAPME_MUSE_AUTH_FILE") or auth_file or DEFAULT_AUTH_FILE).expanduser()
+    path = muse_auth_path(env, auth_file)
     try:
         mode = path.stat().st_mode
     except OSError:

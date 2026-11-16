@@ -13,7 +13,7 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from capme.security.redact import redact
+from capme.security.redact import MIN_SECRET_LENGTH, redact
 from capme.agent.backends.kiro.acp import STREAM_LIMIT
 
 log = logging.getLogger(__name__)
@@ -33,13 +33,18 @@ def kiro_argv(project: object, kiro_bin: str) -> list[str]:
 def scrubbed_env(
     parent_env: Mapping[str, str] | None = None, secrets: Iterable[str] = ()
 ) -> dict[str, str]:
-    """Allow-listed names only, minus any variable whose value is a configured secret (Req 3.5)."""
+    """Allow-listed names only, minus any variable that holds a configured secret (Req 3.5).
+
+    A variable holds a secret when its value is the secret or contains it (``KIRO_X=Bearer <token>``).
+    """
     source = os.environ if parent_env is None else parent_env
-    secret_values = {s for s in secrets if s}
+    # Values under the redactor's minimum are not secrets it can handle, and as a substring they would drop
+    # nearly every variable.
+    secret_values = {s for s in secrets if len(s) >= MIN_SECRET_LENGTH}
     return {
         name: value
         for name, value in source.items()
-        if _ALLOWED_ENV.fullmatch(name) is not None and value not in secret_values
+        if _ALLOWED_ENV.fullmatch(name) is not None and not any(s in value for s in secret_values)
     }
 
 

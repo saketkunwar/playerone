@@ -9,11 +9,11 @@
       "reason": "waived by user override: false positive, Kiro bookkeeping file .kiro/specs/capme-engine/tasks.meta.json flagged out_of_scope; harness lock for 4.2 succeeded (was: out_of_scope: .kiro/specs/capme-engine/tasks.meta.json)"
     },
     "capme-engine/4.2": {
-      "status": "WAIVED",
-      "ts_utc": "2026-11-08T09:59:28.834589+00:00",
+      "status": "PASSED",
+      "ts_utc": "2026-11-16T11:34:05.405120+00:00",
       "failing_oracles": [],
-      "consecutive_failures": 1,
-      "reason": "waived by user override: locked harness 10/10 PASSED, mutation kill rate 1.0 (logged events, project capme); only failure was out_of_scope verification/log/verification_log.jsonl(.ids), written by unit tests run during the attempt (cwd-relative log path, fixed out-of-band in hook.py + tests/unit/python/conftest.py). Rerun impossible: fix already in base, zero mutants. (was: out_of_scope: verification/log/verification_log.jsonl, verification/log/verification_log.jsonl.ids)"
+      "consecutive_failures": 0,
+      "reason": null
     },
     "capme-engine/6.1": {
       "status": "PASSED",
@@ -180,7 +180,7 @@
     },
     "capme-agent-frontend/5.2": {
       "status": "PASSED",
-      "ts_utc": "2026-11-12T13:28:43.380322+00:00",
+      "ts_utc": "2026-11-16T11:34:09.156954+00:00",
       "failing_oracles": [],
       "consecutive_failures": 0,
       "reason": null

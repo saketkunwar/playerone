@@ -40,7 +40,15 @@ from capme.bridge.journal import Journal
 from capme.bridge.server import CapmeBridge
 from capme.ledger.ledger import ContinuityLedger
 from capme.ledger.wiring import attach_ledger_to_bridge
-from capme.config import ConfigError, FrontendConfig, Settings, load_frontend_config, load_settings
+from capme.config import (
+    DEFAULT_L3_PATH,
+    ConfigError,
+    FrontendConfig,
+    Settings,
+    frontend_config_path,
+    load_frontend_config,
+    load_settings,
+)
 from capme.llm.provider import LLMProvider, get_provider
 from capme.rest import build_rest_router
 from capme.security.auth import WS_SUBPROTOCOL_PREFIX, BearerAuthMiddleware
@@ -53,7 +61,6 @@ from capme.voicewiring import VoiceTurns
 
 log = logging.getLogger(__name__)
 
-DEFAULT_L3_PATH = "data/capme_l3.db"
 DEFAULT_STATIC_DIR = "src/desktop/dist"  # override with CAPME_STATIC_DIR
 DEFAULT_TICK_INTERVAL_S = 0.25  # well inside the 500 ms budget of Req 5.3, 5.13
 
@@ -89,6 +96,15 @@ def _frontend_from(path: Path) -> FrontendConfig:
         return FrontendConfig()
 
 
+def _muse_auth_file(cfg: Settings, l3_path: str | Path, frontend: FrontendConfig | None) -> str | None:
+    """``[muse].auth_file`` for the Muse provider (Req 5.4); None when the provider is not Muse."""
+    if (cfg.llm_provider or "").strip().lower() != "muse":
+        return None
+    if frontend is None:
+        frontend = _frontend_from(frontend_config_path(l3_path))
+    return frontend.muse.auth_file
+
+
 def build_app(
     settings: Settings | None = None,
     *,
@@ -120,7 +136,7 @@ def build_app(
     text_slice: TextSlice | None = None
     voice: VoiceTurns | None = None
     try:
-        llm = provider if provider is not None else get_provider(cfg)
+        llm = provider if provider is not None else get_provider(cfg, _muse_auth_file(cfg, l3_path, frontend))
     except ConfigError:
         log.warning("no LLM provider configured; text.input is not handled")
         llm = None
