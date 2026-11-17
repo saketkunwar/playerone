@@ -1894,3 +1894,18 @@ Uncommitted when this section was written (`git status --short`: 115 entries, on
 - Review loop: pass 1 found 4 bypasses (mv into a symlinked dir, compound shell constructs, bare shell reading stdin, unknown wrappers such as `nice`), fixed in pass 2; pass 2 found 2 more (`find` start dir through a symlink, expanded command word), reproduced by the orchestrator and fixed in a third, single-agent Builder run. The regex for computed command words can over-flag harmless commands (fails safe: ASK).
 - Gates rerun after the final change: 18.3, 18.6, 20.2 PASSED. mypy --strict clean; the 8 unit files importing autonomy pass (285); full non-tev1 pytest before the last change: 2148 passed, 4 failed in `test_kiro_policy_facts.py` (live kiro), caused by a stale probe profile `capme-probe-0300c168d5c0-ask.json` left in `~/.kiro/agents` by an earlier interrupted run; after moving it to /tmp the 4 tests passed (13 min). Open: that test fails whenever an earlier run is killed before cleanup.
 - Hardened false negatives for 30.2 (Req 17.2, 17.4, 17.5, 17.7) and 31.2 (Req 21.6, 21.3, arguable) logged with `scripts/backfill_wave5_hardened_false_negatives.py` (6 HARDENED_FALSE_NEGATIVE events). Task 33 ticked; Tier_Registry synced.
+
+## Agent-frontend Wave 6 (tasks 34 and 35, laptop `pop-os`)
+
+Tasks 34.1 to 34.4 done and ticked; task 35 run, results in `docs/agent-frontend-first-project.md` (not ticked: the device phone steps are outstanding). Commits `765f47c`, `6ef23b3`, `3565107`, `95d61b7`, `82fd809`, all unsigned (no gpg key on the laptop). Gates re-run after changes and PASSED: 13.2, 4.2, 5.2, 16.2.
+
+### Open items
+
+- **`tev1` is not used in production (user decision 2026-11-16: recorded as open, not fixed).** Nothing under `src/` calls `capme.jev.callsites.configure`, so the backend has no Jev client and every gated action takes the fail-safe HIGH_CRITICAL path. The Doctor still reports "Ollama and tev1: PASS", which checks only that Ollama lists the model. Fix on the desktop (4B `tev1`), with a test that the running backend classifies through `tev1`.
+- **`tev1:0.8b` on the laptop CPU misses the 1000 ms classifier timeout** (5 of 5 calls timed out in task 35) and fails 3 of the 32 `-m tev1` tests on direction checks. Run the `-m tev1` tests on the desktop with the 4B model.
+- Ollama 0.40 rejects `/api/generate` for decision models; the Jev warm-up now lets the systemone probe load the model (commit `111a945`). The desktop's Ollama 0.35.1 cannot run the current `tev1:0.8b` ("unsupported decision encoding").
+- Muse first-token latency can exceed the 30 s limit of engine Req 2.11 (Presenter LLM_UNAVAILABLE); the live test relaxes it to 90 s. Design decision pending.
+- Presenter Muse tokens are not charged to the budget; Kiro token counts are `null`.
+- Raw agent text is stored unredacted in `agent_events` and `csp_history` and shown raw on the desk (strict xfail `test_event_store_and_csp_history_hold_no_secret`). Not required by Req 23.9 or 20.6; design decision pending.
+- The task 35 problems P-2 to P-13 in `docs/agent-frontend-first-project.md`.
+- The Tier_Registry is stale relative to `tasks.md` (Spec_Inspector NOT READY).
