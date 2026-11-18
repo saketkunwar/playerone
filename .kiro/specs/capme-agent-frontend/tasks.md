@@ -779,3 +779,18 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
   - _Tier: 0_
   - _Model: Builder (Claude Sonnet 5.5)_
   - _Requirements: 21.3, 24.6_
+
+- [ ] 37. Android app usability (added 2026-11-18 at the user's request after the first phone run)
+  - The user found the Android_App hard to use: the connect screen hides its first field, the token must be typed by hand, and the other screens were built to meet requirement checks, not for a person holding a phone. This task keeps every existing requirement (thumb-zone controls, glance limits, token masking and Keystore storage).
+
+  - [ ] 37.1 Connect screen
+    - Proper layout (app bar, system and keyboard insets, scrolling); address pre-filled for debug builds from a Gradle property; token filled by paste, a debug-only adb launch extra, or a QR scan of the desk's connect code, never built into the APK; address and token under an Advanced section; one Connect button that tests and saves in one step; plain-language errors
+    - _Tier: 1_
+    - _Model: Builder (Claude Sonnet 5.5)_
+    - _Requirements: 16.5, 16.6, 16.8_
+
+  - [ ] 37.2 Screen-by-screen upgrade of the remaining screens (design agreed with the user first)
+    - Screenshot every screen on the device, list the problems, agree a design with the user, then build; keep thumb-zone and glance rules or change the spec on purpose
+    - _Tier: 1_
+    - _Model: Builder (Claude Sonnet 5.5)_
+    - _Requirements: 14.4, 14.5, 16.1_

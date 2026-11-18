@@ -1,29 +1,77 @@
 package com.example.capme.projects
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.example.capme.ui.ConnectionBadges
+import com.example.capme.ui.LinkKind
+import com.example.capme.ui.LocalStatusPalette
+import com.example.capme.ui.Spacing
+import com.example.capme.ui.StatusKind
+import com.example.capme.ui.UiText
+
+/** A small coloured dot followed by a label: connection state, and the status line of a Project. */
+@Composable
+fun StatusPill(label: String, kind: StatusKind, modifier: Modifier = Modifier) {
+    val palette = LocalStatusPalette.current
+    val dot = when (kind) {
+        StatusKind.OK -> palette.ok
+        StatusKind.ACTIVE -> MaterialTheme.colorScheme.primary
+        StatusKind.WARN -> palette.warn
+        StatusKind.BAD -> MaterialTheme.colorScheme.error
+        StatusKind.NEUTRAL -> MaterialTheme.colorScheme.outline
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(10.dp).background(dot, CircleShape))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private fun LinkKind.asStatus(): StatusKind = when (this) {
+    LinkKind.ONLINE -> StatusKind.OK
+    LinkKind.CONNECTING -> StatusKind.ACTIVE
+    LinkKind.OFFLINE -> StatusKind.BAD
+}
 
 /**
- * Project list (Req 1.6): non-archived Projects, each with a backend choice and a start button.
+ * Project list (Req 1.6): non-archived Projects as cards, each with a backend choice and one start button.
  * There is no create or edit control. [openSessionId] is the id of a running session of the Project, if known.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProjectListScreen(
     /** Null until the first `project.list` has arrived. */
@@ -37,52 +85,117 @@ fun ProjectListScreen(
     notice: String? = null,
     onDismissNotice: () -> Unit = {},
     openSessionId: (ProjectSummary) -> String? = { null },
+    sessionStatus: (ProjectSummary) -> String? = { null },
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Projects")
-        when (link) {
-            LinkState.Connecting -> if (projects == null) Text("Connecting...")
-            LinkState.Connected -> Unit
-            is LinkState.Failed -> {
-                Text("Connection failed: ${link.reason}")
-                Button(onClick = onRetry) { Text("Retry") }
+    val badge = ConnectionBadges.of(link, everConnected = projects != null)
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopAppBar(
+                title = { Text("Projects") },
+                actions = {
+                    StatusPill(badge.label, badge.kind.asStatus())
+                    TextButton(onClick = onSettings) { Text("Settings") }
+                },
+            )
+        },
+    ) { inner ->
+        Column(
+            Modifier.fillMaxSize().padding(inner).padding(horizontal = Spacing.screen),
+            verticalArrangement = Arrangement.spacedBy(Spacing.gap),
+        ) {
+            if (link is LinkState.Failed) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                    Column(Modifier.padding(Spacing.screen), verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
+                        Text(UiText.OFFLINE_HELP, color = MaterialTheme.colorScheme.onErrorContainer)
+                        Button(onClick = onRetry, modifier = Modifier.heightIn(min = Spacing.control)) { Text("Retry") }
+                    }
+                }
+            }
+            if (notice != null) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                    Row(Modifier.padding(start = Spacing.screen), verticalAlignment = Alignment.CenterVertically) {
+                        Text(notice, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        TextButton(onClick = onDismissNotice) { Text("Dismiss") }
+                    }
+                }
+            }
+            when {
+                projects == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    if (link !is LinkState.Failed) CircularProgressIndicator()
+                }
+                projects.isEmpty() -> Box(Modifier.fillMaxSize().padding(Spacing.screen), contentAlignment = Alignment.Center) {
+                    Text(UiText.PROJECTS_EMPTY, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                else -> LazyColumn(
+                    Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.gap),
+                    contentPadding = PaddingValues(bottom = Spacing.screen),
+                ) {
+                    items(projects, key = { it.projectId }) { project ->
+                        ProjectCard(project, onStart, onOpen, openSessionId(project), sessionStatus(project))
+                    }
+                }
             }
         }
-        if (notice != null) {
-            Text(notice)
-            OutlinedButton(onClick = onDismissNotice) { Text("Dismiss") }
-        }
-        if (projects == null) {
-            if (link == LinkState.Connected) Text("Loading Projects...")
-        } else if (projects.isEmpty()) Text("No Projects. Create one on the desktop.")
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(projects.orEmpty(), key = { it.projectId }) { project ->
-                ProjectRow(project, onStart, onOpen, openSessionId(project))
-            }
-        }
-        OutlinedButton(onClick = onSettings) { Text("Settings") }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ProjectRow(
+private fun ProjectCard(
     project: ProjectSummary,
     onStart: (ProjectSummary, BackendChoice) -> Unit,
     onOpen: (String) -> Unit,
     sessionId: String?,
+    sessionStatus: String?,
 ) {
     var backend by remember(project.projectId) { mutableStateOf(project.defaultBackend) }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(project.name)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BackendChoice.entries.forEach { choice ->
-                FilterChip(selected = backend == choice, onClick = { backend = choice }, label = { Text(choice.wire) })
+    val choices = BackendChoice.entries
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Column(Modifier.padding(Spacing.screen), verticalArrangement = Arrangement.spacedBy(Spacing.gap)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(project.name, style = MaterialTheme.typography.titleLarge)
+                if (project.root.isNotBlank()) {
+                    Text(
+                        UiText.shortenPath(project.root),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onStart(project, backend) }) { Text("Start session") }
-            if (sessionId != null) OutlinedButton(onClick = { onOpen(sessionId) }) { Text("Open session") }
+            StatusPill(UiText.projectStatus(sessionStatus), UiText.projectStatusKind(sessionStatus))
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                choices.forEachIndexed { i, choice ->
+                    SegmentedButton(
+                        selected = backend == choice,
+                        onClick = { backend = choice },
+                        shape = SegmentedButtonDefaults.itemShape(i, choices.size),
+                        modifier = Modifier.heightIn(min = Spacing.control),
+                    ) { Text(UiText.backend(choice)) }
+                }
+            }
+            if (sessionId != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
+                    Button(
+                        onClick = { onOpen(sessionId) },
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                    ) { Text("Open session") }
+                    OutlinedButton(
+                        onClick = { onStart(project, backend) },
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                    ) { Text("New session") }
+                }
+            } else {
+                Button(
+                    onClick = { onStart(project, backend) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                ) { Text("Start session") }
+            }
         }
     }
 }

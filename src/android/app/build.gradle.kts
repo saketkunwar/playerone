@@ -22,6 +22,22 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+
+    buildTypes {
+        // The default backend address is not secret. Debug builds read it from the Gradle property
+        // `capmeDefaultAddress` (gradle.properties or -PcapmeDefaultAddress=...); release builds have none.
+        // The bearer token is never a build input.
+        getByName("debug") {
+            val address = (project.findProperty("capmeDefaultAddress") as String?).orEmpty().trim()
+            require(address.isEmpty() || address.startsWith("https://")) { "capmeDefaultAddress must start with https://" }
+            val escaped = address.replace("\\", "\\\\").replace("\"", "\\\"")
+            buildConfigField("String", "CAPME_DEFAULT_ADDRESS", "\"$escaped\"")
+        }
+        getByName("release") {
+            buildConfigField("String", "CAPME_DEFAULT_ADDRESS", "\"\"")
+        }
     }
 
     compileOptions {
@@ -84,4 +100,6 @@ dependencies {
     // Compose UI tests inside the app process (task 34.2); `adb shell input` is refused on the test phone.
     androidTestImplementation(composeBom)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    // Registers the plain ComponentActivity that createAndroidComposeRule<ComponentActivity>() starts.
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

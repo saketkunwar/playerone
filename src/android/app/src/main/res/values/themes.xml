@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- No system action bar: every screen draws its own top bar (CapmeTheme). -->
+    <style name="Theme.Capme" parent="android:Theme.Material.NoActionBar">
+    </style>
+</resources>
