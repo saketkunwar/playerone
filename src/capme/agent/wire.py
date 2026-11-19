@@ -134,6 +134,8 @@ class AgentWire:
         self._status_unsub: dict[str, Callable[[], None]] = {}
         self._facts: dict[tuple[str, int], TurnFacts] = {}
         self._tasks: set[asyncio.Task[None]] = set()
+        #: Prompts waiting for their turn to be stored, per session, oldest first (turns finish in order).
+        self._questions: dict[str, list[str]] = {}
         self._desk_proposals: dict[UUID, Any] = {}
 
     def origin_cell(self, session_id: str) -> RenderCell | None:
@@ -166,6 +168,7 @@ class AgentWire:
 
     async def _submit(self, conn: ClientConnection, session_id: str, text: str, input_kind: str) -> None:
         origin = PromptOrigin(conn.client_id, render_cell_for(conn.cognitive_mode, conn.device_class))
+        self._questions.setdefault(session_id, []).append(text)
         await self._gateway.submit_prompt(
             session_id,
             text,
@@ -485,8 +488,10 @@ class AgentWire:
         except Exception:
             log.exception("could not register the facts source for %s turn %s", sid, turn_index)
         lines = await self._record_lines(sid, turn_index)
+        pending = self._questions.get(sid)
+        question = pending.pop(0) if pending else None
         task = asyncio.get_running_loop().create_task(
-            self._present(runtime.project, sid, turn_index, facts, _message_lines(tuple(lines)))
+            self._present(runtime.project, sid, turn_index, facts, _message_lines(tuple(lines)), question)
         )
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
@@ -500,7 +505,8 @@ class AgentWire:
         return [str(r[0]) for r in rows]
 
     async def _present(
-        self, project: Any, sid: str, turn_index: int, facts: TurnFacts, message_lines: list[str]
+        self, project: Any, sid: str, turn_index: int, facts: TurnFacts, message_lines: list[str],
+        question: str | None = None,
     ) -> None:
         message_id: str | None = None
         if self.presenter is None:
@@ -512,6 +518,7 @@ class AgentWire:
                 turn_index=turn_index,
                 facts=facts,
                 message_lines=message_lines,
+                question=question,
             )
         try:
             await self._l3.execute(
@@ -530,15 +537,18 @@ class AgentWire:
         record = self._desk_proposals.get(answer.proposal_id)
         if record is None or getattr(record, "agent_session_id", None) is None:
             return
-        if str(getattr(record.status, "value", record.status)) == "AWAITING":
+        if str(getattr(record.status, "value", record.status)) in ("AWAITING", "DEFERRED"):
             return  # the answer was refused or needs step 2; the request stays open
         adapters = [_Adapter(self._bridge, c) for c in self._bridge.connections()]
         answerer = next((a for a in adapters if a.conn.client_id == conn.client_id), None)
-        if answerer is None:
+        # A tap or a desk click removes the card on the client that answered; a spoken answer does not, so that
+        # client is told too.
+        by_voice = str(getattr(answer, "surface", "")).endswith("VOICE")
+        if answerer is None and not by_voice:
             return
         await withdraw_hitl_request(
             adapters,
-            answered_by=answerer,
+            answered_by=None if by_voice else answerer,
             proposal_id=answer.proposal_id,
             agent_session_id=record.agent_session_id,
         )

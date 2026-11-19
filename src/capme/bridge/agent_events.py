@@ -423,11 +423,13 @@ class ClientConnection(Protocol):
 async def withdraw_hitl_request(
     clients: Iterable[ClientConnection],
     *,
-    answered_by: ClientConnection,
+    answered_by: ClientConnection | None,
     proposal_id: UUID | str,
     agent_session_id: UUID | str | None,
 ) -> int:
-    """Send ``hitl.request.withdrawn`` to every client of the session except the answerer."""
+    """Send ``hitl.request.withdrawn`` to every client of the session except the answerer.
+
+    ``answered_by=None`` sends it to all: a client that answered by voice has not dropped its own card."""
     payload = HitlRequestWithdrawn(
         proposal_id=UUID(str(proposal_id)),
         agent_session_id=None if agent_session_id is None else UUID(str(agent_session_id)),

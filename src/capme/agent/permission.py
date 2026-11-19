@@ -11,6 +11,7 @@ from __future__ import annotations
 import difflib
 import hashlib
 import json
+import logging
 import os
 import shlex
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -53,6 +54,8 @@ __all__ = [
 
 AGENT_PREFIX = "agent:"
 MAX_STATE_BYTES = 1024 * 1024  # Req 9.3
+log = logging.getLogger(__name__)
+
 ABSENT = "ABSENT"
 _AUTONOMOUS = frozenset({"ROUTINE", "YOLO"})
 _MEDIUM_FLOOR = frozenset(
@@ -289,6 +292,20 @@ def build_action(request: Any, root: Path, fs: FsView) -> AgentAction:
             state_before=None,
             state_after={"url": url, "method": method},
         )
+
+    if kind in {"read", "search"}:
+        # Reads inside the project never reach here (the orchestrator allows them). A read that does is of something
+        # outside the project or protected: still OTHER (fail-closed, HIGH_CRITICAL), but it says what it is.
+        path = _first(raw, "path", "file_path", "filePath") or (locations[0] if locations else None)
+        if path is not None:
+            absolute = _absolute(path, root, fs)
+            return AgentAction(
+                action_kind=ActionKind.OTHER,
+                target_resource=f"{kind} {absolute}",
+                target_scope=_scope(absolute, root, fs),
+                state_before=None,
+                state_after=None,
+            )
 
     return _other(f"unclassified tool call {kind or 'without kind'}")
 
@@ -597,6 +614,7 @@ class PermissionBridge:
 
         if policy is not None and autonomous:
             verdict = decide(policy, action)
+            log.info("autonomy %s of %s: %s (%s)", request_id, session_id[:8], verdict.decision, verdict.rule)
             await self._call(
                 self.record_autonomy,
                 session_id,

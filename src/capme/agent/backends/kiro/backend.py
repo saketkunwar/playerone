@@ -39,6 +39,7 @@ from capme.agent.models import (
     StopReason,
 )
 from capme.agent import autonomy
+from capme.agent.kiro_models import DEFAULT_KIRO_EFFORT, DEFAULT_KIRO_MODEL
 from capme.agent.projects import Project
 from capme.security.redact import redact, secret_values_in_use
 
@@ -413,28 +414,31 @@ class KiroAcpBackend:
         project, conn = st.project, st.conn
         sid = st.session.backend_session_id
         # a. model
-        if project.kiro_model:
+        model = project.kiro_model or DEFAULT_KIRO_MODEL
+        if model:
             advertised = _option_values(config_options, "model")
             # A session/load result may omit configOptions; try the setter anyway and let the
             # answer decide. A list that does not offer the model is final.
-            ok = advertised is None or project.kiro_model in advertised
+            ok = advertised is None or model in advertised
             if ok:
                 try:
                     res = await conn.request(
                         "session/set_config_option",
-                        {"sessionId": sid, "configId": "model", "value": project.kiro_model},
+                        {"sessionId": sid, "configId": "model", "value": model},
                         timeout=CONFIG_TIMEOUT_S,
                     )
                     got = _current_value(
                         res.get("configOptions") if isinstance(res, dict) else None, "model"
                     )
-                    ok = got == project.kiro_model
+                    ok = got == model
+                    if ok:
+                        await self._set_effort(st, res.get("configOptions"), project.kiro_effort or DEFAULT_KIRO_EFFORT)
                 except RpcError:
                     ok = False
             if not ok:
                 await self._notice(
                     st, AGENT_MODEL_UNAVAILABLE,
-                    f"model {project.kiro_model!r} is not available; advertised models: "
+                    f"model {model!r} is not available; advertised models: "
                     + ", ".join(advertised or []),
                 )  # fmt: skip
         # b. autopilot
@@ -460,6 +464,20 @@ class KiroAcpBackend:
                 )  # fmt: skip
             else:
                 await self._apply_mode(st, wanted)
+
+    async def _set_effort(self, st: _State, config_options: object, wanted: str) -> None:
+        """Set the effort of a model that has one. A model without effort advertises no ``effortLevel``."""
+        levels = _option_values(config_options, "effortLevel")
+        if not levels or wanted not in levels or _current_value(config_options, "effortLevel") == wanted:
+            return
+        try:
+            await st.conn.request(
+                "session/set_config_option",
+                {"sessionId": st.session.backend_session_id, "configId": "effortLevel", "value": wanted},
+                timeout=CONFIG_TIMEOUT_S,
+            )
+        except RpcError as exc:
+            log.warning("effort could not be set: %s", redact(exc.message))
 
     async def _policy_failed(self, st: _State, why: str) -> BackendFailed:
         return await self._fail(st, AGENT_POLICY_UNAVAILABLE, f"the Policy_Profile is unavailable: {why}")

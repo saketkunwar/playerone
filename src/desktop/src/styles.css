@@ -1,0 +1,132 @@
+/* Desktop_Client look. Selectors use existing data-* and aria attributes, so markup and tests stay unchanged. */
+:root {
+  color-scheme: light dark;
+  --bg: #f5f6fa; --surface: #fff; --surface-2: #eef0f6; --text: #1b1f2a; --muted: #5d6578;
+  --border: #d9dde8; --accent: #4f46e5; --accent-text: #fff; --ok: #15803d; --warn: #b45309; --bad: #b91c1c;
+  --radius: 10px; --shadow: 0 1px 2px rgb(16 24 40 / 8%), 0 4px 12px rgb(16 24 40 / 6%);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1220; --surface: #181c2e; --surface-2: #20253b; --text: #e7e9f3; --muted: #9aa2bb;
+    --border: #2d3350; --accent: #818cf8; --accent-text: #0f1220; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+    --shadow: 0 1px 2px rgb(0 0 0 / 40%);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; font-size: 15px; }
+h1, h2, h3 { line-height: 1.25; margin: 0 0 .5em; }
+a { color: var(--accent); }
+small { color: var(--muted); }
+pre, code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; }
+pre { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; overflow: auto; white-space: pre-wrap; margin: .5em 0; }
+
+/* Shell */
+[data-testid="app-shell"] { max-width: 1100px; margin: 0 auto; padding: 0 20px 96px; }
+[data-testid="app-shell"] > nav {
+  position: sticky; top: 0; z-index: 10; display: flex; gap: 4px; padding: 12px 0;
+  background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); margin-bottom: 20px;
+}
+[data-testid="app-shell"] > nav button { background: transparent; border-color: transparent; color: var(--muted); font-weight: 600; }
+[data-testid="app-shell"] > nav button:hover { background: var(--surface-2); color: var(--text); }
+[data-page="home"] [data-nav="home"], [data-page="ungated"] [data-nav="ungated"],
+[data-page="doctor"] [data-nav="doctor"], [data-page="chat"] [data-nav="chat"] { background: var(--accent); color: var(--accent-text); }
+
+/* Buttons and inputs */
+button, select, input, textarea { font: inherit; color: inherit; }
+button {
+  cursor: pointer; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface); transition: background .12s, border-color .12s, transform .05s;
+}
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:active:not(:disabled) { transform: translateY(1px); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button[data-action="open-desk"], button[data-action="confirm"], button[data-action="approve"], button[data-action="send-prompt"], button[data-action="start-session"] {
+  background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600;
+}
+button[data-action="confirm"]:disabled { background: var(--surface-2); color: var(--muted); border-color: var(--border); }
+button[data-action="decline"], button[data-action="stop"], button[data-action="stop-clear"] { color: var(--bad); }
+input:not([type]), input[type="text"], input[type="number"], input[type="url"], select, textarea {
+  padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface);
+}
+
+/* Notices and the "Open on desk" banner */
+[data-testid="desk-open-banner"] {
+  display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin: 0 0 16px; border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--accent); box-shadow: var(--shadow); font-weight: 600;
+  animation: capme-slide-in .25s ease-out;
+}
+[data-testid="desk-open-banner"] button { margin-left: auto; }
+[role="alert"][data-testid="agent-notice"], [data-testid="page-error"], [data-testid="session-missing"], [data-testid="summary-error"] {
+  padding: 10px 14px; border-radius: var(--radius); border: 1px solid var(--bad); color: var(--bad); background: var(--surface);
+}
+[data-testid="page-loading"], [data-testid="summary-loading"] { color: var(--muted); }
+@keyframes capme-slide-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Session view */
+[data-testid="session-view"] { display: grid; gap: 14px; }
+[data-testid="session-view"] > div:not([role="tablist"]):not([data-testid="desk-open-banner"]) {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+}
+[data-testid="session-view"] [role="tablist"] { display: flex; gap: 4px; border-bottom: 1px solid var(--border); }
+[data-testid="session-view"] [role="tab"] { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-weight: 600; }
+[data-testid="session-view"] [role="tab"][aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+[data-testid="status-label"] { margin: 0; display: inline-block; justify-self: start; padding: 3px 12px; border-radius: 999px; background: var(--surface-2); font-weight: 600; font-size: 13px; }
+[data-testid="ungated-banner"] { margin: 0; padding: 10px 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--warn); color: var(--warn); font-weight: 600; }
+
+/* Timeline */
+[data-testid="timeline"] { list-style: none; margin: 0; padding: 0 0 0 18px; border-left: 2px solid var(--border); display: grid; gap: 10px; }
+[data-testid="timeline"] > li { position: relative; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow-wrap: anywhere; }
+[data-testid="timeline"] > li::before { content: ""; position: absolute; left: -25px; top: 16px; width: 10px; height: 10px; border-radius: 50%; background: var(--border); border: 2px solid var(--bg); }
+[data-testid="timeline"] > li[data-kind="AgentText"]::before { background: var(--accent); }
+[data-testid="timeline"] > li[data-kind="ToolCall"] { background: var(--surface-2); font-size: 14px; }
+[data-testid="timeline"] > li[data-kind="Decision"]::before { background: var(--ok); }
+[data-testid="timeline"] > li > small { display: block; margin-bottom: 2px; text-transform: uppercase; letter-spacing: .04em; font-size: 11px; }
+.md > :first-child { margin-top: 0; } .md > :last-child { margin-bottom: 0; }
+.md table { border-collapse: collapse; } .md th, .md td { border: 1px solid var(--border); padding: 4px 8px; }
+.md blockquote { margin: .5em 0; padding-left: 12px; border-left: 3px solid var(--border); color: var(--muted); }
+
+/* Panels */
+[data-testid="facts"], [data-testid="checks"], [data-testid="usage"], [data-testid="csp-panel"], [data-testid="raw"], [data-testid="summary"] {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; box-shadow: var(--shadow);
+}
+[data-testid="facts"] dl, [data-testid="csp-unverified"] dl { margin: 0; display: grid; gap: 4px; }
+[data-testid="facts"] dl div, [data-testid="csp-unverified"] dl div { display: flex; gap: 12px; }
+dt { color: var(--muted); min-width: 140px; } dd { margin: 0; font-weight: 500; }
+[data-testid="checks"] > div { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-family: ui-monospace, monospace; font-size: 13px; }
+[data-testid="checks"] [data-status="PASSED"], [data-testid="checks"] [data-status="passed"] { color: var(--ok); }
+[data-testid="checks"] [data-status="FAILED"], [data-testid="checks"] [data-status="failed"] { color: var(--bad); }
+[data-testid="usage"] progress { width: 180px; height: 8px; vertical-align: middle; accent-color: var(--accent); }
+[data-testid="usage"][data-warning="true"] progress { accent-color: var(--warn); }
+[data-testid="raw"] summary { cursor: pointer; font-weight: 600; }
+
+/* Approval card */
+.approval-card { background: var(--surface); border: 1px solid var(--warn); border-left-width: 5px; border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.approval-card > p, .approval-card > div { flex: 1 1 100%; margin: 0; }
+.approval-card .diff-before { border-left: 3px solid var(--bad); }
+.approval-card .diff-after { border-left: 3px solid var(--ok); }
+[data-testid="confirm-countdown"] { color: var(--muted); font-size: 13px; }
+
+/* Prompt box stays reachable while the timeline grows */
+[data-testid="prompt-box"] {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; gap: 8px; justify-content: center;
+  padding: 12px 20px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-top: 1px solid var(--border);
+}
+[data-testid="prompt-box"] input { flex: 1; max-width: 860px; }
+
+/* Approvals waiting: on every page, above everything, with the button in it */
+[data-testid="approvals-banner"] {
+  position: sticky; top: 56px; z-index: 9; margin: 0 0 16px; padding: 14px 18px; border-radius: var(--radius);
+  background: var(--surface); border: 2px solid var(--warn); box-shadow: var(--shadow);
+}
+[data-testid="approvals-banner"] h2 { margin: 0 0 8px; font-size: 16px; color: var(--warn); }
+[data-testid="approvals-banner"] ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+[data-testid="approvals-banner"] li { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+[data-testid="approvals-banner"] button { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; padding: 8px 18px; }
+.approval-card { border-color: var(--accent); border-width: 2px; border-left-width: 6px; }
+.approval-card > p:first-child { font-size: 17px; font-weight: 700; }
+.approval-card .approval-help { color: var(--muted); font-size: 14px; margin: 0; }
+.approval-card [data-action="confirm"], .approval-card [data-action="approve"] { padding: 10px 28px; font-size: 16px; }
+.approval-card [data-action="decline"] { padding: 10px 22px; font-size: 16px; }

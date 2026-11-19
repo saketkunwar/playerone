@@ -89,6 +89,8 @@ class ProjectsClient(
         return sent
     }
 
+    fun voiceTranscript(text: String): Boolean = send(AgentCommands.voiceTranscript(text))
+
     fun cancel(sessionId: String): Boolean = send(AgentCommands.cancel(sessionId))
 
     fun setMode(sessionId: String, mode: String): Boolean = send(AgentCommands.setMode(sessionId, mode))

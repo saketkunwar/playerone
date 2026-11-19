@@ -132,6 +132,8 @@ class VoiceIntentResolver:
         self.active_csp: Any = None  # most recently released CSP of the session (Req 15.1)
         self.awaiting_proposal: bool = False
         self.pending_proposal_id: Any = None
+        #: The read-back a spoken approve is waiting to be confirmed against (Req 13.11), or None.
+        self.confirmation: str | None = None
         self.previous_turns: list[str] = []
         self._clarification_ended_at: float | None = None
         self._retry_used = False
@@ -165,12 +167,17 @@ class VoiceIntentResolver:
                     for t in (_get(projection, "grammar_triggers") or [])
                 ],
             }
-        return {
+        state: dict[str, Any] = {
             "text": text,
             "previous_turns": self.previous_turns[-3:],
             "active_csp": active,
             "awaiting_proposal": self.awaiting_proposal,
         }
+        if self.confirmation is not None:
+            # A bare "yes" answers a read-back; without this the classifier scores it 0.35 to 0.68.
+            state["awaiting_confirmation"] = True
+            state["assistant_said"] = self.confirmation
+        return state
 
     def _questions(self) -> dict[str, JevQuestion]:
         options: dict[str, str | None] = {name: None for name in (*BASE_OPTIONS, *self._actions())}
@@ -235,10 +242,15 @@ class VoiceIntentResolver:
             await self._say_digest()
             self._reset_turn()
             return
-        if answer is None or self._new_request_probability(answer) >= CONFIDENCE_THRESHOLD:
+        no_answer_to_a_waiting_proposal = answer is None and self.awaiting_proposal
+        if not no_answer_to_a_waiting_proposal and (
+            answer is None or self._new_request_probability(answer) >= CONFIDENCE_THRESHOLD
+        ):
             self._reset_turn()
             await _maybe_await(self._new_turn(text))  # Req 15.4, 15.7
             return
+        # With a request waiting for its answer, an utterance the classifier could not place is asked
+        # again (Req 15.5); it does not start a chat turn that would never have been meant as one.
         if retry:
             self._retry_used = True  # Req 15.6: discard silently
             return

@@ -9,6 +9,7 @@ dialogue acts only on APPROVE.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from enum import StrEnum
 from typing import Any, Protocol
 
@@ -42,10 +43,15 @@ class Clock(Protocol):
 
 
 class DoubleConfirmation:
-    def __init__(self, p: Any, audio: DialogueAudio, clock: Clock) -> None:
+    def __init__(
+        self, p: Any, audio: DialogueAudio, clock: Clock, describe: Callable[[Any], str] | None = None
+    ) -> None:
         self.proposal = p
         self._audio = audio
         self._clock = clock
+        #: What is read out for the change. The default is the raw before and after of the proposal; an
+        #: agent proposal passes its plain gist instead (its before and after are digests).
+        self._describe = describe
         self.state = DialogueState.READING_REQUEST
         self.turn_seq_at_end: int | None = None
         self.readback_end_at: float | None = None
@@ -68,8 +74,8 @@ class DoubleConfirmation:
 
     async def start(self) -> None:
         p = self.proposal
-        summary = f"{p.target_resource}: {p.state_before} to {p.state_after}. Say yes to continue."
-        await self._audio.say(summary, self.request_key)
+        what = self._describe(p) if self._describe is not None else f"{p.target_resource}: {p.state_before} to {p.state_after}"
+        await self._audio.say(f"{what}. Say yes to continue.", self.request_key)
 
     async def on_transcript_answer(self, decision: Decision, t: Any) -> None:
         if self.terminal:
@@ -81,11 +87,12 @@ class DoubleConfirmation:
         if self.state is DialogueState.AWAIT_FIRST_YES:
             self.state = DialogueState.READING_BACK
             p = self.proposal
-            await self._audio.say(
-                f"Confirm: {p.target_resource} from {p.state_before} to {p.state_after}. "
-                "Say yes again to apply.",
-                self.readback_key,
+            what = (
+                self._describe(p)
+                if self._describe is not None
+                else f"{p.target_resource} from {p.state_before} to {p.state_after}"
             )
+            await self._audio.say(f"Confirm: {what}. Say yes again to apply.", self.readback_key)
         elif self.state is DialogueState.AWAIT_SECOND_YES:
             if self._second_window_expired():
                 self.state = DialogueState.TIMED_OUT

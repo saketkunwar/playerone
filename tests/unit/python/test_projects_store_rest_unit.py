@@ -89,13 +89,14 @@ def test_project_has_all_req_1_1_fields_and_defaults(tmp_path: Path) -> None:
         dumped = p.model_dump()
         assert set(dumped) == {
             "project_id", "name", "root", "source_folders", "default_backend", "kiro_mode",
-            "kiro_agent", "kiro_model", "trusted_tools", "critical_scopes", "check_commands",
+            "kiro_agent", "kiro_model",
+            "kiro_effort", "trusted_tools", "critical_scopes", "check_commands",
             "diff_ignore", "budgets", "archived", "created_at", "updated_at",
             # autonomy fields (Req 25, task 18.3)
             "autonomy", "routine_commands", "hard_stop_commands", "unlisted_action",
             "max_turn_min", "max_hold_min",
         }
-        assert (p.kiro_mode, p.kiro_agent, p.kiro_model, p.archived) == ("vibe", None, None, False)
+        assert (p.kiro_mode, p.kiro_agent, p.kiro_model, p.kiro_effort, p.archived) == ("vibe", None, "qwen3-coder-next", "medium", False)
         assert p.default_backend == "KIRO_ACP"
         assert p.source_folders[0].label == "docs"
 

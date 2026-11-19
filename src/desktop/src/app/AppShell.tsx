@@ -2,7 +2,7 @@
 // the `#token=` fragment stay as they are. The text slice is the `chat` page, unchanged.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, ReactElement } from "react";
-import { SessionView, agentViewInput, pendingByProject, sessionActionsFor, sessionCapabilities, sessionRows } from "../agent";
+import { SessionView, agentViewInput, pendingByProject, sessionActionsFor, sessionCapabilities, sessionRows, waitingApprovals } from "../agent";
 import type { AgentAction, AgentFeed, AgentState } from "../agent";
 import type { LedgerEntryView } from "../ledger";
 import {
@@ -21,7 +21,7 @@ import {
   toRequestBody,
   validateForm,
 } from "../projects";
-import type { BudgetRow, DoctorReport, InspectReport, ProjectApi, ProjectMetrics, ProjectForm, SourceRow, SourceSkip } from "../projects";
+import type { BudgetRow, DoctorReport, InspectReport, KiroModels, ProjectApi, ProjectMetrics, ProjectForm, SourceRow, SourceSkip } from "../projects";
 import { AuditPage } from "../audit";
 import type { AuditApi } from "../audit";
 import { ReportPage } from "../views";
@@ -90,6 +90,14 @@ export function AppShell(props: AppShellProps): ReactElement {
   const [form, setForm] = useState<ProjectForm>(emptyForm());
   const [formError, setFormError] = useState<string | null>(null);
   const [local, setLocal] = useState<string | null>(null);
+  const [models, setModels] = useState<KiroModels | null>(null);
+  const wantModels = page.page === "edit";
+  useEffect(() => {
+    if (!wantModels || models !== null || api.getModels === undefined) return;
+    let live = true;
+    api.getModels().then((m) => { if (live) setModels(m); }, () => undefined);
+    return () => { live = false; };
+  }, [wantModels, models, api]);
   const starting = useRef<{ projectId: string; known: Set<string> } | null>(null);
 
   // A session started here opens as soon as its `agent.session` arrives.
@@ -183,6 +191,7 @@ export function AppShell(props: AppShellProps): ReactElement {
           form={form}
           projectId={page.projectId}
           error={formError}
+          models={models}
           onChange={setForm}
           onSave={() => { if (validateForm(form).length === 0) save(page.projectId); }}
           onCancel={() => { setPage({ page: "home" }); }}
@@ -273,6 +282,7 @@ export function AppShell(props: AppShellProps): ReactElement {
   }
 
   const notice = local ?? agent.notice;
+  const waiting = waitingApprovals(agent);
   return (
     <div data-testid="app-shell" data-page={page.page}>
       <nav aria-label="Pages">
@@ -281,6 +291,23 @@ export function AppShell(props: AppShellProps): ReactElement {
         <button type="button" data-nav="doctor" onClick={() => { setPage({ page: "doctor" }); }}>Doctor</button>
         <button type="button" data-nav="chat" onClick={() => { setPage({ page: "chat" }); }}>Chat</button>
       </nav>
+      {waiting.length > 0 && (
+        <section role="alert" aria-label="Approvals waiting" data-testid="approvals-banner">
+          <h2>{waiting.length === 1 ? "1 approval is waiting for you" : `${String(waiting.length)} approvals are waiting for you`}</h2>
+          <ul>
+            {waiting.map((w) => (
+              <li key={w.proposalId} data-proposal-id={w.proposalId}>
+                <span>
+                  <strong>{projectName(w.projectId)}</strong>: {w.gist}
+                </span>
+                <button type="button" data-action="review-approval" onClick={() => { openSession(w.sessionId); }}>
+                  Review and approve
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {agent.deskOpen !== null && (
         <div role="status" data-testid="desk-open-banner">
           Open on desk: turn {agent.deskOpen.turn_index}.{" "}

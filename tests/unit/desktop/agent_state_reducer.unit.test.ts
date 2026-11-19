@@ -6,6 +6,7 @@ import {
   compileAgentView,
   pendingByProject,
   reduceAgent,
+  waitingApprovals,
   sessionCapabilities,
   sessionRows,
 } from "../../../src/desktop/src/agent";
@@ -84,6 +85,29 @@ describe("agent reducer", () => {
       e(ev(2, "MESSAGE_CHUNK", { text: "x" })),
     );
     expect(view(s).turns.map((t) => t.prompt)).toEqual(["one", "two"]);
+  });
+
+  it("lists every waiting approval with its plain gist from the approval CSP, on any page", () => {
+    const req = env("hitl.request", {
+      proposal_id: PROP, message_id: null, agent_session_id: SID, risk_tier: "MEDIUM", reversible: 0.5, summary: "The agent asks to write the file a.txt. Digest 0123456789ab.",
+      allowed_surfaces: ["VOICE", "TAP", "DESKTOP_DIFF"],
+      action: { kind: "FILE_WRITE", target_resource: "a.txt", target_scope: "a.txt", view: { kind: "FILE_WRITE", lines: ["a.txt", "+new"] } },
+    });
+    const csp = env("csp.ready", {
+      message_id: "44444444-4444-4444-8444-444444444444", render_cell: "DEEP_AUDIT_DESKTOP",
+      csp: {
+        message_id: "44444444-4444-4444-8444-444444444444",
+        epistemic_summary: { earcon_cue: "PROMPT_HITL", dominant_derivation: "DIRECT_EXTRACTION", has_unresolved_conflict: false },
+        spoken_projection: { bluf_headline: "The agent wants to: Create a.txt.", voice_options_prompt: "Say approve or decline.", grammar_triggers: [] },
+        hitl_proposal: { proposal_id: PROP },
+      },
+    });
+    const before = run(INITIAL_AGENT_STATE, e(session()), e(req));
+    expect(waitingApprovals(before)).toEqual([{ sessionId: SID, projectId: PID, proposalId: PROP, gist: "The agent asks to write the file a.txt. Digest 0123456789ab.", prompt: "" }]);
+    const s = run(before, e(csp));
+    expect(waitingApprovals(s)).toEqual([{ sessionId: SID, projectId: PID, proposalId: PROP, gist: "The agent wants to: Create a.txt.", prompt: "Say approve or decline." }]);
+    expect(view(s).pending_approvals[0]?.summary).toBe("The agent wants to: Create a.txt.");
+    expect(waitingApprovals(run(s, { kind: "answered", proposalId: PROP, outcome: "APPROVED" }))).toEqual([]);
   });
 
   it("turns an agent hitl.request into an approval with the file diff, and removes it when answered or withdrawn", () => {

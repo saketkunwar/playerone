@@ -20,7 +20,7 @@ import logging
 import shutil
 import tempfile
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -38,6 +38,7 @@ from capme.agent.permission import (
     PermissionBridge,
     approval_view,
 )
+from capme.agent.approval_csp import approval_csp, gist
 from capme.agent.projects import HostPaths, Project, ProjectStore
 from capme.agent.metrics import store_presenter_latency
 from capme.agent.presenter_run import PresenterRunner, store_released_csp
@@ -45,9 +46,10 @@ from capme.agent.session_state import L3SessionStore, store_event
 from capme.agent.wire import AgentWire
 from capme.agent.recovery import RecoveryService, crash_handler_for
 from capme.agent import ungated as ung
-from capme.bridge.events import HitlRequest, Notice
+from capme.bridge.events import CspReady, HitlRequest, Notice
+from capme.bridge.mode_detector import render_cell_for
 from capme.bridge.server import CapmeBridge
-from capme.csp.models import HitlProposal, RenderCell, RiskTier
+from capme.csp.models import CSP, HitlProposal, RenderCell, RiskTier, Surface
 from capme.csp.pipeline import ProposalRecord
 from capme.csp.enrich import risk_answers
 from capme.deskhitl import DeskHitl
@@ -187,6 +189,8 @@ class EngineProposalGate:
         origin_cell: RenderCell = DEFAULT_ORIGIN_CELL,
         approval_timeout_s: float = float(APPROVAL_TIMEOUT_S),
         classify: Callable[[HitlProposal, Sequence[CriticalScope]], Any] | None = None,
+        on_release: Callable[[CSP], Awaitable[None]] | None = None,
+        confirmations: Any = None,
     ) -> None:
         self._desk = desk
         self._ledger = gate_ledger
@@ -198,6 +202,15 @@ class EngineProposalGate:
         self._timeout = approval_timeout_s
         self._classify = classify if classify is not None else self._engine_classify
         self._deadlines: set[asyncio.Task[None]] = set()
+        #: Told about each approval CSP after it went to the clients (the Voice_Intent_Resolver context).
+        self._on_release = on_release
+        #: ``VoiceConfirmations``: MEDIUM proposals can be approved by voice with a read-back and a second yes.
+        self._confirmations = confirmations
+        #: Requests sent, kept so a client that (re)connects gets every still-open approval.
+        self._sent: dict[UUID, Any] = {}
+        self._csps: dict[UUID, CSP] = {}
+        #: Requests held for the desk (engine Req 13.8): only a desktop client is given them.
+        self._desk_only: set[UUID] = set()
 
     @staticmethod
     async def _engine_classify(
@@ -227,20 +240,52 @@ class EngineProposalGate:
             classification = RiskClassification(risk_tier=tier, reversible=base.reversible)
             cell = self.origin_for(ctx.session_id) if self.origin_for is not None else None
             decision = route(proposal, classification, cell or self._cell)
+            log.info(
+                "approval %s of %s: %s tier %s -> %s, answerable by %s",
+                str(pid)[:8], ctx.session_id[:8], ctx.action.action_kind, classification.risk_tier.name,
+                decision.action, [str(s) for s in decision.allowed_surfaces],
+            )
             if decision.action == "EXECUTE_NOW":  # tier NONE (engine Req 13.15)
                 await self._desk.gate.executor.execute(proposal)
             elif decision.action == "DEFER":
                 assert decision.defer_reason is not None
                 self._store(proposal, classification, decision.allowed_surfaces, ProposalStatus.DEFERRED, ctx.session_id)
+                # Held for the desk, but the person is told first: the approval CSP says where to answer.
+                csp = approval_csp(ctx.action, proposal, desk_only=True)
+                self._csps[pid] = csp
+                await self._release(csp)
+                # The desk is given the request itself, so it has an approval to answer (the phone is not).
+                self._desk_only.add(pid)
+                await self._broadcast_request(proposal, classification, decision.allowed_surfaces, ctx)
                 await self._ledger.defer(proposal, decision.defer_reason)
             else:
                 self._store(proposal, classification, decision.allowed_surfaces, ProposalStatus.AWAITING, ctx.session_id)
+                # The CSP first, so a client has the headline when the request arrives.
+                csp = approval_csp(ctx.action, proposal)
+                self._csps[pid] = csp
+                await self._release(csp)
                 await self._broadcast_request(proposal, classification, decision.allowed_surfaces, ctx)
+                if (
+                    self._confirmations is not None
+                    and classification.risk_tier == RiskTier.MEDIUM
+                    and Surface.VOICE in decision.allowed_surfaces
+                ):
+                    await self._confirmations.register(proposal, "the agent will " + gist(ctx.action))
                 self._start_deadline(pid)
         except Exception:  # noqa: BLE001 - an unavailable gate executes nothing (engine Req 13.19)
             log.warning("risk gate unavailable for agent proposal %s", pid, exc_info=True)
             self._store(proposal, None, [], ProposalStatus.DEFERRED, ctx.session_id)
             await self._ledger.defer(proposal, DeferReason.GATE_UNAVAILABLE)
+
+    async def _release(self, csp: CSP) -> None:
+        """Send the approval CSP to every client with that client's own Render_Cell (like ``csp.ready``)."""
+        for conn in self._bridge.connections():
+            cell = render_cell_for(conn.cognitive_mode, conn.device_class)
+            with contextlib.suppress(Exception):
+                await self._bridge.send(conn, "csp.ready", CspReady(message_id=csp.message_id, csp=csp, render_cell=cell))
+        if self._on_release is not None:
+            with contextlib.suppress(Exception):
+                await self._on_release(csp)
 
     def _store(
         self,
@@ -286,8 +331,32 @@ class EngineProposalGate:
                 "view": {"kind": view.action_kind, "lines": view.lines},
             },
         )
+        self._sent[proposal.proposal_id] = request
+        desk_only = proposal.proposal_id in self._desk_only
         for conn in self._bridge.connections():
+            if desk_only and conn.client_type != "desktop":
+                continue
             with contextlib.suppress(Exception):
+                await self._bridge.send(conn, "hitl.request", request)
+
+    async def replay(self, conn: Any) -> None:
+        """Connect hook: send every agent approval that is still open to a client that just connected."""
+        for pid, request in list(self._sent.items()):
+            record = self._desk.proposals.get(pid)
+            status = str(getattr(record, "status", "")) if record is not None else ""
+            held = status.endswith("DEFERRED") and pid in self._desk_only
+            if not (status.endswith("AWAITING") or held):
+                self._sent.pop(pid, None)
+                self._csps.pop(pid, None)
+                self._desk_only.discard(pid)
+                continue
+            if held and conn.client_type != "desktop":
+                continue
+            csp = self._csps.get(pid)
+            with contextlib.suppress(Exception):
+                if csp is not None:  # the gist first, as when the request was made
+                    cell = render_cell_for(conn.cognitive_mode, conn.device_class)
+                    await self._bridge.send(conn, "csp.ready", CspReady(message_id=csp.message_id, csp=csp, render_cell=cell))
                 await self._bridge.send(conn, "hitl.request", request)
 
     def _start_deadline(self, proposal_id: UUID) -> None:
@@ -393,6 +462,9 @@ async def build_agent_stack(
     clock: Callable[[], float] = time.monotonic,
     presenter_provider: LLMProvider | None = None,
     presenter_setting: str = "always",
+    max_agent_processes: int = 2,
+    on_release: Callable[[CSP], Awaitable[None]] | None = None,
+    confirmations: Any = None,
 ) -> AgentStack:
     """Create the gateway and connect the Wave 3 components to it. Starts no child process."""
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -469,7 +541,10 @@ async def build_agent_stack(
         origin_cell=origin_cell,
         approval_timeout_s=approval_timeout_s,
         classify=classify,
+        on_release=on_release,
+        confirmations=confirmations,
     )
+    desk.gate.voice_confirmations = confirmations
 
     gateway = AgentGateway(
         backend,
@@ -479,6 +554,7 @@ async def build_agent_stack(
         orchestrator=orchestrator,
         span_socket_dir=span_dir,
         data_dir=data_dir if span_dir is not None else None,
+        max_agent_processes=max_agent_processes,
     )
     gateway_holder.append(gateway)
 
@@ -538,6 +614,8 @@ async def build_agent_stack(
         presenter=presenter,
     )
     wire.install(desk, orchestrator)
+    # After the wire's own connect hook: a client must have its sessions before it is sent their open requests.
+    bridge.connect_hooks.append(proposal_gate.replay)
     proposal_gate.origin_for = wire.origin_cell
     return AgentStack(
         gateway=gateway,

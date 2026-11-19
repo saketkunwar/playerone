@@ -7,6 +7,7 @@ takes no affect, urgency or mood input (Req 13.5, 16.15) and makes no model call
 from __future__ import annotations
 
 import inspect
+import logging
 from enum import StrEnum
 from typing import Any, Literal, Protocol
 
@@ -14,6 +15,8 @@ from pydantic import BaseModel, ConfigDict
 
 from capme.csp.models import HitlProposal, RenderCell, RiskTier, Surface
 from capme.hitl.risk import RiskClassification
+
+_log = logging.getLogger(__name__)
 
 HIGH_CRITICAL_CONFIRMATION_STEP = 2
 APPROVAL_TIMEOUT_S = 60
@@ -126,6 +129,8 @@ class MutationRiskGate:
         self.ledger = ledger
         self.executor = executor
         self.notice = notice
+        #: ``VoiceConfirmations`` when a client can take the read-back; None keeps MEDIUM by voice rejected.
+        self.voice_confirmations: Any = None
 
     async def _notice(self, code: str, text: str) -> None:
         await _maybe_await(self.notice(code, text))
@@ -145,6 +150,7 @@ class MutationRiskGate:
         await self._notice("HITL_ALREADY_DECIDED", "This proposal is already decided.")
 
     async def _reject(self, record: Any, *, keep_deferred: bool) -> None:
+        _log.info("approval %s refused (tier %s)", str(record.proposal.proposal_id)[:8], self._tier(record).name)
         await self._notice("HITL_APPROVAL_REJECTED", "The approval was rejected.")
         if keep_deferred:
             await _maybe_await(
@@ -152,6 +158,8 @@ class MutationRiskGate:
             )
 
     async def _execute(self, record: Any) -> None:
+        _log.info("approval %s executes", str(record.proposal.proposal_id)[:8])
+        self._forget_confirmation(record)
         if not await self._cas(record, ProposalStatus.EXECUTING, _OPEN):
             await self._already_decided()  # lost the race (Req 13.18)
             return
@@ -167,6 +175,10 @@ class MutationRiskGate:
         return RiskTier[tier] if isinstance(tier, str) else RiskTier(tier)
 
     async def on_answer(self, a: Any, conn: Any) -> None:
+        _log.info(
+            "hitl.answer for %s: %s by %s from a %s client",
+            str(a.proposal_id)[:8], _name(a.decision), _name(a.surface), getattr(conn, "client_type", "?"),
+        )
         record = self.proposals.get(a.proposal_id)
         if record is None:
             record = self.proposals.get(str(a.proposal_id))
@@ -176,6 +188,7 @@ class MutationRiskGate:
             await self._already_decided()  # Req 13.18
             return
         if _name(a.decision) == "DECLINE":  # Req 13.17
+            self._forget_confirmation(record)
             if await self._cas(record, ProposalStatus.DECLINED, _OPEN):
                 await _maybe_await(self.ledger.decline_or_create(record.proposal))
             else:
@@ -211,15 +224,23 @@ class MutationRiskGate:
                 await self._reject(record, keep_deferred=False)
         elif tier == RiskTier.LOW:
             await self._execute(record)  # Req 13.13
+        elif self.voice_confirmations is not None and self.voice_confirmations.has(record.proposal.proposal_id):
+            # MEDIUM by VOICE: the Double_Confirmation_Dialogue (Req 13.11). Only the second yes executes.
+            if await self.voice_confirmations.approve(record.proposal.proposal_id):
+                await self._execute(record)
         else:
-            # MEDIUM by VOICE needs the Double_Confirmation_Dialogue (Req 13.11), which is not
-            # part of this gate; an approval without it is rejected.
+            # MEDIUM by VOICE without a dialogue: an approval without it is rejected.
             await self._reject(record, keep_deferred=False)
+
+    def _forget_confirmation(self, record: Any) -> None:
+        if self.voice_confirmations is not None:
+            self.voice_confirmations.forget(record.proposal.proposal_id)
 
     async def on_deadline(self, proposal_id: Any) -> None:
         """No answer within 60 s: defer with APPROVAL_TIMEOUT, no mutation (Req 13.16)."""
         record = self.proposals.get(proposal_id)
         if record is None or _name(record.status) != ProposalStatus.AWAITING.value:
             return
+        self._forget_confirmation(record)
         if await self._cas(record, ProposalStatus.DEFERRED, (ProposalStatus.AWAITING,)):
             await _maybe_await(self.ledger.defer(record.proposal, DeferReason.APPROVAL_TIMEOUT))

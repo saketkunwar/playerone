@@ -14,7 +14,13 @@ data class ApprovalPreview(
     val lines: List<String>,
     /** True if [lines] is only the start of the diff or command. */
     val truncated: Boolean,
+    /** The approval CSP's gist, when the backend sent one. The glance view shows this instead of the raw lines. */
+    val gist: ApprovalGist? = null,
 ) {
+    /** The one line that says exactly what is asked: the file path, or the command or address. Shown, never spoken. */
+    val detail: String
+        get() = lines.firstOrNull { it.startsWith("command:") || it.startsWith("url:") } ?: title
+
     companion object {
         const val MAX_LINES = 8
 
@@ -22,7 +28,7 @@ data class ApprovalPreview(
         private fun maps(v: Any?): List<Map<String, Any?>> = (v as? List<Any?>).orEmpty().mapNotNull { it as? Map<String, Any?> }
 
         /** The preview of [proposalId] among [approvals] (the `pending_approvals` of the session), or null. */
-        fun of(approvals: List<Map<String, Any?>>, proposalId: String?): ApprovalPreview? {
+        fun of(approvals: List<Map<String, Any?>>, proposalId: String?, gist: ApprovalGist? = null): ApprovalPreview? {
             val a = approvals.firstOrNull { it["proposal_id"] == proposalId && proposalId != null } ?: return null
             val summary = a["summary"] as? String ?: ""
             val file = maps(a["files"]).firstOrNull()
@@ -35,7 +41,7 @@ data class ApprovalPreview(
                 title = UiText.actionKind(a["action_kind"] as? String ?: "")
                 all = (a["lines"] as? List<*>).orEmpty().filterIsInstance<String>().filter { it.isNotEmpty() }
             }
-            return ApprovalPreview(proposalId.orEmpty(), summary, title, all.take(MAX_LINES), all.size > MAX_LINES)
+            return ApprovalPreview(proposalId.orEmpty(), summary, title, all.take(MAX_LINES), all.size > MAX_LINES, gist)
         }
     }
 }

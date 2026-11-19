@@ -187,6 +187,16 @@ class Control(_Payload):
     action: Literal["stop", "pause", "resume", "capme_enable", "capme_disable"]
 
 
+class VoiceTranscript(_Payload):
+    """``voice.transcript``: what the person said, recognised on the phone.
+
+    The client's speech-to-text stands in for the audio call's Whisper: the text goes to the same
+    Voice_Intent_Resolver, which decides what it means. The client decides nothing.
+    """
+
+    text: Annotated[str, StringConstraints(min_length=1, max_length=1000)]
+
+
 class Ack(_Payload):
     id: UUID4
 

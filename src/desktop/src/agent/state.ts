@@ -392,6 +392,44 @@ export function reduceAgent(state: AgentState, action: AgentAction): AgentState 
   }
 }
 
+/** One approval waiting for the person, with where it is and what it is in plain words. */
+export interface WaitingApproval {
+  sessionId: string;
+  projectId: string;
+  proposalId: string;
+  /** The approval CSP's headline when the backend sent one, else the request's own summary. */
+  gist: string;
+  prompt: string;
+}
+
+/** Every pending approval of every session, oldest first. The approval CSP carries its proposal, so it names the gist. */
+export function approvalGists(state: AgentState): Map<string, { headline: string; prompt: string }> {
+  const gists = new Map<string, { headline: string; prompt: string }>();
+  for (const csp of Object.values(state.csp)) {
+    const proposal = (csp as unknown as Record<string, unknown>)["hitl_proposal"];
+    const pid = isRec(proposal) ? proposal["proposal_id"] : undefined;
+    const spoken = csp.spoken_projection as unknown as Record<string, unknown>;
+    if (typeof pid === "string" && typeof spoken["bluf_headline"] === "string") {
+      gists.set(pid, { headline: spoken["bluf_headline"], prompt: typeof spoken["voice_options_prompt"] === "string" ? spoken["voice_options_prompt"] : "" });
+    }
+  }
+  return gists;
+}
+
+export function waitingApprovals(state: AgentState): WaitingApproval[] {
+  const gists = approvalGists(state);
+  const out: Array<WaitingApproval & { created: string }> = [];
+  for (const id of state.order) {
+    const e = state.sessions[id];
+    if (e === undefined) continue;
+    for (const a of e.approvals) {
+      const g = gists.get(a.proposal_id);
+      out.push({ sessionId: id, projectId: e.row.project_id, proposalId: a.proposal_id, gist: g?.headline ?? a.summary, prompt: g?.prompt ?? "", created: a.created_at });
+    }
+  }
+  return out.sort((x, y) => (x.created < y.created ? -1 : x.created > y.created ? 1 : 0)).map(({ created: _c, ...w }) => w);
+}
+
 /** Number of pending approvals per Project (Req 14.8). */
 export function pendingByProject(state: AgentState): Record<string, number> {
   const out: Record<string, number> = {};
@@ -423,6 +461,7 @@ function presenterInput(csp: CspView): PresenterCspInput {
 export function agentViewInput(state: AgentState, sessionId: string, viewport: ViewportInput): AgentViewInput | null {
   const e = state.sessions[sessionId];
   if (e === undefined) return null;
+  const gistsOf = approvalGists(state);
   const facts_by_turn: Record<string, TurnFactsInput> = {};
   const csp_by_turn: Record<string, PresenterCspInput> = {};
   for (const [turn, f] of Object.entries(e.facts)) {
@@ -433,7 +472,8 @@ export function agentViewInput(state: AgentState, sessionId: string, viewport: V
   return {
     session: { status: e.row.status, ...(e.row.title !== undefined ? { title: e.row.title } : {}) },
     turns: e.turns,
-    pending_approvals: e.approvals,
+    // The card's title is the approval CSP's plain headline when there is one; its diff or command is below it.
+    pending_approvals: e.approvals.map((a) => ({ ...a, summary: gistsOf.get(a.proposal_id)?.headline ?? a.summary })),
     facts_by_turn,
     csp_by_turn,
     check_runs: [],

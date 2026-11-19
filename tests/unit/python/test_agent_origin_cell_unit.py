@@ -56,7 +56,7 @@ async def test_high_critical_from_a_kinetic_phone_is_deferred_and_the_desk_appro
     phone.cognitive_mode = CognitiveMode.MODE_1_KINETIC
     await prompt_from(env, phone, 7)
     entries = await open_entries(env)
-    assert env.frames("hitl.request") == []  # nothing is put to the phone
+    assert len(env.frames("hitl.request")) == 1  # the held request is given to the desk, not to the phone
     assert [(e.defer_reason, str(e.status)) for e in entries] == [(DeferReason.HIGH_CRITICAL_DEFERRED, "PINNED_UNRESOLVED")]
     assert env.be.answers == []  # the agent's request is held
     pid = str(entries[0].proposal_id)
@@ -120,17 +120,17 @@ async def test_a_queued_desk_prompt_does_not_reroute_the_running_phone_turn(make
     assert env.stack.gateway.origin_of(env.sid).client_id == phone.client_id
     assert env.stack.wire.origin_cell(env.sid) is RenderCell.KINETIC_MOBILE
     release_phone.set()
-    entries = await open_entries(env)  # the phone turn's request is deferred, not shown on the desk
-    assert env.frames("hitl.request") == []
+    entries = await open_entries(env)  # the phone turn's request is held and given to the desk
+    assert len(env.frames("hitl.request")) == 1
     assert [e.defer_reason for e in entries] == [DeferReason.HIGH_CRITICAL_DEFERRED]
     pid = str(entries[0].proposal_id)
     await env.desk.gate.on_answer(answer(pid, surface="DESKTOP_DIFF", step=1), DESK)
     await env.desk.gate.on_answer(answer(pid, surface="DESKTOP_DIFF", step=2), DESK)
-    # the queued desk turn starts: its origin is the desk and its request is put to the desk
-    await env.until(lambda: env.frames("hitl.request"))
+    # the queued desk turn starts: its origin is the desk and its request is put to the desk (the second one)
+    await env.until(lambda: len(env.frames("hitl.request")) == 2)
     assert env.stack.gateway.origin_of(env.sid).client_id == desk.client_id
     assert env.stack.wire.origin_cell(env.sid) is RenderCell.DEEP_AUDIT_DESKTOP
-    assert env.frames("hitl.request")[0]["payload"]["risk_tier"] == "HIGH_CRITICAL"
+    assert env.frames("hitl.request")[1]["payload"]["risk_tier"] == "HIGH_CRITICAL"
     await env.stack.gateway.cancel(env.sid)
     await env.idle()
     assert env.stack.gateway.origin_of(env.sid) is None  # no turn, no origin
@@ -182,7 +182,7 @@ async def test_a_voice_prompt_carries_its_origin(make: Any) -> None:  # noqa: F8
     assert origin == PromptOrigin(phone.client_id, RenderCell.KINETIC_MOBILE)
     release.set()
     entries = await open_entries(env)
-    assert env.frames("hitl.request") == []
+    assert len(env.frames("hitl.request")) == 1  # held for the desk: the desk is given it
     assert [e.defer_reason for e in entries] == [DeferReason.HIGH_CRITICAL_DEFERRED]
     await env.stack.gateway.cancel(env.sid)
     await env.idle()
@@ -203,7 +203,7 @@ async def test_a_phone_that_left_keeps_the_cell_it_prompted_from(make: Any) -> N
     assert env.stack.wire.origin_cell(env.sid) is RenderCell.KINETIC_MOBILE
     release.set()
     entries = await open_entries(env)
-    assert env.frames("hitl.request") == []
+    assert len(env.frames("hitl.request")) == 1  # held for the desk: the desk is given it
     assert [e.defer_reason for e in entries] == [DeferReason.HIGH_CRITICAL_DEFERRED]
     await env.stack.gateway.cancel(env.sid)
     await env.idle()
@@ -232,7 +232,7 @@ async def test_the_mode_at_request_time_decides_while_the_phone_is_connected(  #
     release.set()
     if deferred:
         assert [e.defer_reason for e in await open_entries(env)] == [DeferReason.HIGH_CRITICAL_DEFERRED]
-        assert env.frames("hitl.request") == []
+        assert len(env.frames("hitl.request")) == 1  # held for the desk: the desk is given it
     else:
         await env.until(lambda: env.frames("hitl.request"))
         assert await env.ledger.unresolved_for_hydration() == []

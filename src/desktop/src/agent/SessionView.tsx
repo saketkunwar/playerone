@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { RenderCellView } from "../cells";
 import { compile } from "../compiler";
@@ -56,6 +56,11 @@ export function ApprovalCardView(props: {
     [proposalId, send, now, delayMs],
   );
   const [, bump] = useReducer((n: number) => n + 1, 0);
+  const cardRef = useRef<HTMLElement | null>(null);
+  // An approval is the one thing waiting for the person: bring it into view as soon as it is shown.
+  useEffect(() => {
+    cardRef.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+  }, [proposalId]);
   useEffect(() => {
     ctl.open();
     ctl.setPanesDisplayed(true);
@@ -73,8 +78,13 @@ export function ApprovalCardView(props: {
   const surfaces = (block.allowed_surfaces as string[] | undefined) ?? [];
   const canDiff = surfaces.includes("DESKTOP_DIFF");
   return (
-    <section className="approval-card" data-testid="approval-card" data-proposal-id={proposalId ?? ""} aria-label="Approval">
+    <section ref={cardRef} className="approval-card" data-testid="approval-card" data-proposal-id={proposalId ?? ""} aria-label="Approval">
       <p>{str(block.summary)}</p>
+      <p className="approval-help" data-testid="approval-help">
+        {canDiff
+          ? "This needs your decision. Read what it will do below, then press Approve or Decline."
+          : "This needs your decision. Press Approve or Decline."}
+      </p>
       {arr(block.files).map((f, i) => {
         const panes = splitUnifiedDiff(str(f.diff));
         return (
@@ -367,7 +377,7 @@ export function PromptBox(props: { disabled: boolean; onPrompt: (text: string) =
         setText("");
       }}
     >
-      <input aria-label="Prompt" value={text} disabled={props.disabled} maxLength={8000} onChange={(e) => { setText(e.target.value); }} />
+      <input aria-label="Prompt" placeholder={props.disabled ? "Session ended" : "Ask the agent something"} value={text} disabled={props.disabled} maxLength={8000} onChange={(e) => { setText(e.target.value); }} />
       <button type="submit" data-action="send-prompt" disabled={props.disabled}>Send prompt</button>
     </form>
   );

@@ -191,6 +191,13 @@ object AgentCommands {
         )
 
     /** `agent.control` cancel: stops the running turn. */
+    /**
+     * `voice.transcript`: what the person said, recognised on the phone. The backend's Voice_Intent_Resolver decides
+     * what it means (an approve, a decline, a new request); the phone decides nothing.
+     */
+    fun voiceTranscript(text: String, id: String = UUID.randomUUID().toString()): AgentWireEnvelope =
+        AgentWireEnvelope(1, id, "voice.transcript", mapOf("text" to text))
+
     fun cancel(sessionId: String, id: String = UUID.randomUUID().toString()): AgentWireEnvelope =
         AgentWireEnvelope(
             1,

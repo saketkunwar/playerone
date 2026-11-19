@@ -122,6 +122,7 @@ class PresenterRunner:
         turn_index: int,
         facts: TurnFacts,
         message_lines: list[str],
+        question: str | None = None,
     ) -> tuple[PresenterStatus, str | None]:
         """Returns ``(status, message_id)``; the id is set only for RELEASED."""
         origin = self._origin()
@@ -142,16 +143,24 @@ class PresenterRunner:
                 enricher=cast(CspEnricher, FactCheckEnricher(CspEnricher(CallsiteEntailment()), facts)),
             )
             title = facts_title(agent_session_id, turn_index)
+            # The agent's own words, as a clean text source: spans cite this text, not the raw event log.
+            answer_title = f"answer/{agent_session_id}/{turn_index}"
+            answer_text = "\n".join(message_lines).strip()
+            answer_segments: list[PresenterSegment] = []
+            if answer_text:
+                await store.register(answer_title, answer_text, kind="TEXT")
+                await store.load_titles()
+                answer_segments = [PresenterSegment(answer_title, answer_text)]
             segments = build_segments(
                 facts=[PresenterSegment(title, render_facts_text(facts))],
                 workdiff_headers=[],
-                message_lines=message_lines,
-                turn_title=f"turn/{agent_session_id}/{turn_index}",
-                spans=[],
+                message_lines=[],
+                turn_title=answer_title,
+                spans=answer_segments,
             )
             try:
                 await pipeline.run_turn(
-                    origin.session_id, origin.client_id, agent_summary_prompt_section(segments)
+                    origin.session_id, origin.client_id, agent_summary_prompt_section(segments, question=question)
                 )
             finally:
                 await pipeline.aclose()

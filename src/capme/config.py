@@ -257,7 +257,7 @@ class BudgetsSection(BaseModel):
 class LimitsSection(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    max_agent_processes: int = Field(default=2, ge=1, le=4)
+    max_agent_processes: int = Field(default=2, ge=1, le=5)  # user decision: range 1 to 5 (spec says 1 to 4)
     agent_memory_max: str = "2G"
     check_memory_max: str = "4G"
     memory_floor: str = "2G"

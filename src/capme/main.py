@@ -12,7 +12,7 @@ import sys
 from collections.abc import Mapping
 
 from capme.config import ConfigError
-from capme.security.logconfig import uvicorn_log_config
+from capme.security.logconfig import install_app_logging, uvicorn_log_config
 from capme.security.redact import redact
 from capme.security.startup import prepare_startup
 
@@ -37,6 +37,7 @@ def main(environ: Mapping[str, str] | None = None) -> int:
 
     import uvicorn
 
+    install_app_logging()
     settings = plan.settings
     assert settings.tls_cert is not None and settings.tls_key is not None  # checked by prepare_startup
     uvicorn.run(

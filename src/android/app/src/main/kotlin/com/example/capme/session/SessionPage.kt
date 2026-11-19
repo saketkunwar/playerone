@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,12 @@ import com.example.capme.agent.AgentViewCompiler
 import com.example.capme.projects.StatusPill
 import com.example.capme.ui.Spacing
 import com.example.capme.ui.UiText
+import com.example.capme.voice.SpokenForm
+import com.example.capme.voice.VoiceInput
+import com.example.capme.voice.VoiceOutput
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.LaunchedEffect
 
 /** What the session page may show, from the backend capabilities and the session status (Req 2.8). */
 data class SessionControls(
@@ -87,14 +94,37 @@ fun SessionPage(
     onSetMode: (String) -> Unit,
     actions: SessionActions,
     onDismissNotice: () -> Unit,
+    voiceIn: VoiceInput,
+    voiceOut: VoiceOutput,
+    /** The saved Voice output choice (text is always shown; this decides whether it is also read aloud). */
+    voiceOn: Boolean,
+    onVoiceOn: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val entry = sessions.sessions[sessionId]
-    var details by remember { mutableStateOf(false) }
-    var text by remember { mutableStateOf("") }
+    var details by rememberSaveable { mutableStateOf(false) }
+    var text by rememberSaveable { mutableStateOf("") }
     val config = LocalConfiguration.current
     val density = LocalDensity.current.density
     val controls = entry?.let { SessionControls.of(it) }
+    // Speak only when a turn finishes while this page is open: the session must be seen running first, and the answer
+    // is spoken when its facts (with the Presenter headline) arrive. Opening an old session never speaks.
+    var sawRunning by remember { mutableStateOf(false) }
+    var pendingSpeak by remember { mutableStateOf(false) }
+    val running = entry?.running == true
+    val latestFacts = entry?.facts?.keys?.maxOrNull()
+    LaunchedEffect(running) {
+        if (running) sawRunning = true else if (sawRunning) { sawRunning = false; pendingSpeak = true }
+    }
+    LaunchedEffect(latestFacts, pendingSpeak) {
+        if (pendingSpeak && entry != null && latestFacts != null) {
+            pendingSpeak = false
+            if (voiceOn) {
+                val line = spokenAnswer(entry, sessions)
+                if (line.isNotBlank()) voiceOut.speak(line)
+            }
+        }
+    }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -113,23 +143,34 @@ fun SessionPage(
                     tonalElevation = 3.dp,
                     modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
                 ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.small),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.small),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        OutlinedTextField(
-                            value = text,
-                            onValueChange = { text = it },
-                            modifier = Modifier.weight(1f),
-                            placeholder = { Text("Ask or tell the agent") },
-                            maxLines = 3,
-                        )
-                        Button(
-                            onClick = { if (text.isNotBlank()) { onPrompt(text); text = "" } },
-                            enabled = text.isNotBlank(),
-                            modifier = Modifier.heightIn(min = 56.dp),
-                        ) { Text("Send") }
+                    Column(Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.small), verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                voiceIn.message ?: if (voiceIn.listening) (voiceIn.partial.ifBlank { "Listening..." }) else "Voice output",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (voiceIn.message != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Switch(checked = voiceOn, onCheckedChange = { onVoiceOn(it); if (!it) voiceOut.stop() })
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.small), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = text,
+                                onValueChange = { text = it },
+                                modifier = Modifier.weight(1f),
+                                placeholder = { Text("Ask or tell the agent") },
+                                maxLines = 3,
+                            )
+                            FilledTonalButton(
+                                onClick = { voiceOut.stop(); voiceIn.toggle() },
+                                modifier = Modifier.heightIn(min = 56.dp),
+                            ) { Text(if (voiceIn.listening) "Stop" else "Talk") }
+                            Button(
+                                onClick = { if (text.isNotBlank()) { onPrompt(text); text = "" } },
+                                enabled = text.isNotBlank(),
+                                modifier = Modifier.heightIn(min = 56.dp),
+                            ) { Text("Send") }
+                        }
                     }
                 }
             }
@@ -175,7 +216,7 @@ fun SessionPage(
             if (details) {
                 DeepAuditMobileSession(plan, actions, body)
             } else {
-                GlanceableMobileSession(plan, actions, body, fallbackText = fallback, preview = ApprovalPreview.of(entry.approvals, GlanceModel.from(plan).dockProposalId))
+                GlanceableMobileSession(plan, actions, body, fallbackText = fallback, preview = ApprovalPreview.of(entry.approvals, GlanceModel.from(plan).dockProposalId, GlanceModel.from(plan).dockProposalId?.let { sessions.approvalGist(it) }), answer = latestAnswer(entry, sessions))
             }
             if (controls.usage) {
                 Text(
@@ -187,4 +228,23 @@ fun SessionPage(
             }
         }
     }
+}
+
+/**
+ * What is said aloud when a turn ends: the Presenter's headline (the answer itself) when there is one, otherwise the
+ * short form of the agent's last message.
+ */
+internal fun spokenAnswer(entry: SessionEntry, sessions: SessionsState): String {
+    val latest = entry.facts.keys.maxOrNull()
+    val id = latest?.let { entry.facts[it]?.presenterMessageId }
+    val headline = id?.let { sessions.csp[it] }?.let { (it["spoken_projection"] as? Map<*, *>)?.get("bluf_headline") as? String }
+    if (!headline.isNullOrBlank()) return SpokenForm.of(headline)
+    val text = entry.turns.lastOrNull { !(it["agent_text"] as? String).isNullOrBlank() }?.get("agent_text") as? String
+    return text?.let { SpokenForm.of(it) }.orEmpty()
+}
+
+/** The released CSP of the latest turn that has one, as the parts the phone shows. */
+internal fun latestAnswer(entry: SessionEntry, sessions: SessionsState): PresentedAnswerModel? {
+    val id = entry.facts.entries.sortedByDescending { it.key }.firstNotNullOfOrNull { it.value.presenterMessageId } ?: return null
+    return PresentedAnswerModel.from(sessions.csp[id])
 }

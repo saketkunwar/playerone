@@ -222,6 +222,10 @@ fun ConnectionSettingsScreen(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    callBack: Boolean = true,
+    onCallBack: (Boolean) -> Unit = {},
+    voiceOn: Boolean = true,
+    onVoiceOn: (Boolean) -> Unit = {},
 ) {
     ConnectTheme {
         Scaffold(modifier = modifier, topBar = {
@@ -237,6 +241,36 @@ fun ConnectionSettingsScreen(
                 Text("This phone is linked to this CAPME backend. Deleting the connection removes the stored token.")
                 Text(connection.address, style = MaterialTheme.typography.titleMedium)
                 Text("Token: ••••••••")
+                androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Call me back", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Ring this phone when the agent needs an approval, is blocked, or needs a decision",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    androidx.compose.material3.Switch(checked = callBack, onCheckedChange = onCallBack)
+                }
+                androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Voice output", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Read answers, approval requests and confirmations aloud. The text is always shown",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    androidx.compose.material3.Switch(checked = voiceOn, onCheckedChange = onVoiceOn)
+                }
                 Button(onClick = onChange, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Change connection") }
                 OutlinedButton(onClick = onDelete, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Delete connection") }
             }

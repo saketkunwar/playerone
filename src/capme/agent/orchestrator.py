@@ -43,11 +43,11 @@ from capme.agent.autonomy import (
     snapshot_from_project,
 )
 from capme.agent.budget import KIRO_CREDITS, BudgetGuard
-from capme.agent.models import AgentAction, AgentEventKind, PermissionOutcome, Selected
-from capme.agent.permission import FsView, GlobScope, PermissionBridge, build_action
+from capme.agent.models import ActionKind, AgentAction, AgentEventKind, PermissionOutcome, Selected
+from capme.agent.permission import FsView, GlobScope, PermissionBridge, build_action, scope_hit
 from capme.agent.projects import FIXED_CRITICAL_SCOPES, HostPaths, effective_scopes
 from capme.agent.sessions import GatewayNotice
-from capme.agent.tool_table import is_read_only, trust_key
+from capme.agent.tool_table import is_read_only, project_read_paths, trust_key
 from capme.agent.work.diff import Snapshot, compute_work_diff
 from capme.agent.work.diff import snapshot as take_snapshot
 from capme.hitl.scopes import CriticalScope, intersects
@@ -454,6 +454,11 @@ class AgentOrchestrator:
             request = {"tool_call": tool_call, "_meta": payload.get("_meta"), "options": payload.get("options")}
             root = Path(project.root)
             action = build_action(request, root, self._fs)
+            log.info(
+                "permission request %s of %s [%s, autonomy %s]: tool kind %s -> %s",
+                request_id, session_id[:8], getattr(project, "name", "?"), _autonomy(project),
+                tool_call.get("kind") if isinstance(tool_call, Mapping) else None, action.action_kind,
+            )
             call_id = tool_call.get("toolCallId") if isinstance(tool_call, Mapping) else None
             call_id = call_id if isinstance(call_id, str) else None
             guard: TurnGuard | None = runtime.guard
@@ -469,6 +474,14 @@ class AgentOrchestrator:
                     Selected(option_kind="allow_once"),
                     proposal_id=None,
                     surface="trusted_tools",
+                )
+                return
+
+            if self._is_project_read(project, request, root):
+                # Looking at the project (list a folder, read a file, search) changes nothing and is not a decision.
+                log.info("permission request %s of %s: read inside the project, allowed", request_id, session_id)
+                await self.gateway.answer_permission(
+                    session_id, request_id, Selected(option_kind="allow_once"), proposal_id=None, surface="project_read"
                 )
                 return
 
@@ -498,6 +511,30 @@ class AgentOrchestrator:
         except Exception:
             log.exception("permission request %r of %s failed; rejecting it", request_id, session_id)
             await self._reject(session_id, request_id)
+
+    def _is_project_read(self, project: Any, request: Mapping[str, Any], root: Path) -> bool:
+        """A kiro ``read`` or ``search`` whose every path is inside the project and clear of every Critical_Scope.
+
+        Fail-closed: a path outside the project, a Critical_Scope (``.git``, ``.env``, keys, secrets, the
+        project's own), or anything that is not a plain read still goes to the permission bridge.
+        """
+        paths = project_read_paths(request)
+        if paths is None:
+            return False
+        scopes = critical_scopes_of(project, self._host)
+        for path in paths or ["."]:
+            absolute = os.path.normpath(self._fs.realpath(path if os.path.isabs(path) else os.path.join(str(root), path)))
+            base = os.path.normpath(self._fs.realpath(str(root)))
+            if absolute != base and not absolute.startswith(base.rstrip("/") + "/"):
+                return False
+            relative = os.path.relpath(absolute, base)
+            probe = AgentAction(
+                action_kind=ActionKind.FILE_WRITE, target_resource=absolute, target_scope=relative,
+                state_before=None, state_after=None,
+            )
+            if scope_hit(probe, scopes):
+                return False
+        return True
 
     @staticmethod
     def _with_known_call(guard: TurnGuard | None, tool_call: Any) -> Any:

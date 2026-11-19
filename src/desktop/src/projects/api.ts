@@ -1,6 +1,6 @@
 /** REST calls for Project changes. Each carries X-Capme-Client-Id so the backend accepts it (Req 1.6, 20.3). */
-import { parseProject } from "./model";
-import type { Project } from "./model";
+import { parseKiroModels, parseProject } from "./model";
+import type { KiroModels, Project } from "./model";
 import type { BudgetRow } from "./BudgetPage";
 import { parseMetrics } from "./MetricsPage";
 import type { ProjectMetrics } from "./MetricsPage";
@@ -30,6 +30,8 @@ export interface ProjectApi {
   getDoctor(): Promise<DoctorReport>;
   /** The Spec_Inspector report for the project root (Req 21.6). */
   getInspect(projectId: string): Promise<InspectReport>;
+  /** The models kiro-cli offers, with effort levels. Optional so older callers still type-check. */
+  getModels?(): Promise<KiroModels>;
 }
 
 type Rec = Record<string, unknown>;
@@ -118,5 +120,10 @@ export function makeProjectApi(fetchFn: FetchLike, clientId: string, token?: str
     getMetrics: async (id) => parseMetrics(await read(url(id, "/metrics"))),
     getInspect: async (id) => parseInspect(await read(url(id, "/inspect"))),
     getDoctor: async () => parseDoctor(await read("/api/doctor")),
+    getModels: async () => {
+      const m = parseKiroModels(await read("/api/agent/models"));
+      if (m === null) throw new ProjectApiError(200, "unexpected response");
+      return m;
+    },
   };
 }

@@ -19,16 +19,18 @@ the Double_Confirmation_Dialogue is not connected to it.
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from capme.audio.adapter import SPEAKING_CELLS, AudioAdapter, VoiceBridgeShim
-from capme.bridge.events import Control, CognitiveMode, TextInput
+from capme.bridge.events import CognitiveMode, Control, Notice, TextInput, VoiceTranscript
 from capme.bridge.mode_detector import render_cell_for
 from capme.bridge.server import CapmeBridge, ClientConnection
 from capme.bridge.kinetic_renderer import KineticRenderer
 from capme.csp.models import CSP, RenderCell
+from capme.hitl.voice_confirm import VOICE_CONFIRM_CODE, VoiceConfirmations
 from capme.jev import callsites
 from capme.voice.intent import VoiceIntentResolver
 
@@ -37,6 +39,15 @@ if TYPE_CHECKING:
     from capme.textslice import TextSlice
 
 log = logging.getLogger(__name__)
+
+
+@dataclass
+class _Transcript:
+    """What the resolver reads of a transcript (``TranscriptLike``)."""
+
+    text: str
+    turn_seq: int
+    during_bot: bool = False
 
 PINNED_SPEECH_KEY_PREFIX = "pinned_for_desk:"
 ReleaseHook = Callable[[CSP, UUID], Awaitable[None]]
@@ -66,6 +77,16 @@ class _DeskLedger:
         return await desk.ledger.create(**kwargs)
 
 
+class _ClientVoice:
+    """The ``voice_gateway`` of the resolver (what it says: "Say again?", "Nothing is pending right now.")."""
+
+    def __init__(self, turns: VoiceTurns) -> None:
+        self._turns = turns
+
+    async def say(self, text: str, key: str) -> None:
+        await self._turns._say_to_client(text, key, "VOICE_SAY")
+
+
 class VoiceTurns:
     def __init__(
         self,
@@ -87,7 +108,12 @@ class VoiceTurns:
         self.desk: DeskHitl | None = None
         self._slice: TextSlice | None = None
         self._conn: ClientConnection | None = None
+        self._reply_conn: ClientConnection | None = None
+        self._turn_seq = 0
+        #: Voice approval of MEDIUM proposals (Req 13.11); the read-back goes to the client as a notice.
+        self.confirmations = VoiceConfirmations(self._say_readback, lambda: self._turn_seq)
         bridge.register(Control, self.on_control)
+        bridge.register(VoiceTranscript, self.on_voice_transcript, "voice.transcript")
         bridge.connect_hooks.append(self.on_client_connect)
 
     # --- wiring ---------------------------------------------------------------------------
@@ -98,11 +124,12 @@ class VoiceTurns:
 
     def bind_audio_client(self, conn: ClientConnection) -> None:
         """Make ``conn`` the audio session client and give it a fresh resolver."""
+        previous = self.resolver
         self._conn = conn
         self.adapter.bind(conn)
         self.resolver = VoiceIntentResolver(
             self.classifier,
-            self.adapter,
+            _ClientVoice(self),
             self,
             self,
             self,
@@ -112,6 +139,10 @@ class VoiceTurns:
             session_id=conn.session_id,
             conn=conn,
         )
+        if previous is not None and previous.active_csp is not None:
+            # The phone has more than one connection (the app and its call-back service): what was
+            # last shown stays the context of what is said next.
+            self.resolver.on_release(previous.active_csp)
 
     async def on_client_connect(self, conn: ClientConnection) -> None:
         if conn.client_type == "android":
@@ -133,6 +164,16 @@ class VoiceTurns:
             resolver.on_release(csp)
             await self.renderer.on_release(csp)
         await self.adapter.speak_csp(csp, self._audio_cell(session_id), session_id=session_id)
+
+    async def on_agent_release(self, csp: CSP) -> None:
+        """An agent approval CSP went to every client: it becomes the context of the next thing said.
+
+        It is not spoken here: the audio call does not exist for agent sessions, and each client reads the
+        spoken projection with its own voice when the person has voice output on.
+        """
+        if self.resolver is not None:
+            self.resolver.on_release(csp)
+            await self.renderer.on_release(csp)
 
     def _audio_cell(self, session_id: UUID) -> RenderCell | None:
         conn = self._conn
@@ -164,6 +205,31 @@ class VoiceTurns:
 
     # --- transcripts ----------------------------------------------------------------------
 
+    async def on_voice_transcript(self, conn: ClientConnection, payload: VoiceTranscript) -> None:
+        """The phone's own speech recognition: resolved like a transcript from the audio call."""
+        if conn.client_type != "android":
+            return
+        self._turn_seq += 1
+        self._reply_conn = conn
+        log.warning("voice.transcript #%d: %r", self._turn_seq, payload.text[:80])  # visible in the backend log
+        if self.resolver is None or self._conn is not conn:
+            self.bind_audio_client(conn)
+        # Through the AudioAdapter, as a transcript from the audio call: a stop phrase is handled there (Req 4.6)
+        # and never reaches the classifier, and a digest request is told apart (Req 4.8).
+        await self.adapter.on_transcript(_Transcript(payload.text, self._turn_seq))
+
+    async def _say_readback(self, text: str, key: str) -> None:
+        await self._say_to_client(text, key, VOICE_CONFIRM_CODE)
+
+    async def _say_to_client(self, text: str, key: str, code: str) -> None:
+        """Speak through the audio call when there is one; otherwise send the words to the phone, which shows
+        them and reads them with its own voice when voice output is on."""
+        if await self.adapter.say(text, key):
+            return
+        conn = self._reply_conn
+        if conn is not None:
+            await self._bridge.send(conn, "notice", Notice(code=code, text=text))
+
     async def _forward(self, transcript: Any, digest: bool) -> None:
         resolver = self.resolver
         if resolver is None:
@@ -180,6 +246,7 @@ class VoiceTurns:
         status = getattr(getattr(record, "status", None), "value", getattr(record, "status", None))
         resolver.awaiting_proposal = record is not None and status == "AWAITING"
         resolver.pending_proposal_id = pid if resolver.awaiting_proposal else None
+        resolver.confirmation = self.confirmations.pending_readback(resolver.pending_proposal_id)
 
     # --- collaborators the resolver expects -------------------------------------------------
 

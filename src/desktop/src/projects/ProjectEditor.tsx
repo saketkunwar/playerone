@@ -1,18 +1,20 @@
 import type { ReactElement } from "react";
 import { DEFAULT_CRITICAL_SCOPES, validateForm } from "./model";
-import type { Backend, ProjectForm } from "./model";
+import type { Backend, KiroModels, ProjectForm } from "./model";
 
 export interface ProjectEditorProps {
   form: ProjectForm;
   /** Null when creating. */
   projectId: string | null;
   error: string | null;
+  /** Models and effort levels kiro-cli offers; null while loading or when unavailable (the fields then take free text). */
+  models?: KiroModels | null;
   onChange: (form: ProjectForm) => void;
   onSave: () => void;
   onCancel: () => void;
 }
 
-export function ProjectEditor({ form, projectId, error, onChange, onSave, onCancel }: ProjectEditorProps): ReactElement {
+export function ProjectEditor({ form, projectId, error, models = null, onChange, onSave, onCancel }: ProjectEditorProps): ReactElement {
   const problems = validateForm(form);
   const set = <K extends keyof ProjectForm>(key: K, value: ProjectForm[K]): void => {
     onChange({ ...form, [key]: value });
@@ -22,6 +24,16 @@ export function ProjectEditor({ form, projectId, error, onChange, onSave, onCanc
       "source_folders",
       form.source_folders.map((f, j) => (j === i ? { ...f, [field]: value } : f)),
     );
+  };
+  const modelId = form.kiro_model !== "" ? form.kiro_model : (models?.default_model ?? "");
+  const chosen = models?.models.find((m) => m.id === modelId);
+  const levels = chosen?.effort_levels ?? [];
+  const effort = form.kiro_effort !== "" ? form.kiro_effort : (models?.default_effort ?? "medium");
+  const pickModel = (id: string): void => {
+    const next = models?.models.find((m) => m.id === id);
+    // Keep the chosen effort when the new model offers it, else fall back to medium, else the model's own default.
+    const keep = next?.effort_levels.includes(effort) === true ? effort : next?.effort_levels.includes("medium") === true ? "medium" : (next?.default_effort ?? "");
+    onChange({ ...form, kiro_model: id, kiro_effort: keep });
   };
   return (
     <form
@@ -46,6 +58,34 @@ export function ProjectEditor({ form, projectId, error, onChange, onSave, onCanc
           <option value="KIRO_ACP">KIRO_ACP</option>
           <option value="DIRECT">DIRECT</option>
         </select>
+      </label>
+      <label>
+        Model
+        {models === null ? (
+          <input value={form.kiro_model} placeholder="qwen3-coder-next (default)" onChange={(e) => { set("kiro_model", e.target.value); }} />
+        ) : (
+          <select data-testid="model-picker" value={modelId} onChange={(e) => { pickModel(e.target.value); }}>
+            {models.models.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.id}{m.credits !== null ? ` (${String(m.credits)}x credits)` : ""}{m.id === models.default_model ? " - default" : ""}
+              </option>
+            ))}
+          </select>
+        )}
+      </label>
+      <label>
+        Effort
+        {models === null ? (
+          <input value={form.kiro_effort} placeholder="medium (default)" onChange={(e) => { set("kiro_effort", e.target.value); }} />
+        ) : levels.length === 0 ? (
+          <select data-testid="effort-picker" disabled value="">
+            <option value="">Not adjustable for this model</option>
+          </select>
+        ) : (
+          <select data-testid="effort-picker" value={effort} onChange={(e) => { set("kiro_effort", e.target.value); }}>
+            {levels.map((l) => <option key={l} value={l}>{l}</option>)}
+          </select>
+        )}
       </label>
       <fieldset>
         <legend>Source folders</legend>

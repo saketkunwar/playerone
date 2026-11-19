@@ -36,6 +36,33 @@ class RedactingAccessFormatter(AccessFormatter):
         return redact(super().format(record))
 
 
+class RedactingAppFormatter(logging.Formatter):
+    """Timestamp, level and logger name, and the whole line through ``redact``."""
+
+    def __init__(self) -> None:
+        super().__init__("%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+    def format(self, record: logging.LogRecord) -> str:
+        return redact(super().format(record))
+
+
+def install_app_logging(level: int = logging.INFO) -> None:
+    """Show the application's own INFO lines (approval routing, voice answers) next to uvicorn's.
+
+    Without a handler the ``capme`` loggers only emit warnings, so a decision such as "this request was
+    allowed because it is a read inside the project" left no trace. Idempotent.
+    """
+    app = logging.getLogger("capme")
+    if any(getattr(h, "_capme_app_handler", False) for h in app.handlers):
+        return
+    handler = logging.StreamHandler()
+    handler.setFormatter(RedactingAppFormatter())
+    handler._capme_app_handler = True  # type: ignore[attr-defined]
+    app.addHandler(handler)
+    app.setLevel(level)
+    app.propagate = False
+
+
 def uvicorn_log_config() -> dict[str, Any]:
     """uvicorn's default log config (INFO, access log on) with redacting formatters on both handlers."""
     config: dict[str, Any] = copy.deepcopy(LOGGING_CONFIG)

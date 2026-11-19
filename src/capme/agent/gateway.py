@@ -201,7 +201,7 @@ class AgentGateway:
         self._data_dir = Path(data_dir) if data_dir is not None else None
         self._backend = backend
         self._store = store
-        self._max = max(1, min(4, max_agent_processes))
+        self._max = max(1, min(5, max_agent_processes))
         self._floor = memory_floor
         self._available = available_bytes_fn
         self._kiro_delete = kiro_delete

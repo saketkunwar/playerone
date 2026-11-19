@@ -29,6 +29,8 @@ from typing import Annotated, Any, Literal, Protocol
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Header, HTTPException
+
+from capme.agent.kiro_models import DEFAULT_KIRO_EFFORT, DEFAULT_KIRO_MODEL
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, model_validator
 
 from capme.bridge.server import CapmeBridge, ClientConnection
@@ -99,6 +101,7 @@ class Project(BaseModel):
     kiro_mode: str = "vibe"
     kiro_agent: str | None = None
     kiro_model: str | None = None
+    kiro_effort: str | None = None
     trusted_tools: tuple[str, ...] = ()
     critical_scopes: tuple[str, ...] = ()
     check_commands: tuple[str, ...] = ()
@@ -144,7 +147,8 @@ class ProjectCreate(BaseModel):
     default_backend: Backend = Backend.KIRO_ACP
     kiro_mode: str = "vibe"
     kiro_agent: str | None = None
-    kiro_model: str | None = None
+    kiro_model: str | None = DEFAULT_KIRO_MODEL
+    kiro_effort: str | None = DEFAULT_KIRO_EFFORT
     trusted_tools: list[str] = []
     critical_scopes: list[str] = []
     check_commands: list[str] = []
@@ -173,6 +177,7 @@ class ProjectPatch(BaseModel):
     kiro_mode: str | None = None
     kiro_agent: str | None = None
     kiro_model: str | None = None
+    kiro_effort: str | None = None
     trusted_tools: list[str] | None = None
     critical_scopes: list[str] | None = None
     check_commands: list[str] | None = None
@@ -318,6 +323,7 @@ _CONFIG_KEYS = (
     "kiro_mode",
     "kiro_agent",
     "kiro_model",
+    "kiro_effort",
     "trusted_tools",
     "critical_scopes",
     "check_commands",

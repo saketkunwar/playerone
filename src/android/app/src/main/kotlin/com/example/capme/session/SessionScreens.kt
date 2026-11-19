@@ -51,6 +51,7 @@ fun GlanceableMobileSession(
     modifier: Modifier = Modifier,
     fallbackText: String? = null,
     preview: ApprovalPreview? = null,
+    answer: PresentedAnswerModel? = null,
 ) {
     val glance = GlanceModel.from(plan)
     Column(modifier.fillMaxSize().padding(horizontal = Spacing.screen)) {
@@ -70,6 +71,7 @@ fun GlanceableMobileSession(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (answer != null) PresentedAnswer(answer)
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Column(Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.small)) {
                     val counters = glance.counters()
@@ -94,7 +96,15 @@ fun GlanceableMobileSession(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
             ) {
                 Column(Modifier.padding(Spacing.gap), verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
-                    if (preview != null) {
+                    if (preview?.gist != null) {
+                        // The engine's gist of the request, always as text. The command or diff is in Details.
+                        Text(preview.gist.headline, style = MaterialTheme.typography.titleMedium)
+                        if (preview.gist.prompt.isNotBlank()) Text(preview.gist.prompt, style = MaterialTheme.typography.bodyMedium)
+                        if (preview.detail.isNotBlank()) {
+                            Text(preview.detail, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, maxLines = 3)
+                        }
+                        Text("The full command or change is in Details", style = MaterialTheme.typography.labelMedium)
+                    } else if (preview != null) {
                         Text(preview.title, style = MaterialTheme.typography.titleSmall)
                         if (preview.summary.isNotBlank()) Text(preview.summary, style = MaterialTheme.typography.bodyMedium)
                         preview.lines.forEach { Text(it, fontFamily = FontFamily.Monospace, fontSize = 12.sp, maxLines = 1) }

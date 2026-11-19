@@ -47,6 +47,36 @@ def trust_key(params: Mapping[str, Any]) -> str | None:
     return key
 
 
+_READ_KINDS = frozenset({"read", "search"})
+_PATH_FIELDS = ("path", "file_path", "filePath", "directory", "dir", "root", "cwd")
+
+
+def project_read_paths(params: Mapping[str, Any]) -> list[str] | None:
+    """The paths of a kiro ``read`` or ``search`` request (list a folder, read a file, find text), or None.
+
+    None means the request is not a plain read: another kind, or a field that is not a path. An empty list is a
+    read with no path (it works on the project folder itself). Whether the paths are inside the project and clear
+    of every Critical_Scope is decided by the caller, which has the project and the file system.
+    """
+    tool_call = _dict(params.get("tool_call") or params.get("toolCall"))
+    kind = tool_call.get("kind")
+    if not isinstance(kind, str) or kind.lower() not in _READ_KINDS:
+        return None
+    raw = _dict(tool_call.get("rawInput") or tool_call.get("raw_input"))
+    paths: list[str] = []
+    for name in _PATH_FIELDS:
+        value = raw.get(name)
+        if isinstance(value, str) and value:
+            paths.append(value)
+        elif value is not None and not isinstance(value, str):
+            return None
+    for loc in tool_call.get("locations") or ():
+        path = _dict(loc).get("path")
+        if isinstance(path, str) and path:
+            paths.append(path)
+    return paths
+
+
 def is_read_only(key: str | None) -> bool:
     return key is not None and key in READ_ONLY_TOOLS
 

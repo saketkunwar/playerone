@@ -72,6 +72,14 @@ data class SessionEntry(
     val accepting: Boolean get() = status != "CLOSED" && status != "FAILED"
 }
 
+/**
+ * The spoken projection of an approval CSP: what the agent wants in a few plain words, and what can be said
+ * about it. Text is always shown; [spoken] is what voice output reads.
+ */
+data class ApprovalGist(val messageId: String, val proposalId: String, val headline: String, val prompt: String) {
+    val spoken: String get() = listOf(headline, prompt).filter { it.isNotBlank() }.joinToString(" ")
+}
+
 data class SessionsState(
     val sessions: Map<String, SessionEntry> = emptyMap(),
     val order: List<String> = emptyList(),
@@ -125,6 +133,22 @@ data class SessionsState(
         dropApproval(proposalId, if (approved) "APPROVED" else "DECLINED")
 
     fun clearNotice(): SessionsState = copy(notice = null, noticeText = null)
+
+    /** The approval CSP that carries [proposalId] as its `hitl_proposal`, or null (an older backend sends none). */
+    fun approvalGist(proposalId: String): ApprovalGist? =
+        csp.entries.lastOrNull { (it.value["hitl_proposal"] as? Map<*, *>)?.get("proposal_id") == proposalId }?.let { gistOf(it.key, it.value) }
+
+    /** The most recently released approval CSP, or null. */
+    fun latestApprovalGist(): ApprovalGist? =
+        csp.entries.lastOrNull { it.value["hitl_proposal"] is Map<*, *> }?.let { gistOf(it.key, it.value) }
+
+    private fun gistOf(messageId: String, csp: Map<String, Any?>): ApprovalGist? {
+        val spoken = csp["spoken_projection"] as? Map<*, *> ?: return null
+        val headline = (spoken["bluf_headline"] as? String).orEmpty().trim()
+        if (headline.isEmpty()) return null
+        val pid = (csp["hitl_proposal"] as? Map<*, *>)?.get("proposal_id") as? String ?: return null
+        return ApprovalGist(messageId, pid, headline, (spoken["voice_options_prompt"] as? String).orEmpty().trim())
+    }
 
     fun clearDeskOpen(): SessionsState = copy(deskOpen = null)
 
@@ -394,5 +418,7 @@ class SessionTracker(private val clock: () -> Long = System::currentTimeMillis) 
 fun describeNotice(code: String, text: String?): String = when (code) {
     "DESK_OPENED" -> "Sent to desk"
     "NO_DESK_CONNECTED" -> "No desk connected"
+    // What the backend says back to a spoken answer (a read-back, "Say again?"): the words, without the code.
+    "VOICE_CONFIRM", "VOICE_SAY" -> text?.takeIf { it.isNotEmpty() } ?: code
     else -> text?.takeIf { it.isNotEmpty() }?.let { "$code: $it" } ?: code
 }

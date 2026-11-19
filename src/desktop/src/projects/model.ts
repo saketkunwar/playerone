@@ -13,6 +13,8 @@ export interface Project {
   root: string;
   source_folders: SourceFolder[];
   default_backend: Backend;
+  kiro_model: string | null;
+  kiro_effort: string | null;
   critical_scopes: string[];
   check_commands: string[];
   budgets: Record<string, number>;
@@ -86,6 +88,8 @@ export function parseProject(raw: unknown): Project | null {
     root: raw.root,
     source_folders: folders,
     default_backend: raw.default_backend === "DIRECT" ? "DIRECT" : "KIRO_ACP",
+    kiro_model: typeof raw.kiro_model === "string" ? raw.kiro_model : null,
+    kiro_effort: typeof raw.kiro_effort === "string" ? raw.kiro_effort : null,
     critical_scopes: strList(raw.critical_scopes),
     check_commands: strList(raw.check_commands),
     budgets,
@@ -100,6 +104,9 @@ export interface ProjectForm {
   root: string;
   source_folders: SourceFolder[];
   default_backend: Backend;
+  /** Empty means the server default (qwen3-coder-next, medium). */
+  kiro_model: string;
+  kiro_effort: string;
   critical_scopes: string;
   check_commands: string;
   budgets: string;
@@ -112,6 +119,8 @@ export function emptyForm(): ProjectForm {
     root: "",
     source_folders: [],
     default_backend: "KIRO_ACP",
+    kiro_model: "",
+    kiro_effort: "",
     critical_scopes: "",
     check_commands: "",
     budgets: "",
@@ -125,6 +134,8 @@ export function formFromProject(p: Project): ProjectForm {
     root: p.root,
     source_folders: p.source_folders.map((f) => ({ ...f })),
     default_backend: p.default_backend,
+    kiro_model: p.kiro_model ?? "",
+    kiro_effort: p.kiro_effort ?? "",
     critical_scopes: p.critical_scopes.join("\n"),
     check_commands: p.check_commands.join("\n"),
     budgets: Object.entries(p.budgets)
@@ -175,6 +186,8 @@ export function toRequestBody(form: ProjectForm): Record<string, unknown> {
     root: form.root.trim(),
     source_folders: form.source_folders.map((f) => ({ path: f.path.trim(), label: f.label.trim() })),
     default_backend: form.default_backend,
+    ...(form.kiro_model !== "" ? { kiro_model: form.kiro_model } : {}),
+    ...(form.kiro_effort !== "" ? { kiro_effort: form.kiro_effort } : {}),
     critical_scopes: lines(form.critical_scopes),
     check_commands: lines(form.check_commands),
     budgets: parseBudgets(form.budgets).budgets,
@@ -203,4 +216,37 @@ export function buildHomeRows(
       pending_approvals: pendingByProject[project.project_id] ?? 0,
     }))
     .sort((a, b) => Number(a.project.archived) - Number(b.project.archived) || a.project.name.localeCompare(b.project.name));
+}
+
+/** One model kiro-cli offers (from `GET /api/agent/models`). `effort_levels` is empty when the model has no effort setting. */
+export interface KiroModel {
+  id: string;
+  credits: number | null;
+  effort_levels: string[];
+  default_effort: string | null;
+}
+
+export interface KiroModels {
+  default_model: string;
+  default_effort: string;
+  models: KiroModel[];
+}
+
+export function parseKiroModels(raw: unknown): KiroModels | null {
+  if (!isRec(raw) || !Array.isArray(raw.models)) return null;
+  const models: KiroModel[] = [];
+  for (const m of raw.models) {
+    if (!isRec(m) || typeof m.id !== "string") continue;
+    models.push({
+      id: m.id,
+      credits: typeof m.credits === "number" ? m.credits : null,
+      effort_levels: strList(m.effort_levels),
+      default_effort: typeof m.default_effort === "string" ? m.default_effort : null,
+    });
+  }
+  return {
+    default_model: typeof raw.default_model === "string" ? raw.default_model : "",
+    default_effort: typeof raw.default_effort === "string" ? raw.default_effort : "medium",
+    models,
+  };
 }

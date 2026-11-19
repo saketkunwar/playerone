@@ -27,6 +27,7 @@ from fastapi import FastAPI, WebSocket
 from fastapi.staticfiles import StaticFiles
 from starlette.types import ASGIApp
 
+from capme.agent.kiro_models import build_models_router
 from capme.agent.rest import build_agent_rest_router
 from capme.agent.gateway import AgentGateway
 from capme.agent.projects import Host, ProjectService, ProjectStore, build_projects_router
@@ -117,6 +118,7 @@ def build_app(
     agent_gateway: AgentGateway | None = None,
     agent_enabled: bool = False,
     frontend: FrontendConfig | None = None,
+    jev_enabled: bool = False,
 ) -> AppParts:
     """Build the app. ``tick_interval_s=None`` disables the background maintenance loop.
 
@@ -125,7 +127,9 @@ def build_app(
     instead (capme.agent.stack): gateway, Permission_Bridge, Budget_Guard, Recovery and the
     engine gate wiring. ``create_app`` turns it on. ``frontend`` holds the ``[agent]`` and
     ``[budgets]`` sections; without it they are read from ``config/capme.toml`` next to ``data/``
-    (defaults when the file is missing or invalid).
+    (defaults when the file is missing or invalid). ``jev_enabled`` installs the Jev_Classifier (``tev1``
+    through Ollama) for every call site and warms it up in the background; without it every call site answers
+    its safe default (so every proposal is HIGH_CRITICAL). ``create_app`` turns it on.
     """
     cfg = settings if settings is not None else load_settings()
     sessions = SessionManager(idle_s=cfg.session_idle_s, clock=clock)
@@ -197,6 +201,9 @@ def build_app(
                     presenter_provider=llm,
                     presenter_setting=fe.agent.presenter,
                     kiro_bin=fe.agent.kiro_bin,
+                    max_agent_processes=fe.limits.max_agent_processes,
+                    on_release=voice.on_agent_release if voice is not None else None,
+                    confirmations=voice.confirmations if voice is not None else None,
                     budgets={
                         key: float(value)
                         for key, value in (
@@ -215,9 +222,22 @@ def build_app(
             # Startup sweep (Req 19.3) runs before any session is served.
             await recovery.startup_sweep()
         task = asyncio.create_task(maintenance()) if tick_interval_s is not None else None
+        jev_client = None
+        if jev_enabled:
+            from capme.jev import callsites
+            from capme.jev.ollama import client_from_settings
+
+            jev_client = client_from_settings(cfg)
+            callsites.configure(jev_client, cfg.env)
+            jev_client.start()
         try:
             yield
         finally:
+            if jev_client is not None:
+                from capme.jev import callsites
+
+                callsites.configure(None, cfg.env)
+                await jev_client.aclose()
             if gateway is not None:
                 try:
                     await graceful_shutdown(gateway, recovery)  # Req 19.4
@@ -250,6 +270,7 @@ def build_app(
             Path(l3_path).resolve().parent / "exports",
         )
     )
+    app.include_router(build_models_router(lambda: _frontend_from(Path(l3_path).resolve().parent.parent / "config" / "capme.toml").agent.kiro_bin if frontend is None else frontend.agent.kiro_bin))
     # Doctor (design A22, Req 22.4): read at request time, so the config file is current.
     async def doctor_env() -> DoctorEnv:
         data_dir = Path(l3_path).resolve().parent
@@ -322,6 +343,7 @@ def create_app(
     source_store: LocalFileSourceStore | None = None,
     agent_enabled: bool = True,
     frontend: FrontendConfig | None = None,
+    jev_enabled: bool = True,
 ) -> ASGIApp:
     """uvicorn factory entry point (``capme.app:create_app``). The agent stack is on by default."""
     return build_app(
@@ -334,4 +356,5 @@ def create_app(
         source_store=source_store,
         agent_enabled=agent_enabled,
         frontend=frontend,
+        jev_enabled=jev_enabled,
     ).asgi
