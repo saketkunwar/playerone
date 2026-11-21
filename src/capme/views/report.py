@@ -7,10 +7,13 @@ row: no catalog call and no model call. The marker only moves forward.
 
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 import sqlite3
 import threading
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -33,8 +36,13 @@ from capme.views.project_catalog import (
     parse_instant,
     records_in_window,
 )
+from capme.views.narrative import NarrateFn, NarrativeResult, narrative_entries
 from capme.views.spec import ViewData, canonical_data_sha256
 from capme.views.validate import load_template, validate_view_spec
+
+log = logging.getLogger("capme.views")
+
+BUSY_TIMEOUT_S = 15.0
 
 DEFAULT_TEMPLATE_ID = "catch_up"
 REPORT_TEMPLATE_IDS = ("catch_up", "failures_and_fixes", "what_changed", "cost")
@@ -44,6 +52,28 @@ _MIGRATION = Path(__file__).resolve().parents[1] / "memory" / "migrations" / "l3
 
 class ReportError(ValueError):
     """A report cannot be generated (unknown template, bad window, invalid layout)."""
+
+
+@contextmanager
+def named_failures(what: str) -> Iterator[None]:
+    """Turn an unexpected exception into ``500 REPORT_FAILED: <ExceptionType>``.
+
+    The traceback goes to the log. The response carries only the exception type, never its text,
+    so a path or a value from the database cannot leak. HTTP errors pass through unchanged.
+    """
+    try:
+        yield
+    except HTTPException:
+        raise
+    except sqlite3.OperationalError as exc:
+        log.exception("report %s failed", what)
+        if "locked" in str(exc) or "busy" in str(exc):
+            # The agent is writing to the same L3 file. The wait already ran out; ask the user to retry.
+            raise HTTPException(status_code=503, detail="REPORT_BUSY: the database is busy, try again") from exc
+        raise HTTPException(status_code=500, detail=f"REPORT_FAILED: {type(exc).__name__}") from exc
+    except Exception as exc:
+        log.exception("report %s failed", what)
+        raise HTTPException(status_code=500, detail=f"REPORT_FAILED: {type(exc).__name__}") from exc
 
 
 def build_data_catalog(
@@ -64,7 +94,8 @@ class ReportStore:
 
     def __init__(self, path: str | Path = ":memory:") -> None:
         self._lock = threading.Lock()
-        self._db = sqlite3.connect(str(path), check_same_thread=False)
+        # The agent writes to the same L3 file; wait for it instead of failing at once.
+        self._db = sqlite3.connect(str(path), timeout=BUSY_TIMEOUT_S, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         if str(path) != ":memory:":
             self._db.execute("PRAGMA journal_mode=WAL")
@@ -153,6 +184,40 @@ def _store(store: ReportStore | None) -> ReportStore:
 # ---------- generation ------------------------------------------------------
 
 
+def prune_unknown_binds(template: Mapping[str, Any], known: Iterable[str]) -> tuple[dict[str, Any], list[str]]:
+    """The template without the data nodes whose entry this build does not produce, and the entries left out.
+
+    A template file is read from disk on each request, so it can be newer than the code that is running. One
+    unknown entry must not fail the whole report: only that block is left out, and the rest is generated. A
+    section left with no block is dropped too. A template in the ``sections`` form is returned unchanged.
+    """
+    names = set(known)
+    missing: list[str] = []
+
+    def prune(node: Mapping[str, Any]) -> dict[str, Any] | None:
+        bind = node.get("bind")
+        if isinstance(bind, str) and bind not in names:
+            missing.append(bind)
+            return None
+        out = dict(node)
+        children = node.get("children")
+        if isinstance(children, list):
+            kept = [c for c in (prune(ch) for ch in children if isinstance(ch, Mapping)) if c is not None]
+            if node.get("kind") == "section" and not kept:
+                return None
+            out["children"] = kept
+        return out
+
+    root = template.get("root")
+    if not isinstance(root, Mapping):
+        return dict(template), missing
+    pruned = prune(root)
+    result = dict(template)
+    result["root"] = pruned if pruned is not None else {**root, "children": []}
+    return result, missing
+
+
+
 def _dump(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
@@ -174,6 +239,8 @@ async def generate_project_report_async(
     now: datetime | None = None,
     llm_provider: Any = None,
     budget_guard: Any = None,
+    enrich: Callable[[datetime, datetime], list[Mapping[str, Any]]] | None = None,
+    narrate: NarrateFn | None = None,
 ) -> dict[str, Any]:
     """Build, arrange, validate and store one report. ``window_end`` is fixed on entry."""
     target = _store(store)
@@ -194,8 +261,28 @@ async def generate_project_report_async(
         raise ReportError(f"unknown template {template_id!r}")
     chosen.setdefault("template_id", template_id)
 
+    if catalog is None and enrich is not None:
+        try:
+            records = [*(records or []), *await asyncio.to_thread(enrich, start, end)]
+        except Exception:
+            log.exception("the details of the window could not be read; the report has the counts only")
     entries = dict(catalog) if catalog is not None else build_project_catalog(
         project_id, start, end, records)
+    # The narrative entries are always present, so a template that binds them validates; a window the
+    # narrative was not asked for says so. Entries a caller supplied are kept as they are.
+    shows_narrative = any(
+        node.bind.startswith("narrative.")
+        for section in template_sections(chosen, {})[1]
+        for node in section.nodes
+    )
+    if catalog is None and narrate is not None and shows_narrative:
+        result = await narrate(project_id, start, end, list(records or []), project=project)
+    else:
+        result = NarrativeResult(reason="it was not requested")
+    entries = {**narrative_entries(result), **entries}
+    chosen, left_out = prune_unknown_binds(chosen, entries)
+    if left_out:
+        log.warning("report template %s binds entries this build does not produce: %s", template_id, sorted(set(left_out)))
     shapes = {k: str(v["shape"]) for k, v in entries.items() if isinstance(v, Mapping) and "shape" in v}
     _, sections = template_sections(chosen, shapes)
     data: dict[str, Any] = {}
@@ -222,15 +309,16 @@ async def generate_project_report_async(
     plain = {k: v.model_dump(mode="json", by_alias=True) for k, v in sorted(parsed.items())}
 
     report_id = str(uuid4())
-    target.insert({
+    await asyncio.to_thread(target.insert, {
         "report_id": report_id, "project_id": project_id, "client_id": client_id,
         "window_start": format_instant(start), "window_end": format_instant(end),
         "template_id": str(chosen["template_id"]), "spec_json": _dump(built["spec"]),
         "arrangement_json": _dump(arrangement.model_dump(mode="json")), "data_json": _dump(plain),
         "data_sha256": digest, "layout": layout, "created_at": format_instant(started),
     })
-    stored = target.get(report_id)
-    assert stored is not None
+    stored = await asyncio.to_thread(target.get, report_id)
+    if stored is None:
+        raise ReportError("the stored report could not be read back")
     return stored
 
 
@@ -315,6 +403,9 @@ class ProjectSource:
     records: list[Mapping[str, Any]]
     created_at: Any = None
     project: Any = None
+    #: Reads the bulky records (what was asked, said and decided) of one window. Called by report
+    #: generation only, with the window it fixed, so the unseen counts stay cheap.
+    enrich: Callable[[datetime, datetime], list[Mapping[str, Any]]] | None = None
 
 
 class ReportRequest(BaseModel):
@@ -332,13 +423,15 @@ def build_reports_router(
     store: ReportStore | None = None,
     provider: Any = None,
     budget: Any = None,
+    narrate: NarrateFn | None = None,
 ) -> APIRouter:
     """Routes of design A27. ``source`` returns the Project's records, or None when unknown."""
     router = APIRouter()
     target = _store(store)
 
     def project_or_404(project_id: str) -> ProjectSource:
-        found = source(project_id)
+        with named_failures("source"):
+            found = source(project_id)
         if found is None:
             raise HTTPException(status_code=404, detail="unknown project")
         return found
@@ -346,7 +439,8 @@ def build_reports_router(
     @router.get("/api/projects/{project_id}/unseen")
     def unseen(project_id: str, client_id: str) -> dict[str, Any]:
         found = project_or_404(project_id)
-        return unseen_counts(project_id, client_id, found.records, found.created_at, target)
+        with named_failures("unseen"):
+            return unseen_counts(project_id, client_id, found.records, found.created_at, target)
 
     @router.post("/api/projects/{project_id}/reports")
     async def create(project_id: str, body: ReportRequest) -> dict[str, Any]:
@@ -359,31 +453,36 @@ def build_reports_router(
             if body.start is None or body.end is None:
                 raise HTTPException(status_code=422, detail="range needs start and end")
             start, end = body.start, body.end
-        try:
-            return await generate_project_report_async(
-                project_id, body.client_id, window_start=start, window_end=end,
-                template_id=body.template_id, records=found.records, provider=provider,
-                budget=budget, project=found.project, store=target, project_created_at=found.created_at)
-        except ReportError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        with named_failures("generate"):
+            try:
+                return await generate_project_report_async(
+                    project_id, body.client_id, window_start=start, window_end=end,
+                    template_id=body.template_id, records=found.records, provider=provider,
+                    budget=budget, project=found.project, store=target,
+                    project_created_at=found.created_at, enrich=found.enrich, narrate=narrate)
+            except ReportError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @router.get("/api/projects/{project_id}/reports")
     def listing(project_id: str) -> list[dict[str, Any]]:
         project_or_404(project_id)
-        return target.list(project_id)
+        with named_failures("list"):
+            return target.list(project_id)
 
     @router.get("/api/reports/{report_id}")
     def reopen(report_id: str) -> dict[str, Any]:
-        try:
-            return reopen_report(report_id, target)
-        except KeyError:
-            raise HTTPException(status_code=404, detail="unknown report") from None
+        with named_failures("reopen"):
+            try:
+                return reopen_report(report_id, target)
+            except KeyError:
+                raise HTTPException(status_code=404, detail="unknown report") from None
 
     @router.post("/api/reports/{report_id}/seen")
     def seen(report_id: str) -> dict[str, str]:
-        try:
-            return mark_report_seen(report_id, target)
-        except KeyError:
-            raise HTTPException(status_code=404, detail="unknown report") from None
+        with named_failures("seen"):
+            try:
+                return mark_report_seen(report_id, target)
+            except KeyError:
+                raise HTTPException(status_code=404, detail="unknown report") from None
 
     return router

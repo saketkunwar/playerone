@@ -1,5 +1,5 @@
 /** REST calls and pure helpers for the catch-up report (design A27, Req 27). */
-import type { ViewData, ViewDocument, ViewSpec } from "./types";
+import type { ViewData, ViewDocument, ViewNode, ViewSpec } from "./types";
 
 export type ReportFetch = (
   url: string,
@@ -87,10 +87,79 @@ export function parseReportRows(raw: unknown): StoredReportRow[] {
   return rows;
 }
 
+const isList = (v: unknown): v is unknown[] => Array.isArray(v);
+const allRecs = (v: unknown): boolean => isList(v) && v.every(isRec);
+
+/** True when `value` has the arrays and fields the View_Compiler reads for `shape`. */
+function validValue(shape: string, value: unknown): boolean {
+  if (!isRec(value)) return false;
+  switch (shape) {
+    case "scalar":
+      return typeof value.value === "number" || typeof value.value === "string";
+    case "metrics":
+      return allRecs(value.tiles);
+    case "series":
+      return allRecs(value.points) && (value.x_kind === "time" || value.x_kind === "category");
+    case "table":
+      return allRecs(value.columns) && isList(value.rows) && value.rows.every((r) => isRec(r) && isRec(r.cells));
+    case "list":
+    case "timeline":
+      return allRecs(value.items);
+    case "file_changes":
+      return allRecs(value.files);
+    case "graph":
+      return allRecs(value.nodes) && allRecs(value.edges);
+    case "text":
+      return typeof value.markdown === "string" && ["AGENT", "MODEL", "CAPME"].includes(String(value.author));
+    default:
+      return false;
+  }
+}
+
+/**
+ * A node the compiler can read, or null when `raw` is not an object. A missing kind becomes
+ * `stack` and a missing key a positional one. Children that are not objects are dropped.
+ */
+export function sanitizeNode(raw: unknown, position = "root"): ViewNode | null {
+  if (!isRec(raw)) return null;
+  const node: ViewNode = {
+    kind: typeof raw.kind === "string" ? raw.kind : "stack",
+    key: typeof raw.key === "string" ? raw.key : position,
+  };
+  if (typeof raw.title === "string") node.title = raw.title;
+  if (typeof raw.bind === "string") node.bind = raw.bind;
+  if (raw.density === "compact" || raw.density === "full") node.density = raw.density;
+  if (isRec(raw.props)) node.props = raw.props as Record<string, string | number | boolean>;
+  if (isList(raw.alternatives)) node.alternatives = raw.alternatives.filter((a): a is string => typeof a === "string");
+  if (isList(raw.children)) {
+    node.children = raw.children
+      .map((c, i) => sanitizeNode(c, `${node.key}.${String(i)}`))
+      .filter((n): n is ViewNode => n !== null);
+  }
+  return node;
+}
+
+/**
+ * Parse a report response. A response the compiler cannot read throws `ReportApiError`. A single
+ * data entry with a bad shape becomes null, which the compiler shows as "unavailable".
+ */
 export function parseReportDoc(raw: unknown): ReportDoc {
   if (!isRec(raw) || typeof raw.report_id !== "string" || !isRec(raw.spec) || !isRec(raw.data)) {
     throw new ReportApiError("unexpected report response");
   }
+  const root = sanitizeNode(raw.spec.root);
+  if (root === null) throw new ReportApiError("unexpected report response: the layout is unreadable");
+  const data: Record<string, ViewData | null> = {};
+  for (const [key, entry] of Object.entries(raw.data)) {
+    data[key] = isRec(entry) && typeof entry.shape === "string" && validValue(entry.shape, entry.value)
+      ? (entry as unknown as ViewData)
+      : null;
+  }
+  const spec: ViewSpec = {
+    schema_version: "1",
+    template_id: typeof raw.spec.template_id === "string" ? raw.spec.template_id : String(raw.template_id ?? ""),
+    root,
+  };
   return {
     report_id: raw.report_id,
     project_id: String(raw.project_id ?? ""),
@@ -98,11 +167,16 @@ export function parseReportDoc(raw: unknown): ReportDoc {
     window_start: String(raw.window_start ?? ""),
     window_end: String(raw.window_end ?? ""),
     layout: raw.layout === "DEFAULT" ? "DEFAULT" : "ARRANGED",
-    spec: raw.spec as unknown as ViewSpec,
-    data: raw.data as Record<string, ViewData | null>,
+    spec,
+    data,
     data_sha256: String(raw.data_sha256 ?? ""),
     created_at: String(raw.created_at ?? ""),
   };
+}
+
+/** True when the report has no section to show: nothing in the window needed a place on the page. */
+export function isEmptyReport(report: ReportDoc): boolean {
+  return (report.spec.root.children ?? []).length === 0;
 }
 
 /** The View_Document the View_Compiler reads (task 25.9). */

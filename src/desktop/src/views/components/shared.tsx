@@ -22,6 +22,8 @@ export const ACTION_LABELS: Record<ViewAction["kind"], string> = {
   OPEN_SPAN: "Open source span",
   OPEN_DIFF: "Open diff",
   RUN_CHECK: "Run check",
+  OPEN_LEDGER: "Open ledger entry",
+  OPEN_CLAIM: "Open claim",
 };
 
 export function prop<T>(spec: ViewComponentSpec, name: string): T | undefined {

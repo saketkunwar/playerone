@@ -7,10 +7,13 @@ governed by `kiro_credits_per_day`; Muse input and output tokens share `muse_tok
 from __future__ import annotations
 
 import datetime as dt
+import logging
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping
+
+log = logging.getLogger(__name__)
 
 KIRO_CREDITS = "KIRO_CREDITS"
 MUSE_INPUT_TOKENS = "MUSE_INPUT_TOKENS"
@@ -71,9 +74,13 @@ class BudgetGuard:
         budgets: Mapping[str, float] | None = None,
         notice_sink: Callable[[Any], Any] | None = None,
         clock: Callable[[], dt.date] | None = None,
+        warning_sink: Callable[[str, str, str], Any] | None = None,
     ) -> None:
         self._budgets: Mapping[str, float] = dict(budgets or {})
         self._sink = notice_sink
+        #: Called with ``(project_id, local_date, budget_key)`` once per new warning (Req 28.3). It must
+        #: not block: the guard is synchronous and runs on the event loop.
+        self._warning_sink = warning_sink
         self._clock = clock or dt.date.today
         self._db = sqlite3.connect(str(db_path))
         self._db.execute("PRAGMA journal_mode=WAL")
@@ -93,6 +100,14 @@ class BudgetGuard:
     def _emit(self, notice: dict[str, str]) -> None:
         if self._sink is not None:
             self._sink(notice)
+
+    def _record_warning(self, project_id: str, local_date: str, budget_key: str) -> None:
+        if self._warning_sink is None:
+            return
+        try:
+            self._warning_sink(project_id, local_date, budget_key)
+        except Exception:  # noqa: BLE001 - a report row must never stop usage from being counted
+            log.exception("could not hand a budget warning to its sink")
 
     def usage(
         self, project_id: str, local_date: dt.date, metrics: tuple[str, ...]
@@ -144,6 +159,7 @@ class BudgetGuard:
                 if cur.rowcount:
                     notice = _notice(BUDGET_WARNING, f"{budget_key} reached 80% ({total} of {limit:g})")
                     self._emit(notice)
+                    self._record_warning(project_id, day.isoformat(), budget_key)
         self._db.commit()
         return notice
 

@@ -26,9 +26,11 @@ const REF_ACTIONS: Partial<Record<ViewRef["kind"], ViewAction["kind"]>> = {
   SPAN: "OPEN_SPAN",
   WORK_DIFF: "OPEN_DIFF",
   CHECK_RUN: "RUN_CHECK",
+  LEDGER: "OPEN_LEDGER",
+  CSP: "OPEN_CLAIM",
 };
 
-/** Only the four allowed actions exist; LEDGER refs have no action. */
+/** Only these actions exist (design A26 and A28). None approves, declines or pins. */
 export function actionFor(ref: ViewRef | undefined): ViewAction | undefined {
   if (!ref) return undefined;
   const kind = REF_ACTIONS[ref.kind];

@@ -268,6 +268,16 @@ async def turn_detail(l3: L3Store, store: LocalFileSourceStore | None, sid: str,
     lines = await _record_lines(l3, sid, turn)
     diff = await _work_diff_row(l3, sid, turn)
     actions = _actions(lines, diff)
+    requests = await l3.fetchall(
+        "SELECT request_key, tool_call_id, proposal_id, state, option_sent, received_at, answered_at"
+        " FROM permission_requests WHERE agent_session_id = ? AND turn_index = ? ORDER BY received_at, request_key",
+        (sid, turn),
+    )
+    ungated = await l3.fetchall(
+        "SELECT ungated_id, source, detail_json, ledger_entry_id, created_at FROM ungated_actions"
+        " WHERE agent_session_id = ? AND turn_index = ? ORDER BY created_at, ungated_id",
+        (sid, turn),
+    )
     return {
         "agent_session_id": sid,
         "turn_index": int(row[0]),
@@ -280,7 +290,55 @@ async def turn_detail(l3: L3Store, store: LocalFileSourceStore | None, sid: str,
         "lines": lines,
         "work_diff": diff,
         "actions": actions,
+        "permission_requests": [
+            dict(zip(("request_key", "tool_call_id", "proposal_id", "state", "option_sent", "received_at",
+                      "answered_at"), r, strict=True))
+            for r in requests
+        ],
+        "ungated": [
+            {"ungated_id": r[0], "source": r[1], "detail": _json_or_text(r[2]), "ledger_entry_id": r[3],
+             "created_at": r[4]}
+            for r in ungated
+        ],
     }
+
+
+def _json_or_text(raw: Any) -> Any:
+    try:
+        return json.loads(str(raw))
+    except ValueError:
+        return str(raw)
+
+
+MAX_CHECK_OUTPUT_BYTES = 64 * 1024
+
+
+async def check_run_detail(
+    l3: L3Store, store: LocalFileSourceStore | None, sid: str, check_run_id: str
+) -> dict[str, Any] | None:
+    """One stored Check_Run with the (redacted) tail of its output. No model call."""
+    row = await l3.fetchone(
+        "SELECT check_run_id, agent_session_id, project_id, name, argv_json, started_at, ended_at, result,"
+        " exit_code, source_id FROM check_runs WHERE agent_session_id = ? AND check_run_id = ?",
+        (sid, check_run_id),
+    )
+    if row is None:
+        return None
+    keys = ("check_run_id", "agent_session_id", "project_id", "name", "argv", "started_at", "ended_at", "result",
+            "exit_code", "source_id")
+    out: dict[str, Any] = dict(zip(keys, row, strict=True))
+    out["argv"] = _json_or_text(out["argv"])
+    output: str | None = None
+    source_id = out["source_id"]
+    if store is not None and source_id:
+        try:
+            size = (store.snapshot_dir / str(source_id)).stat().st_size
+            data = await store.read_bytes(str(source_id), max(0, size - MAX_CHECK_OUTPUT_BYTES), size)
+            output = data.decode("utf-8", errors="replace")
+        except (OSError, ValueError):
+            output = None
+    out["output"] = output
+    return out
 
 
 def _actions(lines: list[dict[str, Any]], diff: dict[str, Any] | None) -> list[dict[str, Any]]:

@@ -67,7 +67,7 @@ class ViewSpec(_Model):
 
 
 class ViewRef(_Model):
-    kind: Literal["TURN", "SPAN", "WORK_DIFF", "CHECK_RUN", "LEDGER"]
+    kind: Literal["TURN", "SPAN", "WORK_DIFF", "CHECK_RUN", "LEDGER", "CSP"]
     id: str
 
 

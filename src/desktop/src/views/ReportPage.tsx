@@ -3,23 +3,35 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ReactElement } from "react";
 import { compileView } from "./compile";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { ViewPlanView } from "./components";
-import { REPORT_TEMPLATES, hasModelNarrative, reportDocument, requestFor, sessionOfRef } from "./reportApi";
+import { REPORT_TEMPLATES, hasModelNarrative, isEmptyReport, reportDocument, requestFor } from "./reportApi";
+import { targetOfAction } from "./ref";
+import type { RefTarget } from "./ref";
 import type { ReportApi, ReportDoc, StoredReportRow } from "./reportApi";
-import type { ViewAction } from "./types";
+import type { ViewAction, ViewPlan } from "./types";
 
 export const MODEL_NARRATIVE_LABEL = "Written by the model, not verified";
 export const DEFAULT_LAYOUT_LABEL = "default layout";
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : "request failed");
 
+/** The plan for a report, or the reason it cannot be drawn. Never throws. */
+export function safePlan(report: ReportDoc, tz: string): { plan: ViewPlan } | { error: string } {
+  try {
+    return { plan: compileView(reportDocument(report), "DEEP_AUDIT_DESKTOP", { tz }) };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "the report could not be compiled" };
+  }
+}
+
 export interface ReportPageProps {
   projectId: string;
   projectName: string;
   api: ReportApi;
   tz?: string;
-  /** Opens the agent session a link points into (audit navigation, Req 27.9). */
-  onOpenSession: (agentSessionId: string) => void;
+  /** Opens what a link points at: its turn, file, check run or ledger entry on the audit page (Req 27.9, 28.12). */
+  onOpenTarget: (target: RefTarget) => void;
   onSeen?: () => void;
 }
 
@@ -36,6 +48,7 @@ export function ReportPage(props: ReportPageProps): ReactElement {
   const [busy, setBusy] = useState(false);
   const [seen, setSeen] = useState(false);
   const [followed, setFollowed] = useState<string | null>(null);
+  const [retry, setRetry] = useState<(() => void) | null>(null);
 
   const refresh = useCallback(() => {
     api.list(projectId).then(setStored, (e: unknown) => { setError(message(e)); });
@@ -48,10 +61,11 @@ export function ReportPage(props: ReportPageProps): ReactElement {
     const req = requestFor(mode, template, start, end);
     if (typeof req === "string") { setError(req); return; }
     setError(null);
+    setRetry(null);
     setBusy(true);
     api.generate(projectId, req).then(
       (r) => { show(r); setBusy(false); refresh(); },
-      (e: unknown) => { setError(message(e)); setBusy(false); },
+      (e: unknown) => { setError(message(e)); setBusy(false); setRetry(() => generate); },
     );
   };
 
@@ -70,7 +84,13 @@ export function ReportPage(props: ReportPageProps): ReactElement {
 
   const follow = (action: ViewAction): void => {
     setFollowed(`${action.kind} ${action.ref}`);
-    props.onOpenSession(sessionOfRef(action.ref));
+    const target = targetOfAction(action);
+    if (target === null) {
+      setError("This link cannot be opened. The stored reference is not one this page can follow.");
+      return;
+    }
+    setError(null);
+    props.onOpenTarget(target);
   };
 
   return (
@@ -101,13 +121,30 @@ export function ReportPage(props: ReportPageProps): ReactElement {
           {busy ? "Generating." : "Generate report"}
         </button>
       </fieldset>
-      {error !== null && <p role="alert" data-testid="report-error">{error}</p>}
+      {error !== null && (
+        <p role="alert" data-testid="report-error">
+          {error}
+          {retry !== null && (
+            <>
+              {" "}
+              <button type="button" data-action="retry-report" disabled={busy} onClick={retry}>Retry</button>
+            </>
+          )}
+        </p>
+      )}
       {report !== null && (
         <article data-testid="report" data-report-id={report.report_id} data-layout={report.layout}>
           <p data-testid="report-window">Window: {report.window_start} to {report.window_end}</p>
           {report.layout === "DEFAULT" && <p data-testid="default-layout-label">{DEFAULT_LAYOUT_LABEL}</p>}
           {hasModelNarrative(report) && <p data-testid="narrative-label">{MODEL_NARRATIVE_LABEL}</p>}
-          <ViewPlanView plan={compileView(reportDocument(report), "DEEP_AUDIT_DESKTOP", { tz })} onAction={follow} />
+          {isEmptyReport(report) && (
+            <p data-testid="report-empty">
+              Nothing happened in this window: no turns, check runs, approvals or other records between the two times above.
+            </p>
+          )}
+          <ErrorBoundary label="This report" resetKey={report.report_id}>
+            <ReportBody report={report} tz={tz} onAction={follow} />
+          </ErrorBoundary>
           {followed !== null && <p data-testid="report-link-target">Opened {followed}</p>}
           <button type="button" data-action="mark-seen" disabled={seen} onClick={markSeen}>
             {seen ? "Seen" : "Mark as seen"}
@@ -131,4 +168,12 @@ export function ReportPage(props: ReportPageProps): ReactElement {
       </section>
     </section>
   );
+}
+
+function ReportBody(props: { report: ReportDoc; tz: string; onAction: (a: ViewAction) => void }): ReactElement {
+  const drawn = safePlan(props.report, props.tz);
+  if ("error" in drawn) {
+    return <p role="alert" data-testid="render-error">This report could not be drawn: {drawn.error}</p>;
+  }
+  return <ViewPlanView plan={drawn.plan} onAction={props.onAction} />;
 }

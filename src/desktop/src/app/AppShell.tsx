@@ -22,18 +22,22 @@ import {
   validateForm,
 } from "../projects";
 import type { BudgetRow, DoctorReport, InspectReport, KiroModels, ProjectApi, ProjectMetrics, ProjectForm, SourceRow, SourceSkip } from "../projects";
-import { AuditPage } from "../audit";
-import type { AuditApi } from "../audit";
-import { ReportPage } from "../views";
+import { AuditPage, ClaimPage, auditPlace } from "../audit";
+import type { AuditApi, AuditTarget } from "../audit";
+import { ReportPage, targetOfAction } from "../views";
+import type { RefTarget } from "../views";
 import type { ReportApi, UnseenCounts } from "../views";
 import { RESOLVE_REQUEST_TYPE, promptRequest, resolveRequest, startRequest } from "../wire/answers";
 import type { SendFn } from "../wire/answers";
+import { usePageHistory } from "./pageHistory";
+import { openInNewTab, viewFromHash } from "./tabLink";
 
 export type Page =
   | { page: "home" }
   | { page: "edit"; projectId: string | null }
   | { page: "session"; sessionId: string }
-  | { page: "audit"; sessionId: string }
+  | { page: "audit"; sessionId: string; target?: AuditTarget }
+  | { page: "claim"; messageId: string; index?: number }
   | { page: "sources"; projectId: string }
   | { page: "budget"; projectId: string }
   | { page: "report"; projectId: string }
@@ -86,7 +90,16 @@ function Loaded<T>(props: { load: () => Promise<T>; deps: string; children: (val
 
 export function AppShell(props: AppShellProps): ReactElement {
   const { agent, dispatchAgent, feed, send, api } = props;
-  const [page, setPage] = useState<Page>({ page: "home" });
+  // A tab opened from a link starts on what the link names (a stored CSP); every other start is the home page.
+  const [start] = useState<Page>(() => {
+    const view = typeof window === "undefined" ? null : viewFromHash(window.location.hash);
+    if (view === null) return { page: "home" };
+    return view.claim === undefined ? { page: "claim", messageId: view.messageId } : { page: "claim", messageId: view.messageId, index: view.claim };
+  });
+  const nav = usePageHistory<Page>(start);
+  const page = nav.page;
+  const setPage = nav.go;
+  const HOME: Page = { page: "home" };
   const [form, setForm] = useState<ProjectForm>(emptyForm());
   const [formError, setFormError] = useState<string | null>(null);
   const [local, setLocal] = useState<string | null>(null);
@@ -109,7 +122,7 @@ export function AppShell(props: AppShellProps): ReactElement {
       starting.current = null;
       setPage({ page: "session", sessionId: fresh });
     }
-  }, [agent.order, agent.sessions]);
+  }, [agent.order, agent.sessions, setPage]);
 
   const [unseen, setUnseen] = useState<Record<string, UnseenCounts>>({});
   const reports = props.reports;
@@ -151,11 +164,37 @@ export function AppShell(props: AppShellProps): ReactElement {
     setPage({ page: "session", sessionId });
   };
 
+  /** A link of a report or a brief: open the audit page at its item. */
+  /** A stored CSP opens in a new tab. If the browser blocks the tab, it opens here instead. */
+  const openCsp = (messageId: string, index?: number): void => {
+    note(null);
+    const view = index === undefined ? { view: "csp" as const, messageId } : { view: "csp" as const, messageId, claim: index };
+    if (typeof window !== "undefined" && openInNewTab(window, view)) return;
+    note("The browser blocked the new tab, so the CSP is open here.");
+    setPage(index === undefined ? { page: "claim", messageId } : { page: "claim", messageId, index });
+  };
+
+  const openTarget = (target: RefTarget): void => {
+    if (target.kind === "claim") {
+      openCsp(target.messageId, target.index);
+      return;
+    }
+    const place = auditPlace(target);
+    if (place === null) {
+      note("This link cannot be opened here.");
+      return;
+    }
+    note(null);
+    setPage(place.target === undefined
+      ? { page: "audit", sessionId: place.sessionId }
+      : { page: "audit", sessionId: place.sessionId, target: place.target });
+  };
+
   const save = (projectId: string | null): void => {
     setFormError(null);
     const body = toRequestBody(form);
     (projectId === null ? api.create(body) : api.edit(projectId, body)).then(
-      () => { setPage({ page: "home" }); },
+      () => { nav.back(HOME); },
       (e: unknown) => { setFormError(fail(e)); },
     );
   };
@@ -194,7 +233,7 @@ export function AppShell(props: AppShellProps): ReactElement {
           models={models}
           onChange={setForm}
           onSave={() => { if (validateForm(form).length === 0) save(page.projectId); }}
-          onCancel={() => { setPage({ page: "home" }); }}
+          onCancel={() => { nav.back(HOME); }}
         />
       );
       break;
@@ -205,6 +244,7 @@ export function AppShell(props: AppShellProps): ReactElement {
           sessionId={page.sessionId}
           note={note}
           onAudit={() => { setPage({ page: "audit", sessionId: page.sessionId }); }}
+          onTarget={openTarget}
         />
       );
       break;
@@ -214,9 +254,23 @@ export function AppShell(props: AppShellProps): ReactElement {
       ) : (
         <AuditPage
           sessionId={page.sessionId}
+          {...(page.target !== undefined ? { target: page.target } : {})}
           api={props.audit}
-          onBack={() => { setPage({ page: "session", sessionId: page.sessionId }); }}
-          onDeleted={() => { setPage({ page: "home" }); }}
+          onOpenCsp={(messageId) => { openCsp(messageId); }}
+          onBack={() => { nav.back({ page: "session", sessionId: page.sessionId }); }}
+          onDeleted={() => { setPage(HOME, { replace: true }); }}
+        />
+      );
+      break;
+    case "claim":
+      body = props.audit === undefined ? (
+        <p role="alert" data-testid="page-error">Audit is not available.</p>
+      ) : (
+        <ClaimPage
+          messageId={page.messageId}
+          {...(page.index !== undefined ? { index: page.index } : {})}
+          api={props.audit}
+          onBack={() => { nav.back(HOME); }}
         />
       );
       break;
@@ -263,7 +317,7 @@ export function AppShell(props: AppShellProps): ReactElement {
           projectId={page.projectId}
           projectName={projectName(page.projectId)}
           api={reports}
-          onOpenSession={openSession}
+          onOpenTarget={openTarget}
           onSeen={loadUnseen}
         />
       );
@@ -286,6 +340,15 @@ export function AppShell(props: AppShellProps): ReactElement {
   return (
     <div data-testid="app-shell" data-page={page.page}>
       <nav aria-label="Pages">
+        <button
+          type="button"
+          data-nav="back"
+          aria-label="Go back"
+          disabled={!nav.canGoBack}
+          onClick={() => { nav.back(HOME); }}
+        >
+          ← Back
+        </button>
         <button type="button" data-nav="home" onClick={() => { setPage({ page: "home" }); }}>Projects</button>
         <button type="button" data-nav="ungated" onClick={() => { setPage({ page: "ungated" }); }}>Ungated actions</button>
         <button type="button" data-nav="doctor" onClick={() => { setPage({ page: "doctor" }); }}>Doctor</button>
@@ -330,14 +393,30 @@ export function AppShell(props: AppShellProps): ReactElement {
   );
 }
 
-function SessionPage(props: AppShellProps & { sessionId: string; note: (t: string | null) => void; onAudit: () => void }): ReactElement {
+function SessionPage(
+  props: AppShellProps & {
+    sessionId: string;
+    note: (t: string | null) => void;
+    onAudit: () => void;
+    onTarget: (target: RefTarget) => void;
+  },
+): ReactElement {
   const { agent, send, sessionId } = props;
   const entry = agent.sessions[sessionId];
   const input = useMemo(() => agentViewInput(agent, sessionId, viewport()), [agent, sessionId]);
   const actions = useMemo(
     () =>
-      sessionActionsFor({ sessionId, send, notify: props.note }),
-    [sessionId, send, props.note],
+      sessionActionsFor({
+        sessionId,
+        send,
+        notify: props.note,
+        open: (action) => {
+          const target = targetOfAction(action);
+          if (target !== null) props.onTarget(target);
+        },
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sessionId, send, props.note, props.onTarget],
   );
   if (entry === undefined || input === null) return <p role="alert" data-testid="session-missing">Session not found.</p>;
   const caps = sessionCapabilities(entry.caps);

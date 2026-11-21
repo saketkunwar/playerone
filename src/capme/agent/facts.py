@@ -164,6 +164,19 @@ def _exit_code_of(raw_output: Any) -> int | None:
     return None
 
 
+#: Kiro records keep the camelCase keys of ACP; the tests of the Presenter use snake_case. Both are read.
+_TOOL_KEYS = (("toolCallId", "tool_call_id"), ("rawInput", "raw_input"), ("rawOutput", "raw_output"))
+
+
+def _tool_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
+    """The payload of a tool-call event with the snake_case keys filled from the camelCase ones."""
+    out = dict(payload)
+    for camel, snake in _TOOL_KEYS:
+        if out.get(snake) is None and out.get(camel) is not None:
+            out[snake] = out[camel]
+    return out
+
+
 def _file_facts(work_diff: Any) -> tuple[bool, tuple[FileFact, ...]]:
     if work_diff is None:
         return False, ()
@@ -200,6 +213,7 @@ def compute_facts(
         elif kind == "USAGE":
             usage = payload
         elif kind in ("TOOL_CALL", "TOOL_CALL_UPDATE"):
+            payload = _tool_payload(payload)
             call_id = str(payload.get("tool_call_id", ""))
             if call_id not in calls:
                 calls[call_id] = {}

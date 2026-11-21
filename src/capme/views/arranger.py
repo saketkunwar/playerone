@@ -28,11 +28,16 @@ from capme.views.registry import REGISTRY
 
 log = logging.getLogger("capme.views")
 
+#: Seconds to wait for the Presenter model to arrange a report. The default layout is used after that.
+ARRANGE_TIMEOUT_S = 20.0
+
 NARRATIVE_MAX = 600
 _CODE_SPAN = re.compile(r"`[^`\n]*`")
 _DIGIT = re.compile(r"[0-9]")
 # Section keys that come first in the default arrangement when they have items.
-_URGENT = ("needs_you", "failures")
+#: Sections that come first when they have items. ``brief`` is always first (design A28).
+_URGENT = ("brief", "needs_you", "failures")
+_PINNED_FIRST = "brief"
 _SHAPE_KIND = {
     "scalar": "metric", "metrics": "metric_tiles", "series": "line_chart", "table": "table",
     "list": "item_list", "timeline": "timeline", "file_changes": "file_list", "graph": "graph",
@@ -81,6 +86,15 @@ class NodeInfo:
     shape: str
     kind: str | None
     alternatives: tuple[str, ...]
+    title: str | None = None
+    props: tuple[tuple[str, str | int | bool], ...] = ()
+
+
+def _props_of(node: Mapping[str, Any]) -> tuple[tuple[str, str | int | bool], ...]:
+    raw = node.get("props")
+    if not isinstance(raw, Mapping):
+        return ()
+    return tuple((str(k), v) for k, v in raw.items() if isinstance(v, str | int | bool))
 
 
 @dataclass(frozen=True)
@@ -102,6 +116,7 @@ def template_sections(
                 NodeInfo(
                     key=str(n["key"]), bind=str(n.get("bind", n["key"])), shape=str(n.get("shape", "")),
                     kind=n.get("kind"), alternatives=tuple(str(a) for a in n.get("alternatives", [])),
+                    title=n.get("title"), props=_props_of(n),
                 )
                 for n in sec.get("nodes", [])
             )
@@ -117,7 +132,8 @@ def template_sections(
             bind = str(n.get("bind", ""))
             shape = (shapes or {}).get(bind) or (kind.accepts[0] if kind and kind.accepts else "")
             nodes_list.append(NodeInfo(str(n["key"]), bind, shape, n.get("kind"),
-                                       tuple(str(a) for a in n.get("alternatives", []))))
+                                       tuple(str(a) for a in n.get("alternatives", [])),
+                                       n.get("title"), _props_of(n)))
         sections.append(SectionInfo(str(sec["key"]), str(sec.get("title", sec["key"])), tuple(nodes_list)))
     return template_id, sections
 
@@ -231,6 +247,9 @@ def apply_arrangement(
     by_key = {s.key: s for s in sections}
     ordered = [k for k in arrangement.order if k in by_key]
     ordered += [s.key for s in sections if s.key not in ordered]
+    if _PINNED_FIRST in ordered:  # the summary stays on top, whatever order the model chose
+        ordered.remove(_PINNED_FIRST)
+        ordered.insert(0, _PINNED_FIRST)
     out_data: dict[str, Any] = dict(data)
     children: list[dict[str, Any]] = []
     for key in ordered:
@@ -252,7 +271,14 @@ def apply_arrangement(
                 if a != kind and (alt := REGISTRY.get(a)) and not alt.internal and not alt.container
                 and node.shape in alt.accepts
             ]
-            nodes.append({"kind": kind, "key": node.key, "bind": node.bind, "alternatives": allowed})
+            built: dict[str, Any] = {"kind": kind, "key": node.key, "bind": node.bind, "alternatives": allowed}
+            if node.title:
+                built["title"] = str(node.title)[:80]
+            allowed_props = REGISTRY[kind].props if kind in REGISTRY else {}
+            props = {k: v for k, v in node.props if k in allowed_props and allowed_props[k].check(v)}
+            if props:
+                built["props"] = props
+            nodes.append(built)
         children.append({"kind": "section", "key": key, "title": section.title[:80], "children": nodes})
     spec = {
         "schema_version": "1", "template_id": template_id,
@@ -322,7 +348,11 @@ async def arrange_report_async(
 
     if provider is None:
         return fallback("no provider")
-    if not _budget_allows(budget, project, project_id):
+    try:
+        allowed = _budget_allows(budget, project, project_id)
+    except Exception as exc:  # noqa: BLE001 - a broken budget check must not fail the report
+        return fallback(f"budget check failed: {type(exc).__name__}")
+    if not allowed:
         return fallback("budget exhausted")
     try:
         call = getattr(provider, "complete_text", None) or provider.complete
@@ -333,7 +363,9 @@ async def arrange_report_async(
         )
         result = call(request)
         if inspect.isawaitable(result):
-            result = await result
+            result = await asyncio.wait_for(result, timeout=ARRANGE_TIMEOUT_S)
+    except TimeoutError:
+        return fallback("provider timed out")
     except Exception as exc:  # noqa: BLE001 - any provider failure uses the default layout
         return fallback(f"provider failed: {type(exc).__name__}")
     recorder = getattr(budget, "record_muse_usage", None)

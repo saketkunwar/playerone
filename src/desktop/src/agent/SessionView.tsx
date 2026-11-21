@@ -14,7 +14,7 @@ import { renderMarkdownHtml } from "./markdown";
 import { renderWithMermaid } from "../views/mermaid";
 import { AGENT_TEXT_LABEL } from "./model";
 import type { AgentViewBlock, AgentViewInput, PendingApprovalInput } from "./model";
-import { RESUMABLE_STATUSES, SUMMARY_TEMPLATE_ID, TERMINAL_STATUSES, dispatchViewAction, splitUnifiedDiff, summaryUrl } from "./sessionUi";
+import { BRIEF_TEMPLATE_ID, RESUMABLE_STATUSES, SUMMARY_TEMPLATE_ID, TERMINAL_STATUSES, briefUrl, dispatchViewAction, splitUnifiedDiff, summaryUrl } from "./sessionUi";
 import type { SessionActions, SessionCapabilities } from "./sessionUi";
 
 type Rec = Record<string, unknown>;
@@ -309,7 +309,7 @@ function Block(props: {
 export function SummaryTab(props: {
   sessionId: string;
   fetchJson: (url: string) => Promise<unknown>;
-  actions: Pick<SessionActions, "runCheck" | "openTurn">;
+  actions: Pick<SessionActions, "runCheck" | "openTurn" | "open">;
   tz: string;
 }): ReactElement {
   const { sessionId, fetchJson, actions, tz } = props;
@@ -333,7 +333,7 @@ export function SummaryTab(props: {
 /** Renders a fetched View_Document through the View_Compiler (task 25.9) for DEEP_AUDIT_DESKTOP. */
 export function SummaryDocumentView(props: {
   doc: ViewDocument;
-  actions: Pick<SessionActions, "runCheck" | "openTurn">;
+  actions: Pick<SessionActions, "runCheck" | "openTurn" | "open">;
   tz: string;
 }): ReactElement {
   const plan = compileView(props.doc, "DEEP_AUDIT_DESKTOP", { tz: props.tz });
@@ -341,6 +341,49 @@ export function SummaryDocumentView(props: {
     <div data-testid="summary" data-template={SUMMARY_TEMPLATE_ID}>
       <ViewPlanView plan={plan} onAction={(a) => { dispatchViewAction(a, props.actions); }} />
     </div>
+  );
+}
+
+/**
+ * Where the session stands and what is open, above the tabs (design A28, Req 28.13). It reads stored records
+ * only. `refreshKey` changes when a turn ends or the status changes, and the brief is fetched again; the old
+ * brief stays on screen meanwhile.
+ */
+export function BriefPanel(props: {
+  sessionId: string;
+  fetchJson: (url: string) => Promise<unknown>;
+  actions: Pick<SessionActions, "runCheck" | "openTurn" | "open">;
+  tz: string;
+  refreshKey: string;
+}): ReactElement {
+  const { sessionId, fetchJson, refreshKey } = props;
+  const [doc, setDoc] = useState<ViewDocument | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    fetchJson(briefUrl(sessionId)).then(
+      (d) => { if (live) { setDoc(d as ViewDocument); setFailed(false); } },
+      () => { if (live) setFailed(true); },
+    );
+    return () => { live = false; };
+  }, [sessionId, fetchJson, refreshKey]);
+  let body: ReactElement;
+  if (doc === null) {
+    body = failed ? <p role="alert" data-testid="brief-error">The brief is unavailable.</p> : <p data-testid="brief-loading">Loading.</p>;
+  } else {
+    try {
+      const plan = compileView(doc, "DEEP_AUDIT_DESKTOP", { tz: props.tz });
+      body = <ViewPlanView plan={plan} onAction={(a) => { dispatchViewAction(a, props.actions); }} />;
+    } catch {
+      body = <p role="alert" data-testid="brief-error">The brief could not be drawn.</p>;
+    }
+  }
+  return (
+    <section aria-label="Session brief" data-testid="session-brief" data-template={BRIEF_TEMPLATE_ID}>
+      <h3>Where we left off</h3>
+      {failed && doc !== null && <p role="status" data-testid="brief-stale">The brief could not be refreshed.</p>}
+      {body}
+    </section>
   );
 }
 
@@ -416,6 +459,13 @@ export function SessionView(props: SessionViewProps): ReactElement {
           </select>
         )}
       </div>
+      <BriefPanel
+        sessionId={props.sessionId}
+        fetchJson={props.fetchJson}
+        actions={actions}
+        tz={props.tz ?? "UTC"}
+        refreshKey={`${input.session.status}:${String(input.turns.length)}`}
+      />
       <div role="tablist">
         <button type="button" role="tab" aria-selected={tab === "agent"} data-tab="agent" onClick={() => { setTab("agent"); }}>Agent</button>
         <button type="button" role="tab" aria-selected={tab === "summary"} data-tab="summary" onClick={() => { setTab("summary"); }}>Summary</button>

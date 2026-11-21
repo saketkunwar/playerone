@@ -19,6 +19,7 @@ from capme.agent.facts import TurnFacts, compute_facts
 from capme.agent.models import AgentEvent, SessionStatus
 from capme.agent.sessions import SessionRecord
 from capme.memory.l3 import L3Store
+from capme.views.turn_text import clip, final_message, parse_line, permission_requests_of
 
 #: ``agent_sessions.backend`` accepts only these two values.
 _BACKENDS = ("KIRO_ACP", "DIRECT")
@@ -253,6 +254,121 @@ def facts_payload(
     }
 
 
+# --- the Session_Brief (design A28) -------------------------------------------------------
+
+BRIEF_PROMPT_CHARS = 300
+BRIEF_MESSAGE_CHARS = 600
+_PENDING_STATES = ("RECEIVED", "PROPOSED", "AWAITING", "HELD")
+_CLOSED_LEDGER = ("RESOLVED", "DECLINED", "SUPERSEDED")
+
+
+def _credits_of(value: Any) -> int | float:
+    """Credits as a number, keeping the fraction (a turn costs 0.5, 1.25 ...)."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return 0
+    return int(number) if number.is_integer() else number
+
+
+async def _brief_last_turn(l3: L3Store, sid: str, turn: int, created_at: int) -> dict[str, Any]:
+    """What was asked, how the turn ended and what the agent said last, from bounded reads of its record."""
+    head = await l3.fetchone(
+        "SELECT line FROM turn_record_lines WHERE agent_session_id = ? AND turn_index = ? AND line_no = 1", (sid, turn)
+    )
+    foot = await l3.fetchone(
+        "SELECT line FROM turn_record_lines WHERE agent_session_id = ? AND turn_index = ? ORDER BY line_no DESC LIMIT 1",
+        (sid, turn),
+    )
+    tail = await l3.fetchall(
+        "SELECT line FROM turn_record_lines WHERE agent_session_id = ? AND turn_index = ? ORDER BY line_no DESC LIMIT 400",
+        (sid, turn),
+    )
+    header = parse_line(head[0]) if head else None
+    footer = parse_line(foot[0]) if foot else None
+    return {
+        "turn_index": turn,
+        "ref_id": f"{sid}:{turn}",
+        "ended_at": _iso(created_at),
+        "prompt": clip((header or {}).get("prompt"), BRIEF_PROMPT_CHARS),
+        "stop_reason": str((footer or {}).get("stop_reason", "")),
+        "message": clip(final_message([str(r[0]) for r in tail]), BRIEF_MESSAGE_CHARS),
+    }
+
+
+async def _pending_requests(l3: L3Store, sid: str) -> list[dict[str, Any]]:
+    marks = ",".join("?" for _ in _PENDING_STATES)
+    rows = await l3.fetchall(
+        f"SELECT request_key, turn_index FROM permission_requests WHERE agent_session_id = ? AND state IN ({marks})"
+        " ORDER BY received_at, request_key",
+        (sid, *_PENDING_STATES),
+    )
+    out: list[dict[str, Any]] = []
+    for key, turn in rows:
+        lines = [
+            str(r[0])
+            for r in await l3.fetchall(
+                "SELECT line FROM turn_record_lines WHERE agent_session_id = ? AND turn_index = ?"
+                " AND line LIKE '{\"kind\":\"PERMISSION_REQUEST\"%' ORDER BY line_no LIMIT 50",
+                (sid, turn),
+            )
+        ]
+        rpc = str(key).split(":", 2)[-1]
+        found = next((r for r in permission_requests_of(lines) if r["request_id"] == rpc), None)
+        what = " ".join(x for x in ((found or {}).get("capability", ""), (found or {}).get("resource") or (found or {}).get("title", "")) if x)
+        out.append({"request_key": str(key), "turn_index": int(turn), "text": what or "a permission request"})  # the key starts with the session id
+    return out
+
+
+async def _open_ungated(l3: L3Store, sid: str) -> list[dict[str, Any]]:
+    rows = await l3.fetchall(
+        "SELECT u.ungated_id, u.turn_index, u.detail_json, l.status FROM ungated_actions u"
+        " LEFT JOIN ledger_entries l ON l.entry_id = u.ledger_entry_id"
+        " WHERE u.agent_session_id = ? ORDER BY u.created_at, u.ungated_id",
+        (sid,),
+    )
+    out: list[dict[str, Any]] = []
+    for uid, turn, detail, ledger_status in rows:
+        if ledger_status in _CLOSED_LEDGER:
+            continue
+        try:
+            item = json.loads(detail)
+        except ValueError:
+            item = {}
+        text = " ".join(str(x) for x in (item.get("action_kind"), item.get("command") or item.get("path")) if x)
+        out.append({
+            "ungated_id": str(uid), "turn_index": int(turn), "text": text or "an action without approval",
+            "ref_id": f"{sid}:{int(turn)}:{uid}",
+        })
+    return out
+
+
+async def load_brief(
+    l3: L3Store, sid: str, turns: list[StoredTurn], status: str, check_rows: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """The state ``session.brief_*`` reads: the last ask, what is open, and the files of the last turn."""
+    last: dict[str, Any] | None = None
+    files: list[dict[str, Any]] = []
+    if turns:
+        newest = turns[-1]
+        last = await _brief_last_turn(l3, sid, newest.turn_index, newest.created_at)
+        files = [
+            {"path": f.path, "change": f.change_type or "MODIFIED", "ref_id": f"{sid}:{newest.turn_index}:{f.path}"}
+            for f in newest.facts.files
+        ]
+    latest: dict[str, dict[str, Any]] = {}
+    for row in check_rows:  # in run order
+        latest[str(row["command"])] = row
+    return {
+        "status": status,
+        "last_turn": last,
+        "files": files,
+        "pending_approvals": await _pending_requests(l3, sid),
+        "failing_checks": [r for r in latest.values() if r["status"] == "FAIL"],
+        "open_ungated": await _open_ungated(l3, sid),
+    }
+
+
 # --- View_Document state ------------------------------------------------------------------
 
 
@@ -272,12 +388,7 @@ async def load_session_state(l3: L3Store, sid: str) -> dict[str, Any] | None:
     for t in turns:
         stamp = _iso(t.created_at)
         f = t.facts
-        credits = 0
-        if f.credits is not None:
-            try:
-                credits = int(float(f.credits))
-            except ValueError:
-                credits = 0
+        credits = _credits_of(f.credits) if f.credits is not None else 0
         turn_facts.append(
             {
                 "timestamp": stamp,
@@ -291,7 +402,8 @@ async def load_session_state(l3: L3Store, sid: str) -> dict[str, Any] | None:
             }
         )
         work_diffs.extend(
-            {"timestamp": stamp, "seq": t.turn_index, "path": x.path, "change": x.change_type}
+            {"timestamp": stamp, "seq": t.turn_index, "path": x.path, "change": x.change_type,
+             "ref_id": f"{sid}:{t.turn_index}:{x.path}"}
             for x in f.files
         )
         usage.append({"timestamp": stamp, "seq": t.turn_index, "turn_id": str(t.turn_index), "credits": credits})
@@ -301,6 +413,7 @@ async def load_session_state(l3: L3Store, sid: str) -> dict[str, Any] | None:
                 "seq": t.turn_index,
                 "kind": "TURN",
                 "text": f"Turn {t.turn_index} ended: {f.stop_reason or 'unknown'}",
+                "ref_id": f"{sid}:{t.turn_index}",
             }
         )
         ungated_rows.extend(
@@ -308,14 +421,20 @@ async def load_session_state(l3: L3Store, sid: str) -> dict[str, Any] | None:
              "status": "open" if u.status in ("", "PINNED_UNRESOLVED") else u.status.lower()}
             for u in f.ungated
         )
+    runs = await l3.fetchall(
+        "SELECT check_run_id, name, exit_code, result, ended_at FROM check_runs"
+        " WHERE agent_session_id = ? AND ended_at IS NOT NULL ORDER BY ended_at, started_at, check_run_id",
+        (sid,),
+    )
     check_rows = [
         {
-            "timestamp": _iso(session.created_at),
+            "timestamp": _iso(int(ended)),
             "seq": i,
-            "command": str(c["name"]),
-            "status": "PASS" if c["exit_code"] == 0 else "FAIL",
+            "command": str(name),
+            "status": "PASS" if result == "EXITED" and code == 0 else "FAIL",
+            "ref_id": f"{sid}:{check_id}",
         }
-        for i, c in enumerate(await _check_runs(l3, sid))
+        for i, (check_id, name, code, result, ended) in enumerate(runs)
     ]
     return {
         "turn_facts": turn_facts,
@@ -324,4 +443,5 @@ async def load_session_state(l3: L3Store, sid: str) -> dict[str, Any] | None:
         "usage": usage,
         "timeline": timeline,
         "ungated_actions": ungated_rows,
+        "brief": await load_brief(l3, sid, turns, session.status.value, check_rows),
     }

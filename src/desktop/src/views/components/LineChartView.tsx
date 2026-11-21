@@ -1,9 +1,10 @@
 import { CHART_SIZES, linearScale } from "../charts/svg";
 import type { ComponentProps } from "./shared";
 import { Collapsed, Frame, prop } from "./shared";
+import { PointLinks } from "./BarChartView";
 import type { Point } from "./BarChartView";
 
-export function LineChartView({ spec, compact = false }: ComponentProps & { compact?: boolean }) {
+export function LineChartView({ spec, onAction, compact = false }: ComponentProps & { compact?: boolean }) {
   if (prop<boolean>(spec, "collapsed")) return <Collapsed spec={spec} />;
   const points = prop<Point[]>(spec, "points") ?? [];
   const { width, height } = CHART_SIZES[compact ? "compact" : "full"];
@@ -16,6 +17,7 @@ export function LineChartView({ spec, compact = false }: ComponentProps & { comp
       <svg role="img" aria-label={prop<string>(spec, "title") ?? "line chart"} width={width} height={height}>
         <path d={path} fill="none" stroke="#1565c0" strokeWidth={compact ? 1 : 2} />
       </svg>
+      {compact ? null : <PointLinks points={points} onAction={onAction} />}
     </Frame>
   );
 }

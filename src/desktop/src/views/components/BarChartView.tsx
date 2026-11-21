@@ -1,14 +1,32 @@
 import { bandScale, CHART_SIZES, linearScale, niceTicks } from "../charts/svg";
+import type { ViewAction } from "../types";
 import type { ComponentProps } from "./shared";
-import { Collapsed, Frame, prop } from "./shared";
+import { ActionButton, Collapsed, Frame, prop } from "./shared";
 
 export interface Point {
   x: string;
   y: number;
   yLabel: string;
+  action?: ViewAction;
 }
 
-export function BarChartView({ spec }: ComponentProps) {
+/** The points of a chart that link somewhere, as a list under the drawing (a point has no room for a button). */
+export function PointLinks({ points, onAction }: { points: Point[]; onAction: ComponentProps["onAction"] }) {
+  const linked = points.filter((p) => p.action !== undefined);
+  if (linked.length === 0) return null;
+  return (
+    <ul data-testid="chart-links" style={{ margin: "4px 0", paddingLeft: 16, fontSize: 12 }}>
+      {linked.map((p, i) => (
+        <li key={`${i}:${p.x}`}>
+          {p.x}: {p.yLabel}
+          <ActionButton action={p.action} onAction={onAction} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function BarChartView({ spec, onAction }: ComponentProps) {
   if (prop<boolean>(spec, "collapsed")) return <Collapsed spec={spec} />;
   const points = prop<Point[]>(spec, "points") ?? [];
   const { width, height } = CHART_SIZES.full;
@@ -39,6 +57,7 @@ export function BarChartView({ spec }: ComponentProps) {
           );
         })}
       </svg>
+      <PointLinks points={points} onAction={onAction} />
     </Frame>
   );
 }

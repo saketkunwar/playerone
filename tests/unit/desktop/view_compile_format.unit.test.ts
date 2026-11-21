@@ -11,9 +11,10 @@ describe("view format and helpers", () => {
     expect(formatBytes(2048)).toBe("2 KiB");
     expect(formatTime("2026-01-01T00:00:00Z", "UTC")).toBe("01/01/2026, 00:00:00");
   });
-  it("maps refs to the four allowed actions only", () => {
+  it("maps refs to the allowed actions only (Req 26.8, 28.12)", () => {
     expect(actionFor({ kind: "TURN", id: "t" })).toEqual({ kind: "OPEN_TURN", ref: "t" });
-    expect(actionFor({ kind: "LEDGER", id: "l" })).toBeUndefined();
+    expect(actionFor({ kind: "LEDGER", id: "l" })).toEqual({ kind: "OPEN_LEDGER", ref: "l" });
+    expect(actionFor({ kind: "CSP", id: "m#0" })).toEqual({ kind: "OPEN_CLAIM", ref: "m#0" });
   });
   it("lays out layers by longest path", () => {
     const l = layoutGraph([{ id: "b", label: "B" }, { id: "a", label: "A" }], [{ from: "a", to: "b" }]);

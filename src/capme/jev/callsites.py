@@ -267,6 +267,13 @@ def configure(
     calibrated.clear()
 
 
+def classifier_ready() -> bool:
+    """True when a classifier is installed and ready to answer. Callers use it to say that a check was unavailable."""
+
+    client = _runtime.client
+    return client is not None and bool(client.ready)
+
+
 def timeout_ms(site: str) -> int:
     """Effective timeout of ``site`` for the configured environment."""
 

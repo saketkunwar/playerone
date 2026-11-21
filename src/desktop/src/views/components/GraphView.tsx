@@ -1,11 +1,13 @@
 import { GRAPH_NODE_SIZE, layoutGraph } from "../graph/layout";
+import type { ViewAction } from "../types";
 import type { ComponentProps } from "./shared";
-import { Collapsed, Frame, prop, STATUS_COLOURS } from "./shared";
+import { ActionButton, Collapsed, Frame, prop, STATUS_COLOURS } from "./shared";
 
 interface GNode {
   id: string;
   label: string;
   status?: string;
+  action?: ViewAction;
 }
 interface GEdge {
   from: string;
@@ -13,10 +15,11 @@ interface GEdge {
   label?: string;
 }
 
-export function GraphView({ spec }: ComponentProps) {
+export function GraphView({ spec, onAction }: ComponentProps) {
   if (prop<boolean>(spec, "collapsed")) return <Collapsed spec={spec} />;
+  const nodes = prop<GNode[]>(spec, "nodes") ?? [];
   const layout = layoutGraph(
-    prop<GNode[]>(spec, "nodes") ?? [],
+    nodes,
     prop<GEdge[]>(spec, "edges") ?? [],
     prop<string>(spec, "direction") === "TB" ? "TB" : "LR",
   );
@@ -42,6 +45,16 @@ export function GraphView({ spec }: ComponentProps) {
           </g>
         ))}
       </svg>
+      {nodes.some((n) => n.action !== undefined) && (
+        <ul data-testid="graph-links" style={{ margin: "4px 0", paddingLeft: 16, fontSize: 12 }}>
+          {nodes.filter((n) => n.action !== undefined).map((n) => (
+            <li key={n.id}>
+              {n.label}
+              <ActionButton action={n.action} onAction={onAction} />
+            </li>
+          ))}
+        </ul>
+      )}
     </Frame>
   );
 }

@@ -144,3 +144,82 @@ def test_routes() -> None:
     assert client.post(f"/api/reports/{made['report_id']}/seen").status_code == 200
     assert client.post(f"/api/projects/{P}/reports", json={**body, "template_id": "x"}).status_code == 404
     assert client.post(f"/api/projects/{P}/reports", json={"client_id": "c", "window": "range"}).status_code == 422
+
+
+# ---------- the brief at the top of the report (design A28) ----------------------------------
+
+def _brief_rows() -> list[dict[str, Any]]:
+    return [
+        {"kind": "turn_detail", "id": "s1:1", "project_id": P, "session_id": "s1", "session_title": "Fix build",
+         "timestamp": "2026-01-02T10:00:00.000Z", "prompt": "make the tests pass", "stop_reason": "END_TURN",
+         "decisions": [{"outcome": "approved", "action_kind": "COMMAND_EXEC", "summary": "pytest -q"},
+                       {"outcome": "declined", "action_kind": "FILE_DELETE", "summary": "rm -rf build"},
+                       {"outcome": "approved", "action_kind": "FILE_WRITE", "summary": "a.py"}]},
+        {"kind": "turn", "id": "s1:1", "project_id": P, "session_id": "s1", "session_title": "Fix build",
+         "timestamp": "2026-01-02T10:00:00.000Z"},
+        {"kind": "work_diff", "id": "s1:1:a.py", "project_id": P, "session_id": "s1", "path": "a.py",
+         "change": "MODIFIED", "timestamp": "2026-01-02T10:00:00.000Z"},
+        {"kind": "check_run", "id": "s1:c1", "project_id": P, "session_id": "s1", "command": "pytest -q",
+         "status": "fail", "timestamp": "2026-01-02T10:05:00.000Z"},
+        {"kind": "approval", "id": "s1:2:7", "project_id": P, "session_id": "s1", "session_title": "Fix build",
+         "outcome": "pending", "auto": False, "what": "shell git push --force",
+         "timestamp": "2026-01-02T10:06:00.000Z"},
+        {"kind": "approval", "id": "s1:2:8", "project_id": P, "session_id": "s1", "outcome": "APPROVED", "auto": True,
+         "what": "", "timestamp": "2026-01-02T10:06:00.000Z"},
+    ]
+
+
+def test_the_brief_leads_with_counts_then_what_blocks_the_user() -> None:
+    from capme.views.project_catalog import brief
+
+    entry = brief(_brief_rows())
+    assert entry["shape"] == "list"
+    items = entry["value"]["items"]
+    assert items[0]["text"] == (
+        "In this window: 1 turn in 1 session; 1 file changed; 1 check failing; 1 approval waiting for you."
+    )
+    assert items[0]["status"] == "fail"
+    texts = [i["text"] for i in items]
+    blocked = next(t for t in texts if t.startswith("BLOCKED"))
+    assert 'in "Fix build": shell git push --force' in blocked
+    assert texts.index(blocked) < texts.index("Check failing: pytest -q")  # approvals come before failing checks
+    assert 'Decision: declined FILE_DELETE rm -rf build' in texts
+    assert "Decision: approved COMMAND_EXEC pytest -q" in texts
+    assert not any("FILE_WRITE" in t for t in texts)  # routine approved writes are not a critical decision
+    assert '"Fix build" last asked "make the tests pass", ended END_TURN' in texts
+    assert next(i for i in items if i["text"] == blocked)["ref"] == {"kind": "LEDGER", "id": "s1"}
+
+
+def test_an_automatic_approval_is_not_a_blocker() -> None:
+    from capme.views.project_catalog import brief
+
+    rows = [r for r in _brief_rows() if r.get("id") != "s1:2:7"]
+    rows.append({"kind": "approval", "id": "s1:3:1", "project_id": P, "session_id": "s1", "outcome": "pending",
+                 "auto": True, "timestamp": "2026-01-02T10:07:00.000Z"})
+    assert not any(i["text"].startswith("BLOCKED") for i in brief(rows)["value"]["items"])
+
+
+def test_an_empty_window_has_no_brief_and_a_long_one_is_cut() -> None:
+    from capme.views.project_catalog import brief
+
+    assert brief([])["value"]["items"] == []
+    many = [{"kind": "ungated", "id": f"s:{i}:u", "project_id": P, "session_id": "s", "action": f"act {i}",
+             "timestamp": "2026-01-02T10:00:00.000Z"} for i in range(40)]
+    items = brief(many)["value"]["items"]
+    assert len(items) == 14 and items[-1]["text"].startswith("and ") and "more" in items[-1]["text"]
+
+
+def test_the_brief_section_is_first_in_the_default_layout_and_the_model_cannot_move_it() -> None:
+    from capme.views.arranger import Arrangement, apply_arrangement, default_arrangement
+    from capme.views.validate import load_template
+
+    template = load_template("catch_up")
+    assert template is not None
+    cat = build_project_catalog(P, "2026-01-01T00:00:00Z", "2026-01-03T00:00:00Z", _brief_rows())
+    data = {k: v for k, v in cat.items()}
+    shapes = {k: v["shape"] for k, v in data.items()}
+    order = default_arrangement(template, data, shapes).order
+    assert order[0] == "brief"
+    moved = Arrangement(template_id="catch_up", order=["cost", "failures", "needs_you", "brief", "changes", "activity"])
+    keys = [c["key"] for c in apply_arrangement(template, data, moved, shapes)["spec"]["root"]["children"]]
+    assert keys[0] == "brief" and keys.count("brief") == 1

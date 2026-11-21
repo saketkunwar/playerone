@@ -29,6 +29,7 @@ from capme.audit import session as audit
 from capme.audit.export import ExportError
 from capme.audit.verify import verify_bundle
 from capme.sources.store import LocalFileSourceStore
+from capme.views.narrative_env import REPORT_SESSION_PREFIX
 
 _HEX = re.compile(r"^[0-9a-f]{64}$")
 _NAME = re.compile(r"^[A-Za-z0-9._-]+\.zip$")
@@ -61,7 +62,18 @@ def build_audit_router(get_stack: Callable[[], Any], exports_dir: Path) -> APIRo
         row = await stack().l3.fetchone(
             "SELECT agent_session_id FROM turn_records WHERE presenter_message_id = ? LIMIT 1", (message_id,)
         )
-        return None if row is None else await store_of_session(str(row[0]))
+        if row is not None:
+            return await store_of_session(str(row[0]))
+        # A catch-up narrative belongs to a Project window, not to a session (design A28).
+        report = await stack().l3.fetchone("SELECT session_id FROM csp_history WHERE message_id = ?", (message_id,))
+        if report is None or not str(report[0]).startswith(REPORT_SESSION_PREFIX):
+            return None
+        try:
+            project = await stack().projects.get(UUID(str(report[0])[len(REPORT_SESSION_PREFIX):]))
+        except Exception:
+            return None
+        found: LocalFileSourceStore = stack().sources_for(project)
+        return found
 
     @router.get("/api/agent/sessions/{sid}/turns/{turn}")
     async def turn(sid: str, turn: int) -> dict[str, Any]:
@@ -69,6 +81,13 @@ def build_audit_router(get_stack: Callable[[], Any], exports_dir: Path) -> APIRo
         if detail is None:
             raise HTTPException(status_code=404, detail="unknown turn")
         return detail
+
+    @router.get("/api/agent/sessions/{sid}/checks/{check_run_id}")
+    async def check_run(sid: str, check_run_id: str) -> dict[str, Any]:
+        found = await audit.check_run_detail(stack().l3, await store_of_session(sid), sid, check_run_id)
+        if found is None:
+            raise HTTPException(status_code=404, detail="unknown check run")
+        return found
 
     @router.get("/api/agent/sessions/{sid}/audit")
     async def index(sid: str) -> dict[str, Any]:

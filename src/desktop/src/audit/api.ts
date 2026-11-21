@@ -45,6 +45,34 @@ export interface AuditAction {
   diff_entries: DiffEntry[];
 }
 
+export interface AuditPermission {
+  request_key: string;
+  state: string;
+  option_sent: string | null;
+  received_at: number | null;
+  answered_at: number | null;
+}
+
+export interface AuditUngated {
+  ungated_id: string;
+  source: string;
+  /** The stored detail, as text. */
+  detail: string;
+  ledger_entry_id: string;
+}
+
+export interface AuditCheckRun {
+  check_run_id: string;
+  name: string;
+  argv: string[];
+  result: string | null;
+  exit_code: number | null;
+  started_at: number | null;
+  ended_at: number | null;
+  /** The redacted tail of the output, or null when it was not kept. */
+  output: string | null;
+}
+
 export interface AuditTurn {
   turn_index: number;
   record_sha256: string;
@@ -53,6 +81,8 @@ export interface AuditTurn {
   diff_available: boolean;
   diff_entries: DiffEntry[];
   actions: AuditAction[];
+  permission_requests: AuditPermission[];
+  ungated: AuditUngated[];
 }
 
 export interface AuditSpan {
@@ -67,6 +97,8 @@ export interface AuditSpan {
 export interface AuditClaim {
   statement: string;
   cited_span_ids: string[];
+  /** The derivation the engine computed for the claim, or null when the stored CSP does not say. */
+  derivation: string | null;
 }
 
 export interface AuditCsp {
@@ -131,16 +163,46 @@ export function parseTurn(raw: unknown): AuditTurn {
         diff_entries: entries(a.diff_entries),
       };
     }),
+    permission_requests: asList(body.permission_requests).map((r) => ({
+      request_key: asStr(r.request_key),
+      state: asStr(r.state),
+      option_sent: nullableStr(r.option_sent),
+      received_at: typeof r.received_at === "number" ? r.received_at : null,
+      answered_at: typeof r.answered_at === "number" ? r.answered_at : null,
+    })),
+    ungated: asList(body.ungated).map((u) => ({
+      ungated_id: asStr(u.ungated_id),
+      source: asStr(u.source),
+      detail: typeof u.detail === "string" ? u.detail : JSON.stringify(u.detail ?? ""),
+      ledger_entry_id: asStr(u.ledger_entry_id),
+    })),
+  };
+}
+
+export function parseCheckRun(raw: unknown): AuditCheckRun {
+  const body = isRec(raw) ? raw : {};
+  const num = (v: unknown): number | null => (typeof v === "number" ? v : null);
+  return {
+    check_run_id: asStr(body.check_run_id),
+    name: asStr(body.name),
+    argv: Array.isArray(body.argv) ? body.argv.map(String) : [],
+    result: nullableStr(body.result),
+    exit_code: num(body.exit_code),
+    started_at: num(body.started_at),
+    ended_at: num(body.ended_at),
+    output: nullableStr(body.output),
   };
 }
 
 export function parseCsp(raw: unknown): AuditCsp {
   const body = isRec(raw) ? raw : {};
+  const stored = asList(body.audit_claims); // the stored CSP's own claims, in the same order as `claims`
   return {
     message_id: asStr(body.message_id),
-    claims: asList(body.claims).map((c) => ({
+    claims: asList(body.claims).map((c, i) => ({
       statement: asStr(c.statement),
       cited_span_ids: Array.isArray(c.cited_span_ids) ? c.cited_span_ids.map(String) : [],
+      derivation: nullableStr(stored[i]?.derivation),
     })),
     spans: asList(body.spans).map((s) => ({
       span_id: asStr(s.span_id),
@@ -156,6 +218,7 @@ export function parseCsp(raw: unknown): AuditCsp {
 export interface AuditApi {
   index(sessionId: string): Promise<AuditIndex>;
   turn(sessionId: string, turnIndex: number): Promise<AuditTurn>;
+  checkRun(sessionId: string, checkRunId: string): Promise<AuditCheckRun>;
   csp(messageId: string): Promise<AuditCsp>;
   /** The snapshot bytes of a span (UTF-8 text). */
   bytes(sourceId: string, start: number, end: number): Promise<string>;
@@ -178,6 +241,9 @@ export function makeAuditApi(fetchFn: AuditFetch, headers: Record<string, string
     },
     async turn(sid, n) {
       return parseTurn(await (await call("GET", `/api/agent/sessions/${enc(sid)}/turns/${String(n)}`)).json());
+    },
+    async checkRun(sid, id) {
+      return parseCheckRun(await (await call("GET", `/api/agent/sessions/${enc(sid)}/checks/${enc(id)}`)).json());
     },
     async csp(id) {
       return parseCsp(await (await call("GET", `/api/csp/${enc(id)}`)).json());

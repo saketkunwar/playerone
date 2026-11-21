@@ -11,6 +11,7 @@ Skipped when Playwright, a Chromium binary, openssl or the desktop build tooling
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import socket
 import sqlite3
@@ -49,8 +50,31 @@ class ArrangerProvider(FakeProvider):
     def __init__(self) -> None:
         super().__init__()
         self.arranger_calls: list[str] = []
+        self.narrative_calls: list[str] = []
+
+    def _narrative(self, content: str) -> str:
+        """Claims about two check lines of the digest, and one nobody can support (design A28)."""
+        def line(text: str) -> int:
+            return int(re.search(rf"L(\d+): .*{re.escape(text)}", content).group(1))  # type: ignore[union-attr]
+
+        return json.dumps({
+            "provenance_ledger": [
+                {"span_id": "s1", "line": line("check mypy src failed")},
+                {"span_id": "s2", "line": line("check pytest passed")},
+            ],
+            "audit_claims": [
+                {"statement": "The check mypy src failed.", "cited_span_ids": ["s1"],
+                 "fact_assertion": {"kind": "CHECK_FAILED", "subject": "mypy src"}},
+                {"statement": "The check pytest passed.", "cited_span_ids": ["s2"],
+                 "fact_assertion": {"kind": "CHECK_PASSED", "subject": "pytest"}},
+                {"statement": "The release went to production.", "cited_span_ids": ["s2"]},
+            ],
+        })
 
     async def complete_text(self, req: LLMRequest) -> str:
+        if req.system.startswith("You write the catch-up"):
+            self.narrative_calls.append(req.messages[0].content)
+            return self._narrative(req.messages[0].content)
         if req.system != SYSTEM_PROMPT:
             return "plain"
         prompt = req.messages[0].content
@@ -200,7 +224,7 @@ def _seed(server: Server, project_id: str) -> str:
                     "INSERT INTO work_diffs (agent_session_id, turn_index, available, entries_json) VALUES (?,?,?,?)",
                     (sid, 2, 1, json.dumps({"entries": [{"path": "src/app.py", "change_type": "MODIFIED"}],
                                             "decisions": []})))
-                for rid, name, off, code in (("c1", "pytest", 10, 1), ("c2", "pytest", 80, 0), ("c3", "mypy", 90, 1)):
+                for rid, name, off, code in (("c1", "pytest", 10, 1), ("c2", "pytest", 80, 0), ("c3", "mypy src", 90, 1)):
                     con.execute(
                         "INSERT INTO check_runs (check_run_id, agent_session_id, project_id, name, argv_json,"
                         " started_at, ended_at, result, exit_code) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -213,8 +237,8 @@ def _seed(server: Server, project_id: str) -> str:
                     "INSERT INTO permission_requests (request_key, agent_session_id, turn_index, state, received_at,"
                     " answered_at) VALUES (?,?,?,?,?,?)", (f"{sid}:1:1", sid, 1, "ALLOWED", t + 15, t + 18))
                 con.execute(
-                    "INSERT INTO permission_requests (request_key, agent_session_id, turn_index, state, received_at)"
-                    " VALUES (?,?,?,?,?)", (f"{sid}:2:1", sid, 2, "AWAITING", t + 65))
+                    "INSERT INTO permission_requests (request_key, agent_session_id, turn_index, state, received_at,"
+                    " proposal_id) VALUES (?,?,?,?,?,?)", (f"{sid}:2:1", sid, 2, "AWAITING", t + 65, "prop-pending"))
                 con.commit()
                 return sid
             finally:
@@ -262,7 +286,7 @@ def test_catch_up_report_page(browser: Browser, server: Server) -> None:
         expect(page.get_by_test_id("default-layout-label")).to_have_count(0)
         expect(page.get_by_test_id("narrative-label")).to_have_text("Written by the model, not verified")
         expect(report).to_contain_text(NARRATIVE)
-        expect(report).to_contain_text("Check failing: mypy")
+        expect(report).to_contain_text("Check failing: mypy src")
         expect(report).to_contain_text("Approval pending")
         expect(report).to_contain_text("src/app.py")
         expect(report).to_contain_text("delete build dir")
@@ -272,13 +296,48 @@ def test_catch_up_report_page(browser: Browser, server: Server) -> None:
         assert "delete build dir" not in server.provider.arranger_calls[0]  # no record text is sent
         _shot(page, "03_report_arranged")
 
-        # --- a link goes through the audit navigation to the agent session
+        # --- the brief is the first section: counts, then what blocks the user
+        assert keys.index("brief") < keys.index("needs_you") and keys.index("brief") < keys.index("narrative")
+        brief = report.locator('[data-view-key="brief_items"]')
+        expect(brief).to_contain_text("In this window: 2 turns in 1 session")
+        expect(brief).to_contain_text("1 approval waiting for you")
+        expect(brief).to_contain_text('BLOCKED: waiting for your approval in "Seeded session"')
+        expect(brief).to_contain_text("Check failing: mypy src")
+        _shot(page, "03a_brief")
+
+        # --- the narrative: two claims verified against the records, one removed, no model check (no tev1 here)
+        verified = report.locator('[data-view-key="narrative_verified"]')
+        expect(verified).to_contain_text("The check mypy src failed.")
+        expect(verified).to_contain_text("The check pytest passed.")
+        expect(report).not_to_contain_text("The release went to production.")
+        expect(report).to_contain_text("Checked against stored records. 2 kept, 1 statement removed.")
+        expect(report).to_contain_text("The model check was unavailable")
+        assert len(server.provider.narrative_calls) == 1
+        _shot(page, "03b_narrative")
+
+        # --- a claim opens in a NEW TAB, through the audit routes, on the bytes of the line it cites
+        with ctx.expect_page() as opened:
+            verified.get_by_role("button", name="Open claim").first.click()
+        tab = opened.value
+        expect(tab.get_by_test_id("claim-page")).to_be_visible(timeout=15000)
+        expect(tab.get_by_test_id("span-bytes")).to_contain_text("check mypy src failed", timeout=15000)
+        assert "view=csp" in tab.url
+        _shot(tab, "03c_claim_evidence")
+        tab.close()
+        expect(page.get_by_test_id("report")).to_be_visible()  # the report tab is where it was
+
+        # --- a link opens its turn on the audit page; browser Back returns to the report, Forward to the audit page
         report.get_by_role("button", name="Open turn").first.click()
-        expect(page.get_by_test_id("app-shell")).to_have_attribute("data-page", "session", timeout=10000)
-        expect(page.get_by_test_id("session-view")).to_be_visible(timeout=10000)
-        _shot(page, "04_link_opens_session")
-        page.locator('[data-nav="home"]').click()
-        page.locator('[data-action="report"]').click()
+        expect(page.get_by_test_id("app-shell")).to_have_attribute("data-page", "audit", timeout=10000)
+        expect(page.get_by_test_id("audit-target")).to_contain_text("Opened from a link: turn", timeout=10000)
+        expect(page.get_by_test_id("turn-audit")).to_be_visible(timeout=10000)
+        _shot(page, "04_link_opens_audit")
+        page.go_back()
+        expect(page.get_by_test_id("report-page")).to_be_visible(timeout=10000)
+        page.go_forward()
+        expect(page.get_by_test_id("app-shell")).to_have_attribute("data-page", "audit", timeout=10000)
+        page.locator('[data-action="audit-back"]').click()  # the page's own Back button steps back in the history too
+        expect(page.get_by_test_id("report-page")).to_be_visible(timeout=10000)
 
         # --- stored list, reopen (no model call), mark as seen
         stored = page.get_by_test_id("stored-reports").locator("li")

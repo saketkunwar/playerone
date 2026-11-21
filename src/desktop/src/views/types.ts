@@ -1,7 +1,7 @@
 // View_Spec, View_Data and View_Document types (design A26), mirroring the backend pydantic models.
 export type ViewStatus = "ok" | "warn" | "fail" | "stale" | "none";
 export type ViewDensity = "compact" | "full";
-export type ViewRefKind = "TURN" | "SPAN" | "WORK_DIFF" | "CHECK_RUN" | "LEDGER";
+export type ViewRefKind = "TURN" | "SPAN" | "WORK_DIFF" | "CHECK_RUN" | "LEDGER" | "CSP";
 
 export interface ViewRef {
   kind: ViewRefKind;
@@ -92,7 +92,7 @@ export interface ViewSettings {
   tz: string;
 }
 
-export type ViewActionKind = "OPEN_TURN" | "OPEN_SPAN" | "OPEN_DIFF" | "RUN_CHECK";
+export type ViewActionKind = "OPEN_TURN" | "OPEN_SPAN" | "OPEN_DIFF" | "RUN_CHECK" | "OPEN_LEDGER" | "OPEN_CLAIM";
 
 export interface ViewAction {
   kind: ViewActionKind;

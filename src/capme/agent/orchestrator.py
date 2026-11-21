@@ -272,6 +272,8 @@ class AgentOrchestrator:
         self.turn_hook: Callable[[Any, TurnGuard, str], Awaitable[None]] | None = None
         #: Awaited once the turn's record is stored: ``(runtime, turn_index)``.
         self.stored_hook: Callable[[Any, int], Awaitable[None]] | None = None
+        #: Starts the Project's Check_Commands in the background; it must return at once (Req 28.2).
+        self.check_after_turn: Callable[[Any, TurnGuard, str], None] | None = None
 
     # ------------------------------------------------------------------ notices
 
@@ -464,25 +466,18 @@ class AgentOrchestrator:
             guard: TurnGuard | None = runtime.guard
             if guard is not None:
                 guard.requests[request_id] = (call_id, action)
+            await self._log_received(runtime, session_id, request_id, call_id)
 
             key = trust_key({"toolCall": tool_call, "_meta": payload.get("_meta")})
             if key is not None and key in (getattr(project, "trusted_tools", None) or ()) and is_read_only(key):
                 # Req 3.2: no HITL_Proposal; the table is checked again here, not only at save.
-                await self.gateway.answer_permission(
-                    session_id,
-                    request_id,
-                    Selected(option_kind="allow_once"),
-                    proposal_id=None,
-                    surface="trusted_tools",
-                )
+                await self._answer_auto(session_id, request_id, "trusted_tools")
                 return
 
             if self._is_project_read(project, request, root):
                 # Looking at the project (list a folder, read a file, search) changes nothing and is not a decision.
                 log.info("permission request %s of %s: read inside the project, allowed", request_id, session_id)
-                await self.gateway.answer_permission(
-                    session_id, request_id, Selected(option_kind="allow_once"), proposal_id=None, surface="project_read"
-                )
+                await self._answer_auto(session_id, request_id, "project_read")
                 return
 
             if self.bridge is None:
@@ -561,9 +556,41 @@ class AgentOrchestrator:
                 merged[target] = known[source]
         return merged
 
+    async def _log_received(self, runtime: Any, session_id: str, request_id: Any, call_id: str | None) -> None:
+        """Store the RECEIVED row of a request (Req 28.1). A failure is logged and the request goes on."""
+        requests = getattr(self.bridge, "requests", None)
+        if requests is None:
+            return
+        record = getattr(getattr(runtime, "turn", None), "record", None)
+        index = getattr(record, "turn_index", 0)
+        try:
+            await requests.received(session_id, request_id, int(index) if isinstance(index, int) else 0, call_id)
+        except Exception:
+            log.exception("could not log permission request %r of %s", request_id, session_id)
+
+    async def _answer_auto(self, session_id: str, request_id: Any, surface: str) -> None:
+        """Answer ``allow_once`` for a request CAPME allows by itself, after its row says ALLOWED.
+
+        The row is written first, as for every other answer (Req 28.1). If that write fails, the
+        exception reaches ``handle_permission_request``, which rejects the request (Req 19.5).
+        """
+        requests = getattr(self.bridge, "requests", None)
+        if requests is not None:
+            await requests.answered(session_id, request_id, "ALLOWED", "allow_once")
+        await self.gateway.answer_permission(
+            session_id, request_id, Selected(option_kind="allow_once"), proposal_id=None, surface=surface
+        )
+        if requests is not None:
+            requests.finish(session_id, request_id)
+
     async def _reject(self, session_id: str, request_id: Any) -> None:
         if self.bridge is not None and await self.bridge.reject(session_id, request_id):
             return
+        requests = getattr(self.bridge, "requests", None)
+        if requests is not None:
+            with contextlib.suppress(Exception):
+                await requests.answered(session_id, request_id, "REJECTED", "reject_once", overwrite=True)
+            requests.finish(session_id, request_id)
         with contextlib.suppress(Exception):
             await self.gateway.answer_permission(
                 session_id, request_id, Selected(option_kind="reject_once"), surface="permission_bridge"
@@ -631,6 +658,11 @@ class AgentOrchestrator:
                 await self.turn_hook(runtime, guard, stop)
             except Exception:
                 log.exception("turn hook failed for %s", runtime.record.agent_session_id)
+        if self.check_after_turn is not None:
+            try:
+                self.check_after_turn(runtime, guard, stop)
+            except Exception:
+                log.exception("could not start the checks of %s", runtime.record.agent_session_id)
         if stop not in ("BACKEND_CRASHED", "BACKEND_ERROR"):
             notice = ung.turn_end_notice(
                 autonomy=_autonomy(guard.project),

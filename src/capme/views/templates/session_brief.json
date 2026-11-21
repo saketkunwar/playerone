@@ -1,0 +1,14 @@
+{
+  "schema_version": "1",
+  "template_id": "session_brief",
+  "root": {
+    "kind": "stack",
+    "key": "root",
+    "props": {"gap": 8},
+    "children": [
+      {"kind": "item_list", "key": "last", "title": "Where it stands", "bind": "session.brief_last"},
+      {"kind": "item_list", "key": "open", "title": "What is open", "bind": "session.brief_open"},
+      {"kind": "file_list", "key": "files", "title": "Changed in the last turn", "bind": "session.brief_files"}
+    ]
+  }
+}

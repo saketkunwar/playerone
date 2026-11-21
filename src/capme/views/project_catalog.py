@@ -101,6 +101,11 @@ def _latest_by_command(runs: Sequence[Mapping[str, Any]]) -> dict[str, Mapping[s
     return latest
 
 
+def _session_name(row: Mapping[str, Any]) -> str:
+    """The session's title when the record has one, else its id."""
+    return str(row.get("session_title") or row.get("session_id", ""))
+
+
 def summary_tiles(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     failing = [r for r in _latest_by_command(_of(rows, "check_run")).values() if _status(r) in _FAIL]
     ungated = len(_of(rows, "ungated"))
@@ -128,7 +133,7 @@ def turns_by_session(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     for r in turns:
         when = record_time(r)
         table.append({
-            "cells": {"session": str(r.get("session_id", "")), "turn": str(r.get("id", "")),
+            "cells": {"session": _session_name(r), "turn": str(r.get("id", "")),
                       "ended_at": format_instant(when) if when else ""},
             "ref": _ref("TURN", r),
         })
@@ -146,7 +151,7 @@ def files_by_session(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     for row in _of(rows, "work_diff"):
         last[(str(row.get("session_id", "")), str(row.get("path", "")))] = row
     files = [
-        {"path": f"{session}/{path}" if session else path,
+        {"path": f"{_session_name(row)}/{path}" if session else path,
          "change": str(row.get("change", "MODIFIED")), "ref": _ref("WORK_DIFF", row)}
         for (session, path), row in sorted(last.items())
     ]
@@ -156,10 +161,16 @@ def files_by_session(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 
 def check_results(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     per_day: dict[str, int] = {}
+    last_fail: dict[str, Mapping[str, Any]] = {}
     for run in _of(rows, "check_run"):
         day = _day(run)
         per_day[day] = per_day.get(day, 0) + (1 if _status(run) in _FAIL else 0)
-    points = [{"x": d, "y": n} for d, n in sorted(per_day.items())]
+        if _status(run) in _FAIL:
+            last_fail[day] = run  # rows are in time order: the last failing run of the day
+    points = [
+        {"x": d, "y": n, **({"ref": _ref("CHECK_RUN", last_fail[d])} if d in last_fail else {})}
+        for d, n in sorted(per_day.items())
+    ]
     points, truncated = _cut(points, MAX_POINTS)
     return _entry("series", {"x_kind": "time", "unit": "failing runs", "points": points}, truncated)
 
@@ -233,7 +244,8 @@ def _list_entry(items: list[dict[str, Any]]) -> dict[str, Any]:
 
 def crashes(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     return _list_entry([
-        {"text": f"Session {r.get('session_id', '')} {r.get('reason', r.get('kind'))}", "status": "fail"}
+        {"text": f"Session \"{_session_name(r)}\" {r.get('reason', r.get('kind'))}", "status": "fail",
+         "ref": {"kind": "LEDGER", "id": str(r.get("session_id", r.get("id", "")))}}
         for r in _of(rows, *_CRASH_KINDS)
     ])
 
@@ -248,15 +260,18 @@ def ungated(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 def approvals(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     waits: dict[str, list[float]] = {}
     counts: dict[str, int] = {}
+    auto: dict[str, int] = {}
     for row in _of(rows, "approval"):
         outcome = str(row.get("outcome", "UNKNOWN")).upper()
         counts[outcome] = counts.get(outcome, 0) + 1
+        if row.get("auto") is True:
+            auto[outcome] = auto.get(outcome, 0) + 1
         wait = row.get("wait_seconds")
         if isinstance(wait, (int, float)) and not isinstance(wait, bool):
             waits.setdefault(outcome, []).append(float(wait))
     table = [
         {"cells": {
-            "outcome": outcome, "count": counts[outcome],
+            "outcome": outcome, "count": counts[outcome], "automatic": auto.get(outcome, 0),
             "median_wait_s": round(statistics.median(waits[outcome]), 3) if outcome in waits else None,
             "longest_wait_s": max(waits[outcome]) if outcome in waits else None,
         }}
@@ -265,6 +280,7 @@ def approvals(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     columns = [
         {"key": "outcome", "label": "Outcome", "type": "text"},
         {"key": "count", "label": "Count", "type": "number"},
+        {"key": "automatic", "label": "Answered by CAPME itself", "type": "number"},
         {"key": "median_wait_s", "label": "Median wait (s)", "type": "number"},
         {"key": "longest_wait_s", "label": "Longest wait (s)", "type": "number"},
     ]
@@ -273,11 +289,13 @@ def approvals(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 
 
 def usage_per_day(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    totals: dict[str, int] = {}
+    totals: dict[str, int | float] = {}
+    last_turn: dict[str, Mapping[str, Any]] = {}
     for row in _of(rows, "usage"):
         day = _day(row)
         totals[day] = totals.get(day, 0) + _num(row, "credits")
-    points = [{"x": d, "y": v} for d, v in sorted(totals.items())]
+        last_turn[day] = row
+    points = [{"x": d, "y": v, "ref": _ref("TURN", last_turn[d])} for d, v in sorted(totals.items())]
     points, truncated = _cut(points, MAX_POINTS)
     return _entry("series", {"x_kind": "time", "unit": "credits", "points": points}, truncated)
 
@@ -312,6 +330,190 @@ def open_items(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             items.append({"text": f"Session {row.get('session_id', '')} needs you", "status": "warn"})
     return _list_entry(items)
 
+_DECISION_SENTENCE = "{outcome} {kind} {summary}"
+
+
+def _exit_text(code: Any) -> str:
+    return "exit code unreported" if code is None else f"exit {code}"
+
+
+def _turn_text(detail: Mapping[str, Any], files: Sequence[str]) -> str:
+    """One turn as plain sentences from its stored record: asked, ended, changed, ran, decided, said."""
+    parts: list[str] = []
+    if detail.get("prompt"):
+        parts.append(f"You asked: \"{detail['prompt']}\"")
+    stop = str(detail.get("stop_reason") or "")
+    parts.append(f"The turn ended: {stop}" if stop else "The turn has no recorded end")
+    if files:
+        shown = ", ".join(files[:3]) + (f" and {len(files) - 3} more" if len(files) > 3 else "")
+        parts.append(f"Changed {len(files)} file{'s' if len(files) != 1 else ''}: {shown}")
+    commands = [c for c in detail.get("commands") or [] if isinstance(c, Mapping)]
+    if commands:
+        parts.append("Ran " + "; ".join(f"{c.get('command', '')} ({_exit_text(c.get('exit_code'))})" for c in commands[:3]))
+    asks = [a for a in detail.get("requests") or [] if isinstance(a, Mapping)]
+    if asks:
+        parts.append("Asked permission for " + "; ".join(
+            " ".join(x for x in (str(a.get("capability", "")), str(a.get("resource") or a.get("title", ""))) if x)
+            for a in asks[:3]))
+    decisions = [d for d in detail.get("decisions") or [] if isinstance(d, Mapping)]
+    if decisions:
+        parts.append("Decisions: " + "; ".join(
+            _DECISION_SENTENCE.format(outcome=d.get("outcome", ""), kind=d.get("action_kind", ""),
+                                      summary=d.get("summary", "")).strip() for d in decisions[:3]))
+    if detail.get("message"):
+        parts.append(f"Agent says (unverified): \"{detail['message']}\"")
+    elif detail.get("headline"):
+        parts.append(f"Presenter headline: \"{detail['headline']}\"")
+    elif str(detail.get("backend", "")).upper() == "DIRECT":
+        parts.append("No message was recorded for this turn")
+    return ". ".join(parts) + "."
+
+
+def activity_log(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """What happened, oldest first: each turn with what was asked, done and decided, plus checks and alerts."""
+    details = {str(r.get("id")): r for r in _of(rows, "turn_detail")}
+    files_of: dict[str, list[str]] = {}
+    for r in _of(rows, "work_diff"):
+        turn_id = ":".join(str(r.get("id", "")).split(":", 2)[:2])
+        files_of.setdefault(turn_id, []).append(str(r.get("path", "")))
+    items: list[dict[str, Any]] = []
+    for r in rows:
+        kind = r.get("kind")
+        when = record_time(r)
+        if when is None:
+            continue
+        at = format_instant(when)
+        item: dict[str, Any] | None = None
+        if kind == "turn_detail":
+            item = {"at": at, "kind": "TURN", "ref": _ref("TURN", r),
+                    "text": f"[{_session_name(r)}] " + _turn_text(r, sorted(set(files_of.get(str(r.get('id')), []))))}
+        elif kind == "turn" and str(r.get("id")) not in details:
+            item = {"at": at, "kind": "TURN", "ref": _ref("TURN", r),
+                    "text": f"[{_session_name(r)}] A turn ended. Its details were not read."}
+        elif kind == "check_run":
+            item = {"at": at, "kind": "CHECK", "ref": _ref("CHECK_RUN", r),
+                    "text": f"Check {'passed' if _status(r) in _PASS else 'failed'}: {r.get('command', '')}"}
+        elif kind == "ungated":
+            item = {"at": at, "kind": "UNGATED", "ref": _ref("LEDGER", r),
+                    "text": f"Action without approval: {r.get('action', '')}"}
+        elif kind in _CRASH_KINDS:
+            item = {"at": at, "kind": "CRASH", "ref": {"kind": "LEDGER", "id": str(r.get("session_id", r.get("id", "")))},
+                    "text": f"Session \"{_session_name(r)}\" {r.get('reason', 'failed')}"}
+        elif kind == "budget_warning":
+            item = {"at": at, "kind": "BUDGET", "text": str(r.get("message", "Budget warning"))}
+        if item is not None:
+            items.append(item)
+    truncated = len(items) > MAX_ROWS
+    return _entry("timeline", {"items": items[-MAX_ROWS:]}, truncated)  # keep the newest when there are too many
+
+
+def session_cards(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """One row per session that was active in the window."""
+    turns: dict[str, int] = {}
+    for r in _of(rows, "turn"):
+        turns[str(r.get("session_id", ""))] = turns.get(str(r.get("session_id", "")), 0) + 1
+    files: dict[str, set[str]] = {}
+    for r in _of(rows, "work_diff"):
+        files.setdefault(str(r.get("session_id", "")), set()).add(str(r.get("path", "")))
+    table = []
+    for r in _of(rows, "session"):
+        sid = str(r.get("session_id", ""))
+        last = r.get("last_turn")
+        ref = ({"kind": "TURN", "id": f"{sid}:{last}"} if isinstance(last, int) and last > 0
+               else {"kind": "LEDGER", "id": sid})
+        when = record_time(r)
+        table.append({
+            "cells": {"session": _session_name(r), "status": str(r.get("status", "")).lower(),
+                      "turns": turns.get(sid, 0), "files": len(files.get(sid, ())),
+                      "last_activity": format_instant(when) if when else ""},
+            "ref": ref,
+        })
+    columns = [
+        {"key": "session", "label": "Session", "type": "text"},
+        {"key": "status", "label": "Status", "type": "text"},
+        {"key": "turns", "label": "Turns", "type": "number"},
+        {"key": "files", "label": "Files changed", "type": "number"},
+        {"key": "last_activity", "label": "Last activity", "type": "time"},
+    ]
+    table, truncated = _cut(table, MAX_ROWS)
+    return _entry("table", {"columns": columns, "rows": table}, truncated)
+
+
+_BRIEF_MAX = 14
+
+
+def _plural(n: int, one: str, many: str | None = None) -> str:
+    return f"{n} {one if n == 1 else (many or one + 's')}"
+
+
+def brief(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The top of the report: what happened in a few lines, and what needs the user first (design A28).
+
+    Order: one line of counts; blockers (approvals waiting, checks failing, crashed sessions); what each
+    session did last; decisions (approved, declined, ran without approval, budget). Pure and deterministic.
+    An empty window gives no items, so the report says that nothing happened.
+    """
+    if not rows:
+        return _list_entry([])
+    turns = _of(rows, "turn")
+    sessions = {str(r.get("session_id")) for r in turns}
+    files = {(str(r.get("session_id", "")), str(r.get("path", ""))) for r in _of(rows, "work_diff")}
+    failing = [r for r in _latest_by_command(_of(rows, "check_run")).values() if _status(r) in _FAIL]
+    waiting = [r for r in _of(rows, "approval") if r.get("auto") is not True and str(r.get("outcome", "")).lower() in _PENDING]
+    crashed = _of(rows, *_CRASH_KINDS)
+    ungated_rows = _of(rows, "ungated")
+    items: list[dict[str, Any]] = []
+
+    parts = [_plural(len(turns), "turn") + f" in {_plural(len(sessions), 'session')}", _plural(len(files), "file") + " changed"]
+    if failing:
+        parts.append(_plural(len(failing), "check") + " failing")
+    if waiting:
+        parts.append(_plural(len(waiting), "approval") + " waiting for you")
+    if crashed:
+        parts.append(_plural(len(crashed), "session") + " failed")
+    blocked = bool(waiting or failing or crashed)
+    items.append({"text": "In this window: " + "; ".join(parts) + ".", "status": "fail" if blocked else "ok"})
+
+    for r in waiting:
+        what = str(r.get("what") or "") or "a request"
+        sid = str(r.get("session_id", ""))
+        items.append({
+            "text": f"BLOCKED: waiting for your approval in \"{_session_name(r)}\": {what}. Approve or decline it in the session.",
+            "status": "fail", "ref": {"kind": "LEDGER", "id": sid},
+        })
+    for r in sorted(failing, key=lambda x: str(x.get("command", ""))):
+        items.append({"text": f"Check failing: {r.get('command', '')}", "status": "fail", "ref": _ref("CHECK_RUN", r)})
+    for r in crashed:
+        items.append({"text": f"Session \"{_session_name(r)}\" {r.get('reason', 'failed')}", "status": "fail",
+                      "ref": {"kind": "LEDGER", "id": str(r.get("session_id", r.get("id", "")))}})
+
+    last: dict[str, Mapping[str, Any]] = {}
+    for r in _of(rows, "turn_detail"):  # rows are in time order, so the last one per session wins
+        last[str(r.get("session_id", ""))] = r
+    for sid in sorted(last):
+        r = last[sid]
+        asked = f'last asked "{r["prompt"]}"' if r.get("prompt") else "ran a turn"
+        stop = str(r.get("stop_reason") or "")
+        items.append({"text": f'"{_session_name(r)}" {asked}' + (f", ended {stop}" if stop else ""),
+                      "status": "ok" if stop == "END_TURN" else "warn", "ref": _ref("TURN", r)})
+
+    for r in _of(rows, "turn_detail"):
+        for d in [d for d in r.get("decisions") or [] if isinstance(d, Mapping)]:
+            outcome = str(d.get("outcome", ""))
+            what = f"{d.get('action_kind', '')} {d.get('summary', '')}".strip()
+            if outcome in ("declined", "deferred") or str(d.get("action_kind", "")).upper() in ("COMMAND_EXEC", "FILE_DELETE", "FILE_MOVE", "NETWORK"):
+                items.append({"text": f"Decision: {outcome} {what}", "status": "warn" if outcome != "approved" else "none",
+                              "ref": _ref("TURN", r)})
+    for r in ungated_rows:
+        items.append({"text": f"Ran without approval: {r.get('action', '')}", "status": "warn", "ref": _ref("LEDGER", r)})
+    for r in _of(rows, "budget_warning"):
+        items.append({"text": str(r.get("message", "Budget warning")), "status": "warn"})
+
+    if len(items) > _BRIEF_MAX:
+        hidden = len(items) - _BRIEF_MAX + 1
+        items = [*items[: _BRIEF_MAX - 1], {"text": f"and {hidden} more. The sections below list everything.", "status": "none"}]
+    return _list_entry(items)
+
 
 ENTRIES: dict[str, Callable[[Sequence[Mapping[str, Any]]], dict[str, Any]]] = {
     "project.summary_tiles": summary_tiles,
@@ -325,6 +527,9 @@ ENTRIES: dict[str, Callable[[Sequence[Mapping[str, Any]]], dict[str, Any]]] = {
     "project.usage_per_day": usage_per_day,
     "project.budget_warnings": budget_warnings,
     "project.open_items": open_items,
+    "project.activity_log": activity_log,
+    "project.session_cards": session_cards,
+    "project.brief": brief,
 }
 
 
@@ -334,6 +539,6 @@ def build_project_catalog(
     window_end: Any,
     records: Iterable[Mapping[str, Any]] | None = None,
 ) -> dict[str, dict[str, Any]]:
-    """Compute the eleven project entries from the records inside the window."""
+    """Compute the project entries from the records inside the window."""
     rows = records_in_window(records, project_id, window_start, window_end)
     return {name: fn(rows) for name, fn in ENTRIES.items()}

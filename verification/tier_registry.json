@@ -2,7 +2,7 @@
   "version": 2,
   "specs": {
     "capme-agent-frontend": {
-      "tasks_md_sha256": "b82744a9eaada5ead30a122f39c21bb5b47b03d5d5a2f92ce670fd62871949ad",
+      "tasks_md_sha256": "eafb31de0cf0c25a6f0362e5dd3322210a48bc11abe45bb8a14724a0cf1174e5",
       "tasks": [
         {
           "task_id": "1",
@@ -1888,6 +1888,173 @@
           "requirement_ids": [
             "21.3",
             "24.6"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "37.1",
+          "title": "Connect screen",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "16.5",
+            "16.6",
+            "16.8"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "37.2",
+          "title": "Screen-by-screen upgrade of the remaining screens (design agreed with the user first)",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "14.4",
+            "14.5",
+            "16.1"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "38.1",
+          "title": "Name the failure and reproduce it",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "28.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "38.2",
+          "title": "Harden the generation path",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "28.4",
+            "28.10"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "38.3",
+          "title": "Spec amendment: Requirement 28 and design A28",
+          "tier": 0,
+          "tags": [],
+          "requirement_ids": [
+            "28.1"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "38.4",
+          "title": "Record permission requests",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "28.1"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "38.5",
+          "title": "Record check runs and run them after a turn",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "28.2"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "38.6",
+          "title": "Record budget warnings",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "28.3"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "38.7",
+          "title": "Deterministic briefing",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "28.4"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "38.8",
+          "title": "Drill-down",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "28.12"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "38.9",
+          "title": "Verified narrative engine",
+          "tier": 2,
+          "tags": [],
+          "requirement_ids": [
+            "28.5",
+            "28.6",
+            "28.7",
+            "28.8",
+            "28.9",
+            "28.10",
+            "28.11",
+            "28.14",
+            "28.15"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "38.10",
+          "title": "Narrative in the report page",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "28.7",
+            "28.8",
+            "28.9",
+            "28.12"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "38.11",
+          "title": "Session brief, backend",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "28.13"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "38.12",
+          "title": "Session brief in the session view",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "28.13"
+          ],
+          "stubs": []
+        },
+        {
+          "task_id": "38.13",
+          "title": "End to end and wiring",
+          "tier": 1,
+          "tags": [],
+          "requirement_ids": [
+            "28.12",
+            "28.13"
           ],
           "stubs": []
         }

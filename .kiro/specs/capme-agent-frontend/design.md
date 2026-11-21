@@ -1107,6 +1107,34 @@ It is accepted only if it parses, every key exists in the template, every choice
 
 **Mermaid (`views/mermaid.tsx`).** Fenced `mermaid` blocks in agent text (Agent_View timeline, and `text` nodes with `author: "AGENT"`) render through a lazily loaded, pinned `mermaid` with `securityLevel: 'strict'` and `htmlLabels: false`, under the label "Diagram drawn by the agent". A parse or render error shows the block as code.
 
+### A28. Verified narrative, evidence drill-down and Session_Brief
+
+**Implements:** Req 28.1–28.15; builds on A5, A6, A8, A11, A16, A26, A27.
+
+**Records written (28.1 to 28.3).**
+- `permission_requests`: `PermissionBridge` inserts a RECEIVED row at the top of `handle_permission_request` (so `trusted_tools` and project reads are covered; their rows have `proposal_id` NULL), sets `proposal_id` when the proposal is bound, and writes the terminal state with `answered_at` in the write that precedes the answer, inside the existing `try` of `_answer`, so a failed write rejects, pauses and sends `AGENT_RECORD_WRITE_FAILED` (Req 19.5). `_answer` takes the target state (ALLOWED, REJECTED, EXPIRED, CANCELLED) so expiry, decline, deny and cancel differ. Times are epoch milliseconds from the wall clock. `request_key = <sid>:<turn_index>:<str(rpc id)>`, the key `permission_waits` already uses.
+- `check_runs`: `record_check_run` inserts at start (`ended_at` NULL) and updates at end. A runner is started from `AgentOrchestrator.end_turn` as its own task, splits each `check_commands` string with `shlex`, calls `run_check` (which refuses uncapped runs unless `allow_uncapped_checks`), and maps PASSED and FAILED to `result = 'EXITED'`; TIMEOUT, OUT_OF_MEMORY and REFUSED are stored as they are. A failure of the runner is logged and never fails a turn.
+- `budget_warnings`: `BudgetGuard` takes an optional `warning_sink(project_id, local_date, budget_key)` that it calls only when its own `budget_warned` insert is new. The stack schedules `INSERT OR IGNORE INTO budget_warnings`. The table has no time column, so the report dates the warning by its local day.
+
+**Deterministic briefing (28.4).** `load_project_records` reads, per turn and with bounded queries: the header line (`line_no = 1`) for the prompt, the last line for the stop reason and usage, and a tail scan for the agent's final message (the `MESSAGE_CHUNK` text after the last `TOOL_CALL`, `TOOL_CALL_UPDATE` or `PERMISSION_REQUEST` event, at most 2000 characters). It never reads `agent_events`, which is not redacted, ignores `raw` lines, and never calls `load_turn_facts` across a Project. `compute_facts` accepts both the camelCase keys that Kiro records hold (`toolCallId`, `rawInput`, `rawOutput`) and the snake_case keys of its tests. New catalog entries `project.activity_log` (`timeline`) and `project.session_cards` (`table`) carry a ref on every row. Auto-answered approvals are counted, not listed. PLAN and THOUGHT events are shown only if present, because their real shapes are not verified. A Direct_Backend turn has no message text in its record; the briefing shows its prompt, stop reason and tokens and says that no message was recorded.
+
+**Evidence_Digest and the narrative request (28.5).** `views/narrative.py` renders each record of the window as one line of at most 1 KiB (`turn <sid>:<n> asked "..." stop END_TURN files a.py, b.py`), registers the lines as one TEXT source titled `report/<project>/<window hash>`, and asks the Presenter's provider (`complete_text`, 30 s timeout, one retry that carries the failure reason, `exhausted(project, "presenter")` first) for one CSP. The prompt asks for at most 8 claims, one proposition each, each with a `fact_assertion` and at most 2 cited spans, and treats all record text and the optional `question` as data. The CSP passes `validate_csp`; a claim for which `split_propositions` would drop a fragment is rejected. `store_released_csp` writes it to `csp_history` so A16 applies to it.
+
+**Verification order (28.6 to 28.9).** For each claim, in this order:
+1. `evaluate_assertion` against the window's records (the `FactKind` set of A11 is enough: files, commands, checks, approvals). MATCH plus the literal check (every number, path and identifier of the statement occurs verbatim in a cited span) gives Record_Verified, with no classifier call.
+2. CONTRADICT goes through `mark_claim_conflict` and nowhere else; the claim is shown as contradicted.
+3. Otherwise `derive()` runs, only while the Jev_Classifier is ready; DIRECT_EXTRACTION or MULTI_HOP_INFERENCE with a kept span gives Text_Supported.
+4. Anything else is dropped and counted.
+The tev1 check is secondary because no span-entailment accuracy has been measured and nothing is calibrated; its latency is NOT YET MEASURED. Claims run one after another, and a claim has at most 3 × 2 questions.
+
+**Storage and shape (28.11).** The report data holds `narrative.verified`, `narrative.model_checked` and `narrative.contradicted` (`list` entries whose items carry a `CSP` ref `<message_id>#<claim index>`) and `narrative.summary` (`text`, author CAPME: "Checked against stored records. 2 statements removed."). The `catch_up` template gets a first section `narrative` that binds them, so no View_Data shape changes. `ViewRef.kind` gains `CSP`. When there is no narrative the section is hidden and the summary says why. Reopening a report reads these rows only.
+
+**Drill-down (28.12).** A ref has a grammar by kind: TURN `<sid>:<n>`, CHECK_RUN `<sid>:<check_run_id>`, WORK_DIFF `<sid>:<n>:<path>` (the path may contain colons), LEDGER `<sid>:<ledger or request id>` (stored reports with a bare ledger id keep working), CSP `<message_id>#<index>`. The client parses by kind. `ViewAction` gains `OPEN_LEDGER` and `OPEN_CLAIM`. Charts and graphs render the links they already receive. The desktop `Page` gains an audit target (turn, diff path, check run id, CSP message id and claim); the audit page opens it when its index has loaded and marks it. `GET /api/agent/sessions/{sid}/checks/{id}` returns one check run. The page object is serialised into the browser history entry, so Back returns to the report.
+
+**Session_Brief (28.13).** Template `session_brief` with catalog entries over `load_session_state`, which gains ids, per-row timestamps and the refs the brief needs. `SessionView` renders it above the tabs with the fetch pattern of the Summary tab and refetches when a turn ends.
+
+**Failure behaviour.** Report routes map an unexpected exception to `REPORT_FAILED: <ExceptionType>` and log the traceback; a locked database gives `REPORT_BUSY`. The model call of the Arranger has a 20 s timeout. The desktop validates a report response and shows a local message for a report it cannot draw.
+
 ## Data Models
 
 ### Project and session records
@@ -1449,6 +1477,12 @@ For all generated Projects with records across sessions, Last_Viewed_Markers and
 ### Property A38: The Arrangement changes layout only
 For all generated templates, data and Arrangements (valid and invalid), an Arrangement is accepted only under Req 27.6; an accepted one gives a View_Spec that A34 accepts, contains every non-hidden section exactly once, and leaves every non-narrative data entry and its hash unchanged; any rejection, provider failure or exhausted Budget gives the default arrangement with `layout = DEFAULT`. *Validates: Req 27.5, 27.6, 27.11.* Python.
 
+### Property A39: A narrative keeps only checked claims
+For all generated windows of records and generated CSPs (including claims with invented numbers, paths and identifiers, contradicted assertions, and a classifier that is ready, not ready, or answers every possible way), every claim the narrative shows as Record_Verified has a `fact_assertion` that matches the records and has every number, path and identifier of its statement in a cited span; every Text_Supported claim has a DIRECT_EXTRACTION or MULTI_HOP_INFERENCE derivation with a kept span; a claim whose assertion is contradicted is shown as CONFLICT_DETECTED and never as verified; the number dropped equals the claims in neither group; with the classifier not ready no Text_Supported claim appears; and the deterministic content of a report is equal with and without a provider. *Validates: Req 28.5, 28.6, 28.7, 28.8, 28.9, 28.10, 28.15.* Python.
+
+### Property A40: Refs round-trip to their target
+For all generated session ids, turn indexes, paths (including colons), check run ids, ledger ids and CSP ids, `parseRef(formatRef(kind, parts))` returns the same parts; an old stored ref (bare ledger id, `<sid>:<n>`, `<sid>:<n>:<path>`) parses to the same target as before; and no ref parses to a different session than the one it names. *Validates: Req 28.12.* TypeScript.
+
 ## Error Handling
 
 | Condition | Detected by | Result | Notice code | Req |
@@ -1487,6 +1521,14 @@ For all generated templates, data and Arrangements (valid and invalid), an Arran
 | View_Data binding not resolved | View_Compiler | component shown as unavailable | (none; view label) | 26.6 |
 | Arrangement rejected, provider failed, or Budget exhausted | Report_Arranger | default arrangement, `layout = DEFAULT` | (none; "default layout" label) | 27.6 |
 | Mermaid block fails to parse or render | desktop | block shown as code | (none) | 27.10 |
+| Report generation raises an unexpected exception | report routes | `500 REPORT_FAILED: <type>`, traceback logged | (none; message on the page) | 28.10 |
+| L3 is locked by another writer past the wait | report routes | `503 REPORT_BUSY`, the page offers Retry | (none) | 28.10 |
+| Narrative provider fails or times out, or no claim survives | narrative engine | deterministic content alone, reason shown | (none; label) | 28.10 |
+| Jev_Classifier not ready during narrative checking | narrative engine | only Record_Verified claims kept, "model check unavailable" | (none; label) | 28.9 |
+| Narrative claim is contradicted by the records | narrative engine | shown as CONFLICT_DETECTED, "contradicted by records" | (none; label) | 28.8 |
+| Write of a permission request's terminal state fails | Permission_Bridge | `reject_once`, session paused | AGENT_RECORD_WRITE_FAILED | 28.1 |
+| Check runner fails or a check times out | post-turn runner | row stored with the result, turn not delayed | (none) | 28.2 |
+| A stored report cannot be drawn | desktop | local message, rest of the app keeps running | (none) | 28.4 |
 
 ## Testing Strategy
 
@@ -1549,3 +1591,4 @@ Tier 2 (locked harness): components carrying Properties A1–A38 on truth or saf
 | 25 | A25, A2, A6, A7 |
 | 26 | A26 |
 | 27 | A27, A26 |
+| 28 | A28, A27, A26, A16, A11, A6 |

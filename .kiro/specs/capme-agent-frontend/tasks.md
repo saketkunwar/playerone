@@ -794,3 +794,88 @@ Test runs follow `.kiro/steering/memory-budget.md`: one heavy job at a time, no 
     - _Tier: 1_
     - _Model: Builder (Claude Sonnet 5.5)_
     - _Requirements: 14.4, 14.5, 16.1_
+
+- [ ] 38. Catch-up report you can audit and recover from (added 2026-11-20 at the user's request after the report failed with "request failed (500)")
+  - Fix the report, write the records it needs, add a model-written narrative whose every claim is checked against the stored records, link every item to its evidence, and add a per-session brief. Requirement 28 and design A28 are additive: Requirement 27 and its Arrangement narrative stay as the fallback.
+
+  - [x] 38.1 Name the failure and reproduce it
+    - Report routes map an unexpected exception to `REPORT_FAILED: <type>` and a locked database to `REPORT_BUSY`, with the traceback in the log; the L3 store waits for the lock and writes off the event loop; the page shows the status and detail and offers Retry
+    - A test builds L3 with the real migrations and generates every template for an empty window, a populated window and a window with a concurrent writer
+    - _Tier: 1_
+    - _Model: Builder (Claude Sonnet 5.5)_
+    - _Requirements: 28.10_
+
+  - [x] 38.2 Harden the generation path
+    - Reports need no agent stack; the Arranger call has a 20 s timeout and a broken budget check falls back; fractional credits are kept; node titles and props survive arranging; the desktop validates a report response, shows a local message for a report it cannot draw, and says when nothing happened in the window
+    - _Tier: 1_
+    - _Model: Builder (Claude Sonnet 5.5)_
+    - _Requirements: 28.4, 28.10_
+
+  - [x] 38.3 Spec amendment: Requirement 28 and design A28
+    - Add Requirement 28, design A28, Properties A39 and A40 and the error rows; Requirement 27 is not changed
+    - Run `python -m capme_verification.tiers sync`
+    - _Tier: 0_
+    - _Model: Builder (Claude Sonnet 5.5)_
+    - _Requirements: 28.1_
+
+  - [x] 38.4 Record permission requests
+    - Insert a RECEIVED row for every request, including `trusted_tools` and project reads (no proposal id); write the terminal state and `answered_at` in the write that precedes the answer, inside the fail-closed path of Req 19.5; `_answer` takes the target state so expiry, decline, deny and cancel differ
+    - Row volume is NOT YET MEASURED; the report counts auto-answered rows and does not list them
+    - _Tier: 1_
+    - _Model: Builder (Claude Sonnet 5.5)_
+    - _Requirements: 28.1_
+
+  - [x] 38.5 Record check runs and run them after a turn
+    - `record_check_run` inserts at start and updates at end; a post-turn runner started from `end_turn` as its own task splits each check command with `shlex` and calls `run_check`; TIMEOUT, OUT_OF_MEMORY and REFUSED still get a row; the turn never waits
+    - _Tier: 1_
+    - _Model: Builder (Claude Sonnet 5.5)_
+    - _Requirements: 28.2_
+
+  - [x] 38.6 Record budget warnings
+    - `BudgetGuard` gets an optional `warning_sink`, called only when the warning is new; the stack writes `budget_warnings` with `INSERT OR IGNORE`
+    - _Tier: 1_
+    - _Model: Builder (Claude Sonnet 5.5)_
+    - _Requirements: 28.3_
+
+  - [x] 38.7 Deterministic briefing
+    - Bounded loader for prompt, stop reason, final message excerpt, commands and decisions from `turn_record_lines`; `compute_facts` accepts camelCase and snake_case keys; catalog entries `project.activity_log` and `project.session_cards`; refs with the session prefix on every row; session titles instead of ids
+    - _Tier: 1_
+    - _Model: Builder (Claude Sonnet 5.5)_
+    - _Requirements: 28.4_
+
+  - [x] 38.8 Drill-down
+    - Ref parser by kind, `OPEN_LEDGER` and `OPEN_CLAIM` actions, links on charts and graph nodes, an audit target in `Page` that `AuditPage` opens and marks, a check-run route, and `openTurn` in the session Summary tab; Back returns to the report
+    - _Tier: 1_
+    - _Model: Builder (Claude Sonnet 5.5)_
+    - _Requirements: 28.12_
+
+  - [ ] 38.9 Verified narrative engine
+    - Evidence_Digest, CSP request with timeout, budget gate and one retry, `validate_csp`, verification in the order record match, literal check, `derive()`; contradicted claims through `mark_claim_conflict` only; at most 8 claims, 3 propositions and 2 spans; Jev readiness check and label; CSP stored in `csp_history`; `question` hook
+    - tev1 span-entailment latency is NOT YET MEASURED and is measured here
+    - _Tier: 2_
+    - _Model: Builder (Claude Sonnet 5.5)_
+    - _Requirements: 28.5, 28.6, 28.7, 28.8, 28.9, 28.10, 28.11, 28.14, 28.15_
+
+  - [x] 38.10 Narrative in the report page
+    - Summary header with the dropped count, three claim groups with basis labels, derivation styling for claims, claim to span to snapshot-bytes drill-down through the audit page
+    - _Tier: 1_
+    - _Model: Builder (Claude Sonnet 5.5)_
+    - _Requirements: 28.7, 28.8, 28.9, 28.12_
+
+  - [x] 38.11 Session brief, backend
+    - Template `session_brief`, catalog entries, and `load_session_state` with ids, per-row timestamps and refs
+    - _Tier: 1_
+    - _Model: Builder (Claude Sonnet 5.5)_
+    - _Requirements: 28.13_
+
+  - [x] 38.12 Session brief in the session view
+    - Render the brief above the tabs and refetch it when a turn ends
+    - _Tier: 1_
+    - _Model: Builder (Claude Sonnet 5.5)_
+    - _Requirements: 28.13_
+
+  - [ ] 38.13 End to end and wiring
+    - Extend the Playwright report test so the data comes from the real writers where possible, add Back and Forward steps, rebuild the desktop app, and run the checks as three separate commands
+    - _Tier: 1_
+    - _Model: Builder (Claude Sonnet 5.5)_
+    - _Requirements: 28.12, 28.13_

@@ -10,6 +10,50 @@
     "children": [
       {
         "kind": "section",
+        "key": "brief",
+        "title": "At a glance",
+        "children": [
+          {
+            "kind": "item_list",
+            "key": "brief_items",
+            "title": "Summary and what needs you",
+            "bind": "project.brief"
+          }
+        ]
+      },
+      {
+        "kind": "section",
+        "key": "narrative",
+        "title": "In words",
+        "children": [
+          {
+            "kind": "item_list",
+            "key": "narrative_summary",
+            "title": "Check",
+            "bind": "narrative.summary"
+          },
+          {
+            "kind": "item_list",
+            "key": "narrative_verified",
+            "title": "Verified against the records",
+            "bind": "narrative.verified"
+          },
+          {
+            "kind": "item_list",
+            "key": "narrative_model_checked",
+            "title": "Supported by a model check (not calibrated)",
+            "bind": "narrative.model_checked"
+          },
+          {
+            "kind": "item_list",
+            "key": "narrative_contradicted",
+            "title": "Contradicted by the records",
+            "bind": "narrative.contradicted"
+          }
+        ]
+      },
+      {
+        "kind": "section",
         "key": "needs_you",
         "title": "Needs you",
         "children": [
@@ -68,8 +112,26 @@
       {
         "kind": "section",
         "key": "activity",
-        "title": "Activity",
+        "title": "What happened",
         "children": [
+          {
+            "kind": "timeline",
+            "key": "activity_log",
+            "title": "Timeline",
+            "bind": "project.activity_log",
+            "props": {
+              "max_items": 200
+            }
+          },
+          {
+            "kind": "table",
+            "key": "session_cards",
+            "title": "Sessions",
+            "bind": "project.session_cards",
+            "props": {
+              "max_rows": 50
+            }
+          },
           {
             "kind": "metric_tiles",
             "key": "summary_tiles",

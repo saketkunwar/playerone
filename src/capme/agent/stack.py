@@ -30,6 +30,7 @@ from capme.agent.autonomy import snapshot_from_project
 from capme.agent.backend import AgentBackend
 from capme.agent.backends.kiro.backend import KiroAcpBackend
 from capme.agent.budget import BudgetGuard
+from capme.agent.budget_log import l3_warning_sink
 from capme.agent.gateway import AgentGateway
 from capme.agent.orchestrator import REQUEST_CONTEXT, AgentOrchestrator, UngatedPort, parts_hit
 from capme.agent.permission import (
@@ -38,6 +39,8 @@ from capme.agent.permission import (
     PermissionBridge,
     approval_view,
 )
+from capme.agent.permission_log import L3PermissionLog
+from capme.agent.work.check_runner import CheckRunner
 from capme.agent.approval_csp import approval_csp, gist
 from capme.agent.projects import HostPaths, Project, ProjectStore
 from capme.agent.metrics import store_presenter_latency
@@ -482,7 +485,9 @@ async def build_agent_stack(
         stack_tasks.add(task)
         task.add_done_callback(stack_tasks.discard)
 
-    budget = BudgetGuard(data_dir / "capme_budget.db", budgets, notice_sink=budget_notice)
+    budget = BudgetGuard(
+        data_dir / "capme_budget.db", budgets, notice_sink=budget_notice, warning_sink=l3_warning_sink(l3, stack_tasks)
+    )
     closers.append(budget.close)
 
     recovery = RecoveryService(l3)
@@ -586,10 +591,12 @@ async def build_agent_stack(
         clock=clock,
         pause=pause,
         session_notice=orchestrator.notice_for,
+        requests=L3PermissionLog(l3),
     )
     holder.append(permission_bridge)
     gate_ledger.bridge = permission_bridge
     orchestrator.bridge = permission_bridge
+    orchestrator.check_after_turn = CheckRunner(l3, stack_tasks, turn_sources).after_turn
     desk.register_executor(AGENT_PREFIX, AgentPermissionExecutor(permission_bridge))
     gateway.set_crash_handler(crash_handler_for(permission_bridge))
     presenter = (

@@ -42,6 +42,8 @@ export interface SessionActions {
   runCheck: (command: string) => void;
   compact: () => void;
   openTurn: (turnId: string) => void;
+  /** Opens the audit page at the target of any other link of a view (a file, a ledger entry, a claim). */
+  open?: (action: ViewAction) => void;
   resume?: () => void;
 }
 
@@ -50,8 +52,11 @@ export const RESUMABLE_STATUSES: readonly string[] = ["INTERRUPTED", "SUSPENDED"
 /** Statuses in which a session takes no prompt (Req 4). */
 export const TERMINAL_STATUSES: readonly string[] = ["CLOSED", "FAILED"];
 
-/** Route a Summary-tab action. RUN_CHECK runs the check; OPEN_TURN opens the turn; others are not handled here. */
-export function dispatchViewAction(action: ViewAction, actions: Pick<SessionActions, "runCheck" | "openTurn">): boolean {
+/** Route a Summary-tab action. RUN_CHECK runs the check; OPEN_TURN and, when the page can, the other links open the audit page. */
+export function dispatchViewAction(
+  action: ViewAction,
+  actions: Pick<SessionActions, "runCheck" | "openTurn" | "open">,
+): boolean {
   if (action.kind === "RUN_CHECK") {
     actions.runCheck(action.ref);
     return true;
@@ -60,11 +65,24 @@ export function dispatchViewAction(action: ViewAction, actions: Pick<SessionActi
     actions.openTurn(action.ref);
     return true;
   }
+  if (actions.open !== undefined && (action.kind === "OPEN_DIFF" || action.kind === "OPEN_LEDGER" || action.kind === "OPEN_CLAIM")) {
+    actions.open(action);
+    return true;
+  }
   return false;
 }
 
 export const SUMMARY_TEMPLATE_ID = "session_summary";
+export const BRIEF_TEMPLATE_ID = "session_brief";
+
+function viewUrl(sessionId: string, templateId: string): string {
+  return `/api/agent/sessions/${encodeURIComponent(sessionId)}/views/${templateId}`;
+}
 
 export function summaryUrl(sessionId: string): string {
-  return `/api/agent/sessions/${encodeURIComponent(sessionId)}/views/${SUMMARY_TEMPLATE_ID}`;
+  return viewUrl(sessionId, SUMMARY_TEMPLATE_ID);
+}
+
+export function briefUrl(sessionId: string): string {
+  return viewUrl(sessionId, BRIEF_TEMPLATE_ID);
 }

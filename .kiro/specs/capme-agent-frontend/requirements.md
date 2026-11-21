@@ -110,6 +110,11 @@ Subsystems by requirement:
 - **Last_Viewed_Marker**: The time, per Project and per Desktop_Client, up to which the user has marked agent work as seen.
 - **Report_Arranger**: The component that asks an LLM_Provider to arrange a Project_Report from a View_Template and to write its section narratives.
 - **Arrangement**: The validated output of the Report_Arranger: the View_Template, the section order, the hidden sections, the chosen alternative kinds, and one narrative per section.
+- **Evidence_Digest**: A short text built by code from the stored records of a Project window, one record per line, registered as a source so that a CSP can cite its lines as spans.
+- **Verified_Narrative**: The claims of a CSP written by an LLM_Provider about a Project window, each kept only after code has checked it against the stored records (Requirement 28).
+- **Record_Verified**: Said of a narrative claim whose `fact_assertion` matches the stored records and whose numbers, paths and ids all appear verbatim in the spans it cites.
+- **Text_Supported**: Said of a narrative claim that is not Record_Verified and whose cited spans pass the Jev_Classifier entailment check; the check is not calibrated.
+- **Session_Brief**: A view of one Agent_Session built from its stored records: the last ask, the last result, and what is open.
 
 ## Requirements
 
@@ -537,3 +542,27 @@ Added 2026-11-13 (user-approved).
 9. THE Desktop_Client SHALL link every row, point and node of a Project_Report to its Agent_Turn, Check_Run, Work_Diff entry or ledger entry through the navigation of Requirement 17 criterion 4.
 10. WHERE an agent message contains a fenced `mermaid` block, THE Desktop_Client SHALL render it as a diagram labelled as drawn by the agent, with the renderer's strict security level and no HTML labels, and SHALL show the block as code if rendering fails.
 11. FOR ALL Projects, time windows and stored records, a Project_Report SHALL include exactly the records of that Project whose timestamp lies inside the window, and the Arrangement SHALL NOT change the resolved View_Data (report soundness).
+
+### Requirement 28: Verified catch-up narrative, evidence drill-down and session brief
+
+Added 2026-11-20 (user-approved, additive: Requirement 27 is unchanged and its Arrangement narrative stays the fallback layout).
+
+**User Story:** As the operator returning to the desk after a long gap, I want a catch-up that says in plain sentences what was asked, what was done and what is open, where every sentence has been checked against the stored records and I can open the exact evidence behind it, so that I can recover the thread of the work and audit it.
+
+#### Acceptance Criteria
+
+1. THE CAPME SHALL store one `permission_requests` row for every permission request it receives, including requests answered by Trusted_Tools and requests for reads inside the Project (these carry no proposal id), and SHALL move the row to its terminal state and set `answered_at` in the same write that records the answer; IF that write fails, THEN THE CAPME SHALL follow Requirement 19 criterion 5.
+2. WHEN an Agent_Turn ends, THE CAPME SHALL run each Check_Command of the Project as a background task through the Work_Verifier, SHALL NOT delay the end of the turn for it, and SHALL store one `check_runs` row per run, including runs that end TIMEOUT, OUT_OF_MEMORY or REFUSED.
+3. WHEN the Budget_Guard reaches a warning level, THE CAPME SHALL store one `budget_warnings` row for that Project, local day and budget key, and SHALL NOT store a second row for the same key.
+4. THE Project_Report SHALL contain, computed from stored records only and with no model call, for each Agent_Turn in the window: the prompt, the stop reason, the files changed, the commands, the approval decisions with their consent capability and resource, the Check_Runs, and an excerpt of the agent's final message labelled as unverified agent text; WHERE the window holds no record, THE Project_Report SHALL say so.
+5. WHEN an LLM_Provider is available, THE CAPME SHALL build an Evidence_Digest of the window with each span of at most 1 KiB, SHALL request one CSP whose claims cite spans of that digest, and SHALL accept it only if it passes the CSP validation of Requirement 1, has at most 8 claims, and each claim has at most 3 propositions and cites at most 2 spans.
+6. THE CAPME SHALL keep a claim as Record_Verified only if its `fact_assertion` matches the stored records and every number, path and identifier in its statement appears verbatim in a span it cites; this decision SHALL NOT depend on the Jev_Classifier.
+7. THE CAPME SHALL keep a claim that is not Record_Verified as Text_Supported only if its derivation under Requirement 11 is DIRECT_EXTRACTION or MULTI_HOP_INFERENCE with at least one cited span, and SHALL label it "model check, uncalibrated".
+8. IF the stored records contradict a claim's `fact_assertion`, THEN THE CAPME SHALL show the claim as CONFLICT_DETECTED through the conflict marking of Requirement 11, labelled contradicted by records, and SHALL NOT present it as verified.
+9. THE CAPME SHALL drop every other claim, SHALL show how many were dropped, and WHILE the Jev_Classifier is not ready SHALL keep only Record_Verified claims and SHALL say that the model check was unavailable.
+10. IF the LLM_Provider fails, takes longer than 30 seconds, a Budget governing the Project is exhausted, or no claim survives, THEN THE CAPME SHALL show the deterministic content of criterion 4 alone and SHALL say why there is no narrative.
+11. THE CAPME SHALL store the CSP of the narrative so that the audit navigation of Requirement 17 criterion 4 applies to it, and SHALL store with the Project_Report the claims, the basis of each claim and the number dropped; opening a stored Project_Report SHALL NOT call a model or the Jev_Classifier.
+12. THE Desktop_Client SHALL offer, in addition to the actions of Requirement 26 criterion 8, the actions open ledger entry and open claim; every row, chart point and graph node of a Project_Report and of a Session_Brief SHALL link to its Agent_Turn, Check_Run, Work_Diff entry, ledger entry or claim, and following a link SHALL open the audit page at that item and leave the browser Back button returning to the report.
+13. WHEN the user opens an Agent_Session, THE Desktop_Client SHALL show its Session_Brief above the session tabs: the last prompt, the last result and stop reason, the pending approvals, the failing Check_Runs, the open Ungated_Actions and the files changed since the last prompt, each linked under criterion 12; the Session_Brief SHALL NOT need a model call, and a summary added to it SHALL follow criteria 5 to 10.
+14. THE narrative engine SHALL accept an optional question and SHALL treat it as data and not as instructions; no desk screen asks one under this requirement.
+15. FOR ALL windows, stored records and narratives, every claim shown as Record_Verified or Text_Supported SHALL meet criterion 6 or 7, no Record_Verified claim SHALL contain a number, path or identifier absent from its cited spans, and the content of criterion 4 SHALL be equal with and without a provider.

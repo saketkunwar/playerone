@@ -55,6 +55,8 @@ from capme.rest import build_rest_router
 from capme.security.auth import WS_SUBPROTOCOL_PREFIX, BearerAuthMiddleware
 from capme.sessions import Clock, SessionManager
 from capme.sources.store import LocalFileSourceStore
+from capme.views.narrative import NarrativeEngine
+from capme.views.narrative_env import StackNarrativeEnv
 from capme.views.project_records import LazyBudget, LazyReportStore, build_report_source
 from capme.views.report import build_reports_router
 from capme.textslice import TextSlice, attach_text_slice
@@ -283,12 +285,17 @@ def build_app(
 
     app.include_router(build_doctor_router(doctor_env))
     # Catch-up report (design A27, Req 27): records come from L3; the Arranger uses the Presenter's provider.
+    report_budget = LazyBudget(lambda: agent_stack[0] if agent_stack else None)
+    narrative = NarrativeEngine(
+        llm, StackNarrativeEnv(lambda: agent_stack[0] if agent_stack else None), budget=report_budget
+    )
     app.include_router(
         build_reports_router(
-            build_report_source(l3_path, lambda: bool(agent_stack)),
+            build_report_source(l3_path),
             store=LazyReportStore(l3_path),
             provider=llm,
-            budget=LazyBudget(lambda: agent_stack[0] if agent_stack else None),
+            budget=report_budget,
+            narrate=narrative.narrate,
         )
     )
 

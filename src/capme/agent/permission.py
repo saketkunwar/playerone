@@ -29,6 +29,7 @@ from capme.agent.autonomy import (
     shell_file_effects,
 )
 from capme.agent.models import ActionKind, AgentAction, Cancelled, Selected
+from capme.agent.permission_log import state_of_option
 from capme.csp.models import HitlProposal, RiskTier
 from capme.hitl.executor import ExecutionResult
 from capme.hitl.scopes import CriticalScope, intersects
@@ -529,6 +530,8 @@ class PermissionBridge:
     pause: Callable[[str], Awaitable[None] | None] | None = None
     #: ``(session_id, code, text)``; when set, notices about one session go here, not to ``notice``.
     session_notice: Callable[[str, str, str], Awaitable[None] | None] | None = None
+    #: Stores a row per request in L3 (Req 28.1). The terminal write is part of the fail-closed answer.
+    requests: Any = None
     _entries: dict[tuple[str, Any], _Entry] = field(default_factory=dict)
     _by_proposal: dict[str, tuple[str, Any]] = field(default_factory=dict)
     _done: set[tuple[str, Any]] = field(default_factory=set)
@@ -544,6 +547,24 @@ class PermissionBridge:
             return
         await self._call(self.notice, code, text)
 
+    # --- request rows (Req 28.1) ---
+
+    async def _bookkeep(self, method: str, *args: Any) -> None:
+        """Non-terminal row updates: a failure is logged inside the log and never stops the request."""
+        if self.requests is None:
+            return
+        try:
+            await getattr(self.requests, method)(*args)
+        except Exception:
+            log.exception("permission request log %s failed", method)
+
+    @staticmethod
+    def _terminal_of(outcome: Any) -> tuple[str, str | None]:
+        if isinstance(outcome, Cancelled):
+            return "CANCELLED", None
+        option = outcome.option_kind if isinstance(outcome, Selected) else None
+        return state_of_option(option), option
+
     # --- answering: at most once, record before send ---
 
     async def _answer(
@@ -552,6 +573,7 @@ class PermissionBridge:
         outcome: Any,
         proposal_id: str | None = None,
         surface: str = "permission_bridge",
+        state: str | None = None,
     ) -> bool:
         key = (entry.session_id, entry.request_id)
         if key in self._done:
@@ -560,9 +582,14 @@ class PermissionBridge:
         entry.state = _State.ANSWERED
         self._entries.pop(key, None)
         try:
+            if self.requests is not None:
+                terminal, option = self._terminal_of(outcome)
+                await self.requests.answered(entry.session_id, entry.request_id, state or terminal, option)
             await self.gateway.answer_permission(
                 entry.session_id, entry.request_id, outcome, proposal_id=proposal_id, surface=surface
             )
+            if self.requests is not None:
+                self.requests.finish(entry.session_id, entry.request_id)
         except Exception:
             # Req 19.5: no allow_once that depends on a failed write; reject, pause, notice.
             if isinstance(outcome, Selected) and outcome.option_kind == OptionKind.ALLOW_ONCE:
@@ -576,6 +603,15 @@ class PermissionBridge:
                     )
                 except Exception:  # the process may be gone; nothing more can be sent
                     pass
+            if self.requests is not None:
+                # The row may already say ALLOWED; what was really sent is reject_once.
+                try:
+                    await self.requests.answered(
+                        entry.session_id, entry.request_id, "REJECTED", "reject_once", overwrite=True
+                    )
+                except Exception:
+                    log.exception("could not correct the permission request row")
+                self.requests.finish(entry.session_id, entry.request_id)
             if self.pause is not None:
                 await self._call(self.pause, entry.session_id)
             await self._notice(
@@ -648,6 +684,7 @@ class PermissionBridge:
         # bridge gives it one. build_proposal stays a pure function of the action.
         proposal = build_proposal(action).model_copy(update={"proposal_id": uuid4()})
         entry.proposal = proposal
+        await self._bookkeep("proposed", session_id, request_id, str(proposal.proposal_id))
         await self.submit(proposal, self._floor_for(action))
 
     def _floor_for(self, action: AgentAction) -> Callable[[RiskTier], RiskTier]:
@@ -693,6 +730,7 @@ class PermissionBridge:
             return
         entry.state = _State.HELD
         entry.held_at = self.clock()
+        await self._bookkeep("held", entry.session_id, entry.request_id)
         if entry.autonomous:
             await self._notice("RUN_NEEDS_YOU", "The run needs your approval.", entry.session_id)
 
@@ -709,6 +747,12 @@ class PermissionBridge:
         else:
             self._done.add((session_id, request_id))
             self._entries.pop((session_id, request_id), None)
+            if self.requests is not None:
+                try:
+                    await self.requests.answered(session_id, request_id, "CANCELLED", None)
+                except Exception:
+                    log.exception("could not store the cancelled permission request")
+                self.requests.finish(session_id, request_id)
 
     async def forget_session(self, session_id: str) -> None:
         """The child process of a session is gone (suspend, resume, crash, close).
@@ -738,7 +782,7 @@ class PermissionBridge:
             if age >= entry.max_hold_s:
                 if pid is not None:
                     await self._call(self.ledger_set, pid, "DECLINED")
-                await self._answer(entry, self._sel(OptionKind.REJECT_ONCE), pid)
+                await self._answer(entry, self._sel(OptionKind.REJECT_ONCE), pid, state="EXPIRED")
                 await self._notice(
                     "APPROVAL_HOLD_EXPIRED",
                     "The approval hold expired and was declined.",
