@@ -15,6 +15,7 @@ import {
   ProjectHome,
   SourcesPage,
   UngatedReview,
+  openUngatedBySession,
   buildHomeRows,
   emptyForm,
   formFromProject,
@@ -337,6 +338,8 @@ export function AppShell(props: AppShellProps): ReactElement {
 
   const notice = local ?? agent.notice;
   const waiting = waitingApprovals(agent);
+  const toReview = [...openUngatedBySession(props.ledger).entries()];
+  const reviewCount = toReview.reduce((n, [, list]) => n + list.length, 0);
   return (
     <div data-testid="app-shell" data-page={page.page}>
       <nav aria-label="Pages">
@@ -350,7 +353,14 @@ export function AppShell(props: AppShellProps): ReactElement {
           ← Back
         </button>
         <button type="button" data-nav="home" onClick={() => { setPage({ page: "home" }); }}>Projects</button>
-        <button type="button" data-nav="ungated" onClick={() => { setPage({ page: "ungated" }); }}>Ungated actions</button>
+        <button
+          type="button"
+          data-nav="ungated"
+          data-attention={reviewCount > 0 ? "true" : "false"}
+          onClick={() => { setPage({ page: "ungated" }); }}
+        >
+          {reviewCount > 0 ? `Review needed (${String(reviewCount)})` : "Ungated actions"}
+        </button>
         <button type="button" data-nav="doctor" onClick={() => { setPage({ page: "doctor" }); }}>Doctor</button>
         <button type="button" data-nav="chat" onClick={() => { setPage({ page: "chat" }); }}>Chat</button>
       </nav>
@@ -368,6 +378,29 @@ export function AppShell(props: AppShellProps): ReactElement {
                 </button>
               </li>
             ))}
+          </ul>
+        </section>
+      )}
+      {toReview.length > 0 && !(page.page === "session" && toReview.length === 1 && toReview[0]?.[0] === page.sessionId) && (
+        <section role="alert" className="review-banner" aria-label="Review needed" data-testid="review-banner">
+          <h2>{reviewCount === 1 ? "1 action needs your review" : `${String(reviewCount)} actions need your review`}</h2>
+          <ul>
+            {toReview.map(([sid, list]) => {
+              const projectId = agent.sessions[sid]?.row.project_id;
+              return (
+                <li key={sid} data-session-id={sid}>
+                  <span>
+                    <strong>{projectId !== undefined ? projectName(projectId) : "A session"}</strong>: the agent ran{" "}
+                    {list.length === 1 ? "1 action" : `${String(list.length)} actions`} without approval.
+                  </span>
+                  {page.page === "session" && page.sessionId === sid ? (
+                    <span> It is shown below.</span>
+                  ) : (
+                    <button type="button" data-action="open-review" onClick={() => { openSession(sid); }}>Review now</button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
@@ -435,6 +468,10 @@ function SessionPage(
         void send("agent.prompt", promptRequest(sessionId, text)).catch(() => undefined);
       }}
       onAnswered={(proposalId, outcome) => { props.dispatchAgent({ kind: "answered", proposalId, outcome }); }}
+      review={{
+        entries: openUngatedBySession(props.ledger).get(sessionId) ?? [],
+        onResolve: (id) => { void send(RESOLVE_REQUEST_TYPE, resolveRequest(id)).catch(() => undefined); },
+      }}
       {...(props.confirmDelayMs !== undefined ? { confirmDelayMs: props.confirmDelayMs } : {})}
     />
   );

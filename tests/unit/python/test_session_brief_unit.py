@@ -87,6 +87,16 @@ async def _seed_busy_session(l3: L3Store) -> None:
         "INSERT INTO ungated_actions (ungated_id, agent_session_id, turn_index, source, detail_json, ledger_entry_id, created_at)"
         " VALUES (?,?,?,?,?,?,?)",
         ("u1", SID, 2, "tool_call", json.dumps({"action_kind": "execute", "command": "rm -rf build"}), "", 50))
+    await _ungated_entry(l3, "e-u1", "PINNED_UNRESOLVED")
+
+
+async def _ungated_entry(l3: L3Store, entry_id: str, status: str) -> None:
+    """The ledger entry the orchestrator writes for each Ungated_Action; the action row is not linked to it."""
+    await l3.execute(
+        "INSERT INTO ledger_entries (entry_id, message_id, proposal_id, agent_session_id, bluf_headline, csp_ref,"
+        " status, defer_reason, created_at, resolved_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        (entry_id, None, None, SID, "Unapproved execute tool call", None, status, "UNGATED_ACTION", 1,
+         None if status == "PINNED_UNRESOLVED" else 2))
 
 
 def test_the_brief_says_where_the_session_stands(tmp_path: Path) -> None:
@@ -176,3 +186,27 @@ def test_the_summary_tab_links_and_keeps_fractional_credits(tmp_path: Path) -> N
 def test_credits_keep_their_fraction() -> None:
     assert _credits_of("0.5") == 0.5 and _credits_of("2.0") == 2 and _credits_of("1.25") == 1.25
     assert _credits_of("n/a") == 0 and _credits_of(None) == 0
+
+
+def test_unlinked_ungated_actions_close_when_their_entries_are_reviewed(tmp_path: Path) -> None:
+    async def body(l3: L3Store) -> None:
+        await _session(l3)
+        await _turn(l3, 1, "x", [("MESSAGE_CHUNK", {"text": "ok"})])
+        for uid, cmd, at in (("u1", "old one", 1), ("u2", "newer", 2), ("u3", "newest", 3)):
+            await l3.execute(
+                "INSERT INTO ungated_actions (ungated_id, agent_session_id, turn_index, source, detail_json, ledger_entry_id,"
+                " created_at) VALUES (?,?,?,?,?,?,?)",
+                (uid, SID, 1, "tool_call", json.dumps({"action_kind": "execute", "command": cmd}), "", at))
+        await _ungated_entry(l3, "e1", "RESOLVED")
+        await _ungated_entry(l3, "e2", "PINNED_UNRESOLVED")
+        await _ungated_entry(l3, "e3", "PINNED_UNRESOLVED")
+        state = await load_session_state(l3, SID)
+        assert state is not None
+        assert [i["text"] for i in _brief(state)["session.brief_open"]] == [
+            "Ran without approval: execute newer", "Ran without approval: execute newest"]
+        await l3.execute("UPDATE ledger_entries SET status = 'RESOLVED', resolved_at = 3 WHERE entry_id IN ('e2','e3')")
+        state = await load_session_state(l3, SID)
+        assert state is not None
+        assert [i["text"] for i in _brief(state)["session.brief_open"]] == ["Nothing is waiting for you."]
+
+    _run(tmp_path, body)

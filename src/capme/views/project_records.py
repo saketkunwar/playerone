@@ -20,6 +20,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from capme.agent.facts import compute_facts
+from capme.agent.wrapup import extract_summary
 from capme.views.project_catalog import format_instant
 from capme.views.turn_text import clip as _clip
 from capme.views.turn_text import dict_of as _dict
@@ -279,6 +280,7 @@ def load_turn_details(db: sqlite3.Connection, project_id: str, start: datetime, 
             tools = _turn_lines(db, sid, idx, " AND line LIKE '{\"kind\":\"TOOL_CALL%'", "ASC", TOOL_LINES)
             asks = _turn_lines(db, sid, idx, " AND line LIKE '{\"kind\":\"PERMISSION_REQUEST\"%'", "ASC", REQUEST_LINES)
             facts = compute_facts(tools, None, [], [], [])
+            message = _final_message(tail)
             usage = _dict(footer.get("usage"))
             out.append({
                 "kind": "turn_detail", "id": f"{sid}:{idx}", "project_id": project_id, "session_id": sid,
@@ -286,7 +288,8 @@ def load_turn_details(db: sqlite3.Connection, project_id: str, start: datetime, 
                 "ended_at": _iso(created),
                 "prompt": _clip(header.get("prompt"), PROMPT_CHARS),
                 "stop_reason": str(footer.get("stop_reason", "")),
-                "message": _clip(_final_message(tail), MESSAGE_CHARS),
+                "message": _clip(message, MESSAGE_CHARS),
+                "summary": extract_summary(message),
                 "headline": _headline_of(db, message_id),
                 "commands": [{"command": c.command, "exit_code": c.exit_code} for c in facts.commands],
                 "requests": _requests_of(asks),

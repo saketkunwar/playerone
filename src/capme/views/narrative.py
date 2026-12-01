@@ -68,6 +68,8 @@ __all__ = [
     "build_digest",
     "literal_tokens",
     "narrative_entries",
+    "narrative_prose",
+    "outcome_commands",
 ]
 
 MAX_CLAIMS = 8
@@ -76,8 +78,11 @@ MAX_PROPOSITIONS_PER_CLAIM = 3
 LINE_BYTES = 1024
 DIGEST_LINES = 120
 DIGEST_BYTES = 24 * 1024
-MODEL_TIMEOUT_S = 30.0
-MAX_TOKENS = 1500
+# The Muse model reasons before it answers: measured 2026-11-27, a 7.5 KB digest took 29 s.
+MODEL_TIMEOUT_S = 90.0
+# Room for the hidden reasoning plus the JSON answer: 1500 was used up by reasoning alone, so the
+# answer came back empty; one catch-up used about 5000 to 5900 output tokens (2026-11-27).
+MAX_TOKENS = 8000
 ATTEMPTS = 2  # one request and one retry that carries the reason the first was rejected
 
 BASIS_RECORDS = "RECORDS"
@@ -126,6 +131,74 @@ def _files_by_turn(rows: Sequence[Mapping[str, Any]]) -> dict[str, list[str]]:
     return out
 
 
+#: Commands that only look around (list, read, search, make a folder). They say nothing about the
+#: outcome of a turn, so the digest leaves them out when it has other commands to show.
+_LOOK_ONLY = frozenset({
+    "ls", "cat", "head", "tail", "less", "more", "grep", "rg", "find", "wc", "pwd", "echo", "which",
+    "file", "stat", "tree", "mkdir", "touch", "true", "sleep", "date", "whoami", "env", "printenv",
+})
+#: Programs that run a check: tests, type checks, linters, builds. ``python -m X`` counts as ``X``.
+_CHECK_PROGRAMS = frozenset({
+    "pytest", "py.test", "mypy", "unittest", "tox", "nox", "ruff", "flake8", "pylint", "pyright", "py_compile",
+    "tsc", "vitest", "jest", "eslint", "gradle", "gradlew", "make", "ctest",
+})
+#: Package runners whose ``test`` (or ``run test...``) sub-command is a check.
+_TEST_RUNNERS = frozenset({"npm", "pnpm", "yarn", "cargo", "go"})
+COMMANDS_PER_TURN = 4
+
+
+def _last_words(command: str) -> list[str]:
+    """The words of the last ``&&``/``;``/``||`` segment, before any pipe, without VAR=value prefixes."""
+    segment = re.split(r"&&|;|\|\|", command)[-1].split("|")[0]
+    words = segment.split()
+    while words and "=" in words[0] and not words[0].startswith(("/", ".")):
+        words.pop(0)
+    return words
+
+
+def _program(command: str) -> str:
+    words = _last_words(command)
+    return words[0].rsplit("/", 1)[-1] if words else ""
+
+
+def _is_check(command: str) -> bool:
+    words = _last_words(command)
+    if not words:
+        return False
+    if words[0].rsplit("/", 1)[-1] in ("npx", "uvx") and len(words) > 1:
+        words = words[1:]  # npx tsc, uvx ruff
+    program = words[0].rsplit("/", 1)[-1]
+    if program in _CHECK_PROGRAMS:
+        return True
+    if program.startswith("python") and "-m" in words:
+        module = words[words.index("-m") + 1] if words.index("-m") + 1 < len(words) else ""
+        return module in _CHECK_PROGRAMS
+    return program in _TEST_RUNNERS and any(w.startswith("test") for w in words[1:3])
+
+
+def _command_rank(command: Mapping[str, Any]) -> int:
+    """0 for a check, 1 for a failed command, 2 for other work, 3 for a command that only looks around."""
+    text = str(command.get("command", ""))
+    code = command.get("exit_code")
+    if _is_check(text):
+        return 0
+    if isinstance(code, int) and code != 0:
+        return 1
+    return 3 if _program(text) in _LOOK_ONLY else 2
+
+
+def outcome_commands(commands: Sequence[Any]) -> list[Mapping[str, Any]]:
+    """Up to ``COMMANDS_PER_TURN`` commands, checks and failures first, look-only commands last.
+
+    Stable within a rank, so the order of the records is kept. Look-only commands are kept only when
+    there is nothing else to show.
+    """
+    rows = [c for c in commands if isinstance(c, Mapping)]
+    ranked = sorted(enumerate(rows), key=lambda pair: (_command_rank(pair[1]), pair[0]))
+    useful = [c for _, c in ranked if _command_rank(c) < 3]
+    return (useful or [c for _, c in ranked])[:COMMANDS_PER_TURN]
+
+
 def _turn_line(detail: Mapping[str, Any], files: Sequence[str]) -> str:
     index = str(detail.get("id", "")).rsplit(":", 1)[-1]
     parts = [f'turn {index} of session "{detail.get("session_title", "")}"']
@@ -136,7 +209,7 @@ def _turn_line(detail: Mapping[str, Any], files: Sequence[str]) -> str:
     unique = sorted(set(files))
     if unique:
         parts.append(f"changed {len(unique)} file{'s' if len(unique) != 1 else ''}: {', '.join(unique[:6])}")
-    for c in [c for c in detail.get("commands") or [] if isinstance(c, Mapping)][:4]:
+    for c in outcome_commands(detail.get("commands") or []):
         code = c.get("exit_code")
         parts.append(f"ran {c.get('command', '')} ({'exit code unreported' if code is None else f'exit code {code}'})")
     for d in [d for d in detail.get("decisions") or [] if isinstance(d, Mapping)][:4]:
@@ -215,6 +288,10 @@ _SYSTEM = (
     f"- Each claim cites at most {MAX_SPANS_PER_CLAIM} spans. A span is one whole line of the records, given by its line number.\n"
     "- State only what the cited lines say. Copy numbers, file paths, commands and ids exactly as written there. "
     "Do not count, add or round anything yourself.\n"
+    "- Write about outcomes, in this order of importance: what the user asked for, which checks or tests passed "
+    "or failed, which commands failed, what is pending or needs the user (approvals, failed sessions, actions "
+    "without approval), and how many files changed. Do not report a command that only lists, reads or searches "
+    "files (ls, cat, grep, find, mkdir and the like).\n"
     "- Do not give opinions, causes or advice.\n"
     "- Add `fact_assertion` when the claim says a file changed (FILE_CHANGED), a command ran, succeeded or failed "
     "(COMMAND_RAN, COMMAND_SUCCEEDED, COMMAND_FAILED), a check passed or failed (CHECK_PASSED, CHECK_FAILED), or an "
@@ -578,8 +655,37 @@ def _list(items: list[dict[str, Any]]) -> dict[str, Any]:
     return {"shape": "list", "truncated": False, "value": {"items": items}}
 
 
+def _sentence(text: str) -> str:
+    text = text.strip()
+    return text if text.endswith((".", "!", "?")) else text + "."
+
+
+def narrative_prose(result: NarrativeResult) -> str:
+    """Two short paragraphs made only from the claims that were kept. No sentence is added or reworded.
+
+    The first paragraph holds the statements the records verify; the second holds the ones a model
+    check supported and the ones the records contradict, each introduced by a fixed lead-in, so a
+    reader sees how far each sentence is checked. Code writes this text, not a model.
+    """
+    by_basis: dict[str, list[str]] = {BASIS_RECORDS: [], BASIS_MODEL_CHECK: [], BASIS_CONTRADICTED: []}
+    for claim in result.claims:
+        by_basis[claim.basis].append(_sentence(claim.statement))
+    first = " ".join(by_basis[BASIS_RECORDS])
+    second: list[str] = []
+    if by_basis[BASIS_MODEL_CHECK]:
+        second.append("A model check (not calibrated) also supports these: " + " ".join(by_basis[BASIS_MODEL_CHECK]))
+    if by_basis[BASIS_CONTRADICTED]:
+        second.append("The records contradict these statements: " + " ".join(by_basis[BASIS_CONTRADICTED]))
+    paragraphs = [p for p in (first, " ".join(second)) if p]
+    if paragraphs:
+        return "\n\n".join(paragraphs)
+    if result.empty:
+        return "Nothing happened in this window."
+    return f"No summary: {result.reason or 'none was made'}."
+
+
 def narrative_entries(result: NarrativeResult) -> dict[str, dict[str, Any]]:
-    """The four ``narrative.*`` entries of a report, built from a result. They are always present."""
+    """The ``narrative.*`` entries of a report, built from a result. They are always present."""
     groups: dict[str, list[dict[str, Any]]] = {BASIS_RECORDS: [], BASIS_MODEL_CHECK: [], BASIS_CONTRADICTED: []}
     status = {BASIS_RECORDS: "ok", BASIS_MODEL_CHECK: "warn", BASIS_CONTRADICTED: "fail"}
     for claim in result.claims:
@@ -598,7 +704,9 @@ def narrative_entries(result: NarrativeResult) -> dict[str, dict[str, Any]]:
             })
     elif not result.empty:
         summary.append({"text": f"No narrative: {result.reason or 'none was made'}.", "status": "none"})
+    prose = {"shape": "text", "truncated": False, "value": {"markdown": narrative_prose(result), "author": "CAPME"}}
     return {
+        f"{_ENTRY}.prose": prose,
         f"{_ENTRY}.summary": _list(summary),
         f"{_ENTRY}.verified": _list(groups[BASIS_RECORDS]),
         f"{_ENTRY}.model_checked": _list(groups[BASIS_MODEL_CHECK]),

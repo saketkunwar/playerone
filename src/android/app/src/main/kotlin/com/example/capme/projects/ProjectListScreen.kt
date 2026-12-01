@@ -28,6 +28,13 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.capme.ui.ConnectionBadges
 import com.example.capme.ui.LinkKind
@@ -44,20 +52,36 @@ import com.example.capme.ui.Spacing
 import com.example.capme.ui.StatusKind
 import com.example.capme.ui.UiText
 
-/** A small coloured dot followed by a label: connection state, and the status line of a Project. */
+/** A tinted chip with a dot and a label: connection state, and the status of a Project or a session. */
 @Composable
 fun StatusPill(label: String, kind: StatusKind, modifier: Modifier = Modifier) {
     val palette = LocalStatusPalette.current
-    val dot = when (kind) {
-        StatusKind.OK -> palette.ok
+    val tone = when (kind) {
+        StatusKind.OK, StatusKind.WORKING -> palette.ok
+        StatusKind.DONE -> palette.done
         StatusKind.ACTIVE -> MaterialTheme.colorScheme.primary
         StatusKind.WARN -> palette.warn
         StatusKind.BAD -> MaterialTheme.colorScheme.error
         StatusKind.NEUTRAL -> MaterialTheme.colorScheme.outline
     }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.size(10.dp).background(dot, CircleShape))
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // The dot of a working agent pulses, so that "working" is visible at a glance.
+    val pulse by rememberInfiniteTransition(label = "status-pulse").animateFloat(
+        initialValue = 1f,
+        targetValue = 0.35f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 700), RepeatMode.Reverse),
+        label = "status-pulse-alpha",
+    )
+    val dotAlpha = if (kind == StatusKind.WORKING) pulse else 1f
+    Row(
+        modifier
+            .background(tone.copy(alpha = 0.14f), RoundedCornerShape(50))
+            .border(1.dp, tone.copy(alpha = 0.45f), RoundedCornerShape(50))
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Box(Modifier.size(10.dp).background(tone.copy(alpha = dotAlpha), CircleShape))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = tone, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -86,6 +110,7 @@ fun ProjectListScreen(
     onDismissNotice: () -> Unit = {},
     openSessionId: (ProjectSummary) -> String? = { null },
     sessionStatus: (ProjectSummary) -> String? = { null },
+    sessionHold: (ProjectSummary) -> Int = { 0 },
     modifier: Modifier = Modifier,
 ) {
     val badge = ConnectionBadges.of(link, everConnected = projects != null)
@@ -134,7 +159,7 @@ fun ProjectListScreen(
                     contentPadding = PaddingValues(bottom = Spacing.screen),
                 ) {
                     items(projects, key = { it.projectId }) { project ->
-                        ProjectCard(project, onStart, onOpen, openSessionId(project), sessionStatus(project))
+                        ProjectCard(project, onStart, onOpen, openSessionId(project), sessionStatus(project), sessionHold(project))
                     }
                 }
             }
@@ -150,6 +175,7 @@ private fun ProjectCard(
     onOpen: (String) -> Unit,
     sessionId: String?,
     sessionStatus: String?,
+    sessionHold: Int = 0,
 ) {
     var backend by remember(project.projectId) { mutableStateOf(project.defaultBackend) }
     val choices = BackendChoice.entries
@@ -168,7 +194,7 @@ private fun ProjectCard(
                     )
                 }
             }
-            StatusPill(UiText.projectStatus(sessionStatus), UiText.projectStatusKind(sessionStatus))
+            StatusPill(UiText.projectStatus(sessionStatus, sessionHold), UiText.projectStatusKind(sessionStatus, sessionHold))
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 choices.forEachIndexed { i, choice ->
                     SegmentedButton(

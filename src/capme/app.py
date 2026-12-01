@@ -203,6 +203,7 @@ def build_app(
                     presenter_provider=llm,
                     presenter_setting=fe.agent.presenter,
                     kiro_bin=fe.agent.kiro_bin,
+                    on_ungated=fe.agent.on_ungated,
                     max_agent_processes=fe.limits.max_agent_processes,
                     on_release=voice.on_agent_release if voice is not None else None,
                     confirmations=voice.confirmations if voice is not None else None,

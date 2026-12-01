@@ -39,6 +39,7 @@ from capme.agent.projects import Backend, ProjectNotFound, ProjectStore
 from capme.agent.session_state import (
     facts_payload,
     load_turn_facts,
+    stored_session,
     stored_sessions,
 )
 from capme.agent.sessions import GatewayNotice, SessionRecord
@@ -166,7 +167,28 @@ class AgentWire:
 
         return submit
 
+    async def _ensure_loaded(self, session_id: str) -> None:
+        """Load a session stored by an earlier backend process, so that it can be prompted, resumed or closed.
+
+        Without this a restart leaves every stored session unusable (SESSION_NOT_FOUND). An unknown id,
+        or a session whose Project is gone, is left to the gateway, which answers with its notice.
+        """
+        gw = self._gateway
+        if gw.knows(session_id):
+            return
+        record = await stored_session(self._l3, session_id)
+        if record is None:
+            return
+        try:
+            project = await self._projects.get(UUID(record.project_id))
+        except ProjectNotFound:
+            return
+        row = await self._l3.fetchone("SELECT COALESCE(MAX(seq), 0) FROM agent_events WHERE agent_session_id = ?", (session_id,))
+        await gw.adopt_stored(record, project, int(row[0]) if row else 0)
+        self._watch_status(session_id)
+
     async def _submit(self, conn: ClientConnection, session_id: str, text: str, input_kind: str) -> None:
+        await self._ensure_loaded(session_id)
         origin = PromptOrigin(conn.client_id, render_cell_for(conn.cognitive_mode, conn.device_class))
         self._questions.setdefault(session_id, []).append(text)
         await self._gateway.submit_prompt(
@@ -226,8 +248,31 @@ class AgentWire:
             self._caps_known = True
         return self._caps  # type: ignore[no-any-return]
 
+    async def open_holds(self, agent_session_id: str) -> int:
+        """Unresolved Ungated_Actions of a session. While there are any, the session accepts no new prompt."""
+        row = await self._l3.fetchone(
+            "SELECT COUNT(*) FROM ledger_entries WHERE agent_session_id = ? "
+            "AND status = 'PINNED_UNRESOLVED' AND defer_reason = 'UNGATED_ACTION'",
+            (agent_session_id,),
+        )
+        return int(row[0]) if row else 0
+
     async def session_payload(self, record: SessionRecord) -> dict[str, Any]:
-        return {"session": {**record.model_dump(mode="json"), "capabilities": await self.capabilities()}}
+        return {
+            "session": {
+                **record.model_dump(mode="json"),
+                "capabilities": await self.capabilities(),
+                "hold": await self.open_holds(record.agent_session_id),
+            }
+        }
+
+    async def on_ledger_entry(self, entry: Any) -> None:
+        """A ledger entry of a session changed: send every client the session again, so a hold shows or clears."""
+        sid = getattr(entry, "agent_session_id", None)
+        if not sid:
+            return
+        with contextlib.suppress(Exception):
+            await self.broadcast_session(self._gateway.get(str(sid)))
 
     async def _send_session(self, conn: ClientConnection, record: SessionRecord) -> None:
         with contextlib.suppress(Exception):
@@ -259,6 +304,7 @@ class AgentWire:
                 return
             sid = str(ctrl.agent_session_id)
             gw = self._gateway
+            await self._ensure_loaded(sid)
             if ctrl.action == "cancel":
                 await gw.cancel(sid)
             elif ctrl.action == "cancel_and_clear":

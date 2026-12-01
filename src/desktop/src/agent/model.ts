@@ -14,6 +14,8 @@ export type AgentSurface = "VOICE" | "TAP" | "DESKTOP_DIFF";
 export interface AgentSessionState {
   status: string;
   title?: string;
+  /** Unresolved Ungated_Actions; shown by the view, not part of the compiled plan. */
+  hold?: number;
 }
 
 export interface PlanEntryInput {

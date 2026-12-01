@@ -1,3 +1,6 @@
+import { StatusBadge } from "../projects/StatusBadge";
+import { SessionReviewPanel } from "../projects/UngatedReview";
+import type { LedgerEntryView } from "../ledger/entries";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { RenderCellView } from "../cells";
@@ -187,6 +190,109 @@ function isCspView(v: unknown): v is CspView {
     typeof r.spoken_projection === "object" && r.spoken_projection !== null && Array.isArray(r.provenance_ledger);
 }
 
+
+function TimelineItem({ it }: { it: Rec }): ReactElement {
+  return (
+    <li data-kind={str(it.type)}>
+      {it.type === "AgentText" ? (
+        <>
+          <small>{str(it.label)}</small>
+          <MarkdownText text={str(it.text)} />
+        </>
+      ) : it.type === "ToolCall" ? (
+        <>
+          {str(it.output) === "" ? (
+            `${str(it.title)} [${str(it.status)}]`
+          ) : (
+            <details className="tool-fold">
+              <summary>{str(it.title)} [{str(it.status)}]</summary>
+              <MarkdownText text={str(it.output)} diagrams={false} />
+            </details>
+          )}
+        </>
+      ) : it.type === "Decision" ? (
+        `Decision ${str(it.proposal_id)}: ${str(it.outcome)}`
+      ) : (
+        str(it.text) + (it.type === "Plan" ? ` [${str(it.status)}]` : "")
+      )}
+    </li>
+  );
+}
+
+export interface TurnGroup {
+  turnId: string;
+  prompt: string;
+  items: Rec[];
+}
+
+/** Timeline items cut into one group per turn, in order. Items without a turn go into the group before them. */
+export function groupByTurn(items: readonly Rec[]): TurnGroup[] {
+  const groups: TurnGroup[] = [];
+  for (const it of items) {
+    const id = str(it.turn_id);
+    let g = groups[groups.length - 1];
+    if (g === undefined || (id !== "" && g.turnId !== id)) {
+      g = { turnId: id, prompt: "", items: [] };
+      groups.push(g);
+    }
+    if (it.type === "Prompt" && g.prompt === "") g.prompt = str(it.text);
+    g.items.push(it);
+  }
+  return groups;
+}
+
+function oneLine(text: string, max = 120): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
+}
+
+/**
+ * The agent timeline with one fold per turn. The latest turn starts open and the others closed; the person's
+ * own choice per turn is kept while new events arrive.
+ */
+export function TimelineView({ items }: { items: readonly Rec[] }): ReactElement {
+  const groups = useMemo(() => groupByTurn(items), [items]);
+  const [chosen, setChosen] = useState<Record<string, boolean>>({});
+  const last = groups.length - 1;
+  const isOpen = (g: TurnGroup, i: number): boolean => chosen[g.turnId] ?? i === last;
+  const setAll = (open: boolean): void => {
+    setChosen(Object.fromEntries(groups.map((g) => [g.turnId, open])));
+  };
+  return (
+    <section aria-label="Timeline" data-testid="timeline">
+      {groups.length > 1 && (
+        <div className="timeline-tools">
+          <button type="button" data-action="expand-all" onClick={() => { setAll(true); }}>Expand all</button>
+          <button type="button" data-action="collapse-all" onClick={() => { setAll(false); }}>Collapse all</button>
+        </div>
+      )}
+      {groups.map((g, i) => {
+        const open = isOpen(g, i);
+        const tools = g.items.filter((it) => it.type === "ToolCall").length;
+        return (
+          <div key={`${g.turnId}-${String(i)}`} className="turn-fold" data-testid="turn-fold" data-turn-id={g.turnId} data-open={open ? "true" : "false"}>
+            <button
+              type="button"
+              className="turn-head"
+              aria-expanded={open}
+              data-action="toggle-turn"
+              onClick={() => { setChosen((c) => ({ ...c, [g.turnId]: !open })); }}
+            >
+              <span aria-hidden="true">{open ? "▾" : "▸"}</span> Turn {String(i + 1)}: {oneLine(g.prompt) || "(no prompt)"}
+              <small> {tools === 1 ? "1 tool call" : `${String(tools)} tool calls`}</small>
+            </button>
+            {open && (
+              <ol>
+                {g.items.map((it, j) => <TimelineItem key={j} it={it} />)}
+              </ol>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 function Block(props: {
   block: AgentViewBlock;
   send: SendFn;
@@ -218,29 +324,7 @@ function Block(props: {
       );
     }
     case "Timeline":
-      return (
-        <ol aria-label="Timeline" data-testid="timeline">
-          {arr(block.items).map((it, i) => (
-            <li key={i} data-kind={str(it.type)}>
-              {it.type === "AgentText" ? (
-                <>
-                  <small>{str(it.label)}</small>
-                  <MarkdownText text={str(it.text)} />
-                </>
-              ) : it.type === "ToolCall" ? (
-                <>
-                  {str(it.title)} [{str(it.status)}]
-                  {str(it.output) !== "" && <MarkdownText text={str(it.output)} diagrams={false} />}
-                </>
-              ) : it.type === "Decision" ? (
-                `Decision ${str(it.proposal_id)}: ${str(it.outcome)}`
-              ) : (
-                str(it.text) + (it.type === "Plan" ? ` [${str(it.status)}]` : "")
-              )}
-            </li>
-          ))}
-        </ol>
-      );
+      return <TimelineView items={arr(block.items)} />;
     case "FactsPanel":
       return (
         <section aria-label="Facts" data-testid="facts">
@@ -379,11 +463,11 @@ export function BriefPanel(props: {
     }
   }
   return (
-    <section aria-label="Session brief" data-testid="session-brief" data-template={BRIEF_TEMPLATE_ID}>
-      <h3>Where we left off</h3>
+    <details open className="view-fold brief-fold" aria-label="Session brief" data-testid="session-brief" data-template={BRIEF_TEMPLATE_ID}>
+      <summary><strong>Where we left off</strong></summary>
       {failed && doc !== null && <p role="status" data-testid="brief-stale">The brief could not be refreshed.</p>}
       {body}
-    </section>
+    </details>
   );
 }
 
@@ -405,6 +489,8 @@ export interface SessionViewProps {
   /** Opens the audit page of this session (Req 17.4). */
   onAudit?: () => void;
   onAnswered?: (proposalId: string, outcome: "APPROVED" | "DECLINED") => void;
+  /** Open UNGATED_ACTION entries of this session and how to mark one reviewed. */
+  review?: { entries: readonly LedgerEntryView[]; onResolve: (entryId: string) => void };
 }
 
 export function PromptBox(props: { disabled: boolean; onPrompt: (text: string) => void }): ReactElement {
@@ -426,6 +512,12 @@ export function PromptBox(props: { disabled: boolean; onPrompt: (text: string) =
   );
 }
 
+/** The last `n` commands the agent ran without approval in this session. */
+function recentUngated(input: AgentViewInput, n: number): string[] {
+  const all = input.turns.flatMap((t) => input.facts_by_turn[t.turn_id]?.ungated ?? []);
+  return n <= 0 ? [] : all.slice(-n);
+}
+
 export function SessionView(props: SessionViewProps): ReactElement {
   const { input, caps, actions, deskOpen } = props;
   const [tab, setTab] = useState<"agent" | "summary">("agent");
@@ -434,6 +526,17 @@ export function SessionView(props: SessionViewProps): ReactElement {
   const ended = TERMINAL_STATUSES.includes(status);
   return (
     <section aria-label="Agent session" data-testid="session-view">
+      <div data-testid="session-status-bar">
+        <StatusBadge status={status} hold={input.session.hold ?? 0} />
+      </div>
+      {props.review !== undefined && (
+        <SessionReviewPanel
+          entries={props.review.entries}
+          commands={recentUngated(input, props.review.entries.length)}
+          onResolve={props.review.onResolve}
+          {...(props.onPrompt !== undefined && !ended ? { onPrompt: props.onPrompt } : {})}
+        />
+      )}
       {deskOpen != null && (
         <div role="status" data-testid="desk-open-banner">
           Open on desk: turn {deskOpen.turn_index}.{" "}

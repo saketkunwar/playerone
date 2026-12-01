@@ -125,6 +125,8 @@ function newId(): string {
 export class AgentEventApplier {
   private readonly cursors = new Map<string, number>();
   private readonly pending = new Set<string>();
+  /** Per session: the `from_seq` already requested for the current gap, and the seqs seen past it. */
+  private readonly gaps = new Map<string, { from: number; seen: Set<number> }>();
 
   constructor(private readonly handlers: AgentEventApplierHandlers) {}
 
@@ -163,14 +165,26 @@ export class AgentEventApplier {
     const last = this.lastApplied(sessionId);
     if (seq <= last) return;
     if (seq > last + 1) {
-      this.handlers.onSubscribe({
-        v: envelope.v,
-        id: newId(),
-        type: "agent.subscribe",
-        payload: { agent_session_id: sessionId, from_seq: last + 1 },
-      });
-      return;
+      const gap = this.gaps.get(sessionId);
+      if (gap === undefined || gap.from !== last + 1) {
+        // Ask once per gap; later events past the same gap wait for that replay.
+        this.gaps.set(sessionId, { from: last + 1, seen: new Set([seq]) });
+        this.handlers.onSubscribe({
+          v: envelope.v,
+          id: newId(),
+          type: "agent.subscribe",
+          payload: { agent_session_id: sessionId, from_seq: last + 1 },
+        });
+        return;
+      }
+      if (!gap.seen.has(seq)) {
+        gap.seen.add(seq);
+        return;
+      }
+      // The replay sent this event again without the missing ones: the backend has no record
+      // of them, so step over the hole instead of asking again forever.
     }
+    this.gaps.delete(sessionId);
     const body = event.payload as Rec;
     const mergedTo = body.merged_seq_to;
     this.cursors.set(sessionId, isInt(mergedTo, seq) ? mergedTo : seq);

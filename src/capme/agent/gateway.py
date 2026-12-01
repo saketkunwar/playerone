@@ -442,6 +442,29 @@ class AgentGateway:
 
     # ----- start / resume -----
 
+    def knows(self, session_id: str) -> bool:
+        return str(session_id) in self._runtimes
+
+    async def adopt_stored(self, record: SessionRecord, project: Any, last_seq: int = 0) -> SessionRecord:
+        """Make a session stored by an earlier backend process usable: prompt it, resume it, subscribe to it.
+
+        The runtime has no child process and holds no slot; ``resume_session`` starts the child with
+        ``session/load`` (Req 4.7). A live status is stored as SUSPENDED, because no child is running.
+        New events continue after ``last_seq`` so that they never reuse a stored ``seq``. A closed or
+        failed session is adopted as it is, so that it can still be opened and read.
+        """
+        sid = record.agent_session_id
+        existing = self._runtimes.get(sid)
+        if existing is not None:
+            return existing.record
+        if record.status not in (SessionStatus.CLOSED, SessionStatus.FAILED, SessionStatus.SUSPENDED, SessionStatus.INTERRUPTED):
+            record = record.model_copy(update={"status": SessionStatus.SUSPENDED})
+        runtime = SessionRuntime(record=record, project=project, sink=None, has_slot=False)
+        runtime.seq = max(0, int(last_seq))
+        runtime.sink = self._wrap_sink(runtime, _FanoutSink(runtime, self._persist_event))
+        self._runtimes[sid] = runtime
+        return record
+
     async def start_session(
         self,
         project: Any,

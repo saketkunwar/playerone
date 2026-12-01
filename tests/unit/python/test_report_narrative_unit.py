@@ -439,8 +439,8 @@ def test_report_entries_group_claims_by_basis_and_link_each_to_its_claim() -> No
         dropped=2, message_id="mid", classifier_ready=True,
     )
     entries = narrative_entries(result)
-    assert set(entries) == {"narrative.summary", "narrative.verified", "narrative.model_checked", "narrative.contradicted"}
-    items = {k: v["value"]["items"] for k, v in entries.items()}
+    assert set(entries) == {"narrative.prose", "narrative.summary", "narrative.verified", "narrative.model_checked", "narrative.contradicted"}
+    items = {k: v["value"]["items"] for k, v in entries.items() if v["shape"] == "list"}
     assert items["narrative.verified"] == [{"text": "A.", "status": "ok", "ref": {"kind": "CSP", "id": "mid#0"}}]
     assert items["narrative.model_checked"][0]["status"] == "warn"
     assert items["narrative.contradicted"][0]["ref"] == {"kind": "CSP", "id": "mid#2"}
@@ -450,4 +450,64 @@ def test_report_entries_group_claims_by_basis_and_link_each_to_its_claim() -> No
 def test_no_narrative_says_why_and_the_entries_are_always_there() -> None:
     entries = narrative_entries(NarrativeResult(reason="no model is configured"))
     assert entries["narrative.summary"]["value"]["items"][0]["text"] == "No narrative: no model is configured."
-    assert all(v["shape"] == "list" for v in entries.values())
+    assert all(v["shape"] == "list" for k, v in entries.items() if k != "narrative.prose")
+    assert entries["narrative.prose"]["value"] == {"markdown": "No summary: no model is configured.", "author": "CAPME"}
+
+
+# ---------- outcome-first digest and the prose summary ----------------------------------------
+
+
+def test_digest_shows_checks_and_failures_before_look_only_commands() -> None:
+    commands = [
+        {"command": "ls -la /p/engine_ref", "exit_code": 0},
+        {"command": "cat notes.md", "exit_code": 0},
+        {"command": "mkdir -p /p/scratch", "exit_code": 0},
+        {"command": "cd /p && .venv/bin/python notebook/demo.py", "exit_code": 1},
+        {"command": "cd /p && .venv/bin/pytest tests -q", "exit_code": 0},
+        {"command": "cd /p && .venv/bin/mypy --strict notebook", "exit_code": 0},
+        {"command": "cd /p && uv pip install --python .venv/bin/python pytest", "exit_code": 0},
+    ]
+    picked = [c["command"] for c in nv.outcome_commands(commands)]
+    assert picked == [
+        "cd /p && .venv/bin/pytest tests -q",
+        "cd /p && .venv/bin/mypy --strict notebook",
+        "cd /p && .venv/bin/python notebook/demo.py",
+        "cd /p && uv pip install --python .venv/bin/python pytest",
+    ]
+    assert len(nv.outcome_commands(commands * 3)) == nv.COMMANDS_PER_TURN
+
+
+def test_a_check_is_recognised_by_the_program_it_runs() -> None:
+    is_check = nv._is_check
+    assert is_check("cd /p && PYTHONPATH=/p .venv/bin/python -m pytest tests -v 2>&1 | head -100")
+    assert is_check("npm test") and is_check("npx tsc --noEmit") and is_check("tsc --noEmit")
+    assert not is_check("uv pip install --python .venv/bin/python mypy pytest")
+    assert not is_check("echo pytest")
+
+
+def test_digest_keeps_look_only_commands_when_there_is_nothing_else() -> None:
+    commands = [{"command": "ls", "exit_code": 0}, {"command": "VAR=1 /usr/bin/cat x", "exit_code": 0}]
+    assert [c["command"] for c in nv.outcome_commands(commands)] == ["ls", "VAR=1 /usr/bin/cat x"]
+
+
+def test_prose_is_two_paragraphs_made_only_of_kept_claims() -> None:
+    result = NarrativeResult(
+        claims=[nv.ReportClaim("The user asked to build the notebook", BASIS_RECORDS, 0),
+                nv.ReportClaim("pytest tests passed.", BASIS_RECORDS, 1),
+                nv.ReportClaim("Turn 2 ended END_TURN.", BASIS_MODEL_CHECK, 2),
+                nv.ReportClaim("File a.py was deleted.", BASIS_CONTRADICTED, 3)],
+        message_id="mid",
+    )
+    first, second = nv.narrative_prose(result).split("\n\n")
+    assert first == "The user asked to build the notebook. pytest tests passed."
+    assert second == (
+        "A model check (not calibrated) also supports these: Turn 2 ended END_TURN. "
+        "The records contradict these statements: File a.py was deleted."
+    )
+    assert narrative_entries(result)["narrative.prose"]["value"]["author"] == "CAPME"
+
+
+def test_prose_for_an_empty_window_and_for_records_only() -> None:
+    assert nv.narrative_prose(NarrativeResult(empty=True)) == "Nothing happened in this window."
+    only = NarrativeResult(claims=[nv.ReportClaim("Check pytest -q failed.", BASIS_RECORDS, 0)])
+    assert nv.narrative_prose(only) == "Check pytest -q failed."

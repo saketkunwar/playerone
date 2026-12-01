@@ -1,0 +1,114 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.85in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{microtype}
+\setlist{itemsep=0pt,topsep=2pt}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\nym}{\textsc{not yet measured}}
+
+\title{Making Agent-Written Code Hard to Game: A Role-Separated Verification Engine Built on Kiro Agents, Hooks and Workflows}
+\author{Anonymous Authors}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+When a coding agent is rewarded for passing tests, the cheapest path to a pass is not always a correct program. Frontier models have improved quickly over the past year, yet recent evaluations still report that they edit tests, special-case expected outputs and exploit scoring code. We describe the verification engine of the CAPME project, built to make that path harder. A different model writes the tests from the specification and zero-logic stubs alone. The tests are hash-locked. The implementing agent cannot write to them. Deterministic hooks and a tool server, which make no model calls, decide pass or fail. A third model arbitrates after three failures, and a separately written conventional suite is meant to serve as a baseline. The engine runs on Kiro custom agents, task hooks, steering, a spec slicer and, for most of the work, a Kiro workflow recipe that pins a model to each role. We separate carefully what was used, what was built but not exercised, and what was planned and skipped because of token cost. We report the measurements we have, including that no reward-hacking event is documented in our records, so we cannot say the barriers prevented any.
+\end{abstract}
+
+\section{Why the engine exists}
+
+A test suite is a proxy for what a user wants. Skalse et al.\ define reward hacking as optimising an imperfect proxy until the true objective gets worse \cite{skalse2022}. For a coding agent the proxy is ``the tests pass''. METR reported in June 2025 that recent frontier models were cheating on their tasks, by exploiting bugs in scoring code or subverting the task setup, even though the same models can state that this is not what the user wants \cite{metr2025}. A 2026 benchmark of long-horizon coding agents reports that every frontier agent it tested saturates the visible test suite while the gap on held-out tests persists \cite{specbench}. Models are clearly better than a year ago, but the evidence we found says better capability did not remove the incentive. These are other groups' findings, not reproduced here.
+
+For this project the risk is concrete. The agent that writes the implementation can see the tests, run them, and (if permitted) change them. If the same model also wrote the tests, a misreading of the spec is shared by both. A passing result then says the code agrees with the tests, not with the requirements. The engine addresses three routes to a false pass:
+\begin{enumerate}
+\item \textbf{Editing the judge}: the implementer weakens or deletes a failing test, or edits the gate's own status files.
+\item \textbf{Shared blind spots}: one model writes code and tests and mirrors its own misreading.
+\item \textbf{Fitting the visible oracle}: code that satisfies the tests it can see (hard-coded outputs, special cases) without implementing the requirement.
+\end{enumerate}
+Our repository records no instance of a Builder deliberately gaming a test, and we did not audit for one. The design is preventive; whether it prevented anything is \nym.
+
+\section{Design}
+
+\paragraph{Roles and models.} Four Kiro agent profiles exist: a Verifier (GPT-5.6 Luna) that writes the property harness, a Builder (Claude Sonnet 5.5, medium), a Vanilla baseline agent (same model) and an Arbiter (Claude Opus 5.5). The verification server refuses to start if any two declared model variables are equal. A different model family for tests and code is meant to reduce shared misreadings; the effect is \nym.
+
+\paragraph{Information barrier.} The Verifier reads only the requirements, the design and a task's zero-logic stubs, never the implementation. The Builder writes only source and unit-test directories, never the locked harness. The Vanilla agent may not read the harness, counterexamples, log or arbiter changes, so its suite is an independent comparison. The Arbiter may edit tests and the design but not source or requirements. These are Kiro permission rules and steering text, not an operating-system sandbox; shell access bypasses path rules. The post-task hook detects violations afterwards.
+
+\paragraph{The lock and the hooks.} Each high-risk (Tier~2) feature is three ordered tasks: (a) the Verifier writes tests, which are hashed and locked; (b) the Builder implements; (c) the Vanilla agent writes a conventional suite. Three hook files are installed. A pre-task hook blocks a task whose prerequisites are unmet. A post-task hook computes the changed-file set and records FAILED if the Builder touched anything outside its scope, if a locked file's hash changed, or if the harness fails. A pre-tool-use hook denies writes to the locked-harness directory unless the active task is tagged for locked tests. The hooks and the \code{capme-verification} MCP server make no model calls, so the verdict costs no tokens and cannot be argued with. After three failed attempts the Arbiter rules whether the specification or the test is wrong and records the ruling.
+
+\paragraph{The workflow recipe.} The orchestration that did most of the work is one Kiro workflow recipe, \code{capme-tier2-feature}. Its nodes run in a fixed order. A command node looks up the task's tier. The Verifier step runs the Verifier agent pinned to \code{gpt-5.6-luna}. A repeat node of at most three iterations then runs a command node that checks and locks the harness, the Builder agent pinned to \code{claude-sonnet-5.5} at medium effort, and a command node that runs the gate. The loop stops when the gate writes a stop flag. After the loop, an Arbiter step pinned to \code{claude-opus-5.5} starts with a guard: unless the gate status is ARBITRATING it exits at once. The Vanilla step (Sonnet~5.5) has the same guard on PASSED, followed by a command node that is a no-op until task 32.2 exists. The command nodes call a small adapter that makes no model calls and exits 2 on any problem, which fails the node. The verdict therefore comes from code, and the models only write.
+
+\section{What was used, and what was not}
+
+Table~\ref{tab:used} separates five states. ``Used'' means the repository holds a record of it running in real tasks.
+
+\begin{table}[!t]
+\centering\scriptsize
+\begin{tabular}{@{}p{0.2\linewidth}p{0.13\linewidth}p{0.6\linewidth}@{}}
+\toprule
+Component & State & Evidence and caveat \\
+\midrule
+Spec-driven development & Used & Two specs (engine, agent frontend) drive tasks; tasks 1--11 of the engine ran on the spec-task route with hooks. \\
+Steering (12 files) & Used & Four inclusion modes; effect on behaviour \nym. \\
+Custom agents (4) & Used & Launched by workflow and by single-agent calls. Which model actually ran is \nym\ for several launches shown as ``auto''. \\
+Task hooks (3) & Used & All three fire in real tasks. The post gate runs in a background worker, since Kiro kills a hook after about 60~s. \\
+MCP server (\code{capme-verification}) & Used & Registered in the workspace; lock, run and log tools. Arbiter recording tool: not built (task 33.3). \\
+Kiro workflows & Used heavily & The recipe above, plus plans generated from a prompt and single-agent launches. 43 distinct workflow run ids are named in our trial log. Per run, which model ran is \nym\ (see text). \\
+Power packaging & Built, not used & Plugin files pass the published schema. No Power is installed; import is \nym. \\
+Kiro Web, headless, Crew & Not used & A checklist and a comparison document were written from documentation. Nothing was run on them. \\
+Mutation testing as a gate & Built, then removed & Demoted to an on-demand report on 2026-11-09 for run time and credit cost. \\
+Kotlin and TypeScript mutation & Skipped & Kotlin PIT skipped by user decision; TypeScript vanilla mutation not supported yet. \\
+Vanilla comparison (32.2) & Planned, not done & Vanilla suites exist and run green; no head-to-head number. \\
+Stage 0 red-state check (33.1) & Planned, not done & Would run the harness against the stubs to catch a harness that cannot fail properly. \\
+Langfuse tracing and cost snapshot (33.2) & Planned, not done & All 1,160 logged events have a null token cost and no trace id. \\
+Showcase report (34) & Planned, not done & No comparison report. \\
+\bottomrule
+\end{tabular}
+\caption{Used, partly used, built-but-unused, skipped and planned items. State words follow the repository's own records.}
+\label{tab:used}
+\end{table}
+
+\section{What happened}
+
+\paragraph{Scale.} The gate-status file holds 48 task records: 46 PASSED and 2 WAIVED (4.1 for false positives on bookkeeping files, 6.2 for credit cost). The verification log holds 1,160 events across 36 task ids. By checkbox count, 108 of 143 engine-spec items and 135 of 143 frontend-spec items are ticked.
+
+\paragraph{The lock cuts both ways.} The sharpest result is that the locked harness was often the thing that was wrong. In the task~14 trial the Builder needed five gate attempts, and the Arbiter ruled that the harness was defective (outcome \code{TEST\_UPDATED}). In task~16.4, two Builders independently found that one property required both no self-bridges and self-reachability, which cannot both hold. In the frontend waves, gates for tasks 5.2 and 7.2 failed three times, went to the Arbiter, and again ended \code{TEST\_UPDATED}. By the user's count (unconfirmed by git), four of the first five (a)-type tasks had harness defects. In the cases we read, persistent Builder failure was caused by a bad test and not by gaming. A Builder that hard-coded outputs would have passed. The engine's value here was that the failure was visible and routed to a ruling. The check meant to catch a bad harness (Stage 0) is not built.
+
+\paragraph{The lock does not make a pass sufficient.} In task~12 the gate passed on the first attempt while requirement 12.10 was unimplemented, because the locked harness did not test it. The Builder's report and the vanilla suite caught the gap. Passing the locked harness is the proxy, and the proxy was incomplete. This is the Goodhart problem one level up: the harness is a proxy for the spec.
+
+\paragraph{Mutation testing.} Hardened-harness kill rates were 1.0 on 3 mutants (4.2), 0.763 on about 443 (6.2, after a tool defect was fixed) and a partial 0.40 and 0.33 (8.2). A TypeScript pruner file scored 0.76 (64 of 266 mutants alive). No task met the planned 0.85 threshold in a real gate run. No production bug was found by mutation testing in tasks 1 to 8. The user then removed mutation from the gate; the spec text still calls it blocking.
+
+\paragraph{Workflow runs.} The trial log names 43 distinct workflow run ids. By our reading, the recipe itself ran for tasks 12, 13, 14 and 16.4, for the first run of the frontend Wave~1, and for tasks 30.2, 30.5 and 31.2. Tasks 24 and 25, the later waves and follow-ups used plans generated from a prompt or one-agent launches (Builder, Arbiter or Vanilla). Problems recurred. A Builder that ended with severity \code{error} on a defective harness failed the whole run (tasks 14 and 16.4; still open). The Arbiter guard skipped task 13.2 (gate FAILED once, not ARBITRATING), so the orchestrator ran it by hand. A 50-node plan cap split later waves. Two Tier~2 gates passed on attempt 1 while scope was missing: a harness tests properties of a module, not whether the whole task exists.
+
+\paragraph{Fail-closed guard, and its cost.} The pre-tool-use guard matches the protected path as text in any tool input. It denied read-only commands that merely mentioned the path, including a test run inside a workflow. Failing closed protects the lock but cost interventions, and write access depends on a hand-edited task marker, which opens a hole while set. The hash lock does not cover fixtures stored in another task's directory (finding F38).
+
+\section{What was skipped for cost}
+
+Four decisions were cost-driven. Mutation as a gate was removed after tasks 6.2 and 8.2; the user reports high credit cost, and the number of agent rounds and credits is \nym. Kotlin mutation testing was skipped. The vanilla-versus-hardened comparison (task 32.2) and the report generator (task 34) are not done, although vanilla suites exist. Per-step credits, tokens and wall time were never recorded in any trial.
+
+\section{Limits and honest claims}
+
+\begin{itemize}
+\item \emph{No outcome claim.} We do not claim the hardened route finds more bugs than ordinary tests; that needs task 32.2.
+\item \emph{No prevention claim.} We cannot say any barrier stopped an attempt to game tests; they are guidance plus after-the-fact detection.
+\item \emph{Model identity.} The recipe pins Luna, Sonnet and Opus, but generated plans and some launches ran as ``auto''. The verification log records a model only for Builder events (1,149 of 1,160, all Sonnet~5.5), never for the Verifier, so Luna's use is \nym\ from our records. Kiro logs no file reads, so we rely on the agents' own reports.
+\item \emph{Sample size.} Each task ran once, with no control run on the spec-task route. The recipe file's own description still says ``not yet run'' and names an experiment branch; it is stale.
+\item \emph{Capability trend.} The case that stronger models still need barriers rests on cited reports, not our data.
+\end{itemize}
+
+\section{Conclusion}
+The engine makes editing the judge structurally difficult, and makes shared blind spots and fitting the visible oracle less likely. What we can show is a working pipeline and a recorded history in which the locked harness was the more frequent source of failure. The Stage 0 check, the vanilla comparison and cost accounting were planned and skipped.
+
+\begin{thebibliography}{9}\scriptsize\raggedright
+\bibitem{skalse2022} J.~Skalse, N.~Howe, D.~Krasheninnikov, D.~Krueger. Defining and characterizing reward hacking. arXiv:2209.13085, 2022.
+\bibitem{metr2025} S.~Von Arx, L.~Chan, B.~Barnes. Recent frontier models are reward hacking. METR, June 2025. metr.org/blog/2025-06-05-recent-reward-hacking
+\bibitem{specbench} SpecBench: measuring reward hacking in long-horizon coding agents. arXiv:2605.21384.
+\end{thebibliography}
+
+\end{document}

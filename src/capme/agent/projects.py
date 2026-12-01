@@ -54,6 +54,8 @@ FIXED_CRITICAL_SCOPES: tuple[str, ...] = (
 
 Autonomy = Literal["ASK", "ROUTINE", "YOLO"]
 UnlistedAction = Literal["HOLD", "ALLOW"]
+#: What an Ungated_Action does to the session (Req 10.4, 10.5). None follows ``[agent] on_ungated``.
+OnUngated = Literal["suspend", "alert"]
 DEFAULT_MAX_TURN_MIN = 120
 DEFAULT_MAX_HOLD_MIN_AUTONOMOUS = 720
 MAX_HOLD_MIN_ASK = 240  # Req 9.8; ROUTINE and YOLO allow up to 1440 (Req 25.14)
@@ -117,6 +119,7 @@ class Project(BaseModel):
     routine_commands: tuple[str, ...] = ()
     hard_stop_commands: tuple[str, ...] = ()
     unlisted_action: UnlistedAction = "HOLD"
+    on_ungated: OnUngated | None = None
     max_turn_min: int | None = Field(default=None, ge=5, le=1440)  # default 120 at ROUTINE/YOLO
     max_hold_min: int | None = Field(default=None, ge=1, le=1440)  # default 720 at ROUTINE/YOLO
 
@@ -158,6 +161,7 @@ class ProjectCreate(BaseModel):
     routine_commands: list[str] = []
     hard_stop_commands: list[str] = []
     unlisted_action: UnlistedAction = "HOLD"
+    on_ungated: OnUngated | None = None
     max_turn_min: int | None = Field(default=None, ge=5, le=1440)
     max_hold_min: int | None = Field(default=None, ge=1, le=1440)
 
@@ -187,6 +191,7 @@ class ProjectPatch(BaseModel):
     routine_commands: list[str] | None = None
     hard_stop_commands: list[str] | None = None
     unlisted_action: UnlistedAction | None = None
+    on_ungated: OnUngated | None = None
     max_turn_min: int | None = Field(default=None, ge=5, le=1440)
     max_hold_min: int | None = Field(default=None, ge=1, le=1440)
 
@@ -333,6 +338,7 @@ _CONFIG_KEYS = (
     "routine_commands",
     "hard_stop_commands",
     "unlisted_action",
+    "on_ungated",
     "max_turn_min",
     "max_hold_min",
 )

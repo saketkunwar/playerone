@@ -18,6 +18,7 @@ from uuid import UUID, uuid4
 
 from pydantic import JsonValue
 
+from capme.agent.wrapup import with_wrap_up
 from capme.agent.backend import EventSink
 from capme.agent.backends.kiro import mapping
 from capme.agent.backends.kiro.acp import AcpConnection, ConnectionClosed, Message, RpcError
@@ -185,7 +186,7 @@ class KiroAcpBackend:
                 "session/prompt",
                 {
                     "sessionId": session.backend_session_id,
-                    "prompt": [{"type": "text", "text": text}],
+                    "prompt": [{"type": "text", "text": with_wrap_up(str(text))}],
                 },
             )
             stop = mapping.map_stop_reason(

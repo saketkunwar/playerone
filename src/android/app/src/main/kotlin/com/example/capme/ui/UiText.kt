@@ -10,7 +10,15 @@ import java.util.Locale
  */
 
 /** How a status is coloured. */
-enum class StatusKind { OK, ACTIVE, WARN, BAD, NEUTRAL }
+enum class StatusKind {
+    OK, ACTIVE, WARN, BAD, NEUTRAL,
+
+    /** The agent is working: green, with a pulsing dot. */
+    WORKING,
+
+    /** The agent finished its turn: blue. */
+    DONE,
+}
 
 /** State of the connection chip. */
 enum class LinkKind { ONLINE, CONNECTING, OFFLINE }
@@ -48,44 +56,50 @@ object UiText {
         BackendChoice.DIRECT -> "Direct model"
     }
 
-    fun sessionStatus(raw: String?): String = when (raw?.trim()) {
-        null, "" -> "Starting"
-        "IDLE" -> "Ready"
-        "RUNNING" -> "Working"
-        "AWAITING_APPROVAL" -> "Waiting for your approval"
-        "STARTING" -> "Starting"
-        "ERROR" -> "Something went wrong"
-        "FAILED" -> "Failed"
-        "CLOSED" -> "Ended"
-        "SUSPENDED" -> "Paused"
-        else -> humanize(raw)
+    /**
+     * The status of a session in plain words, the same words as the desk. A session with an open [hold]
+     * (an action it ran without approval) shows "Review needed" unless it is working or has ended.
+     */
+    fun sessionStatus(raw: String?, hold: Int = 0): String {
+        val status = raw?.trim().orEmpty()
+        if (hold > 0 && status !in HOLD_EXEMPT) return "Review needed"
+        return when (status) {
+            "" -> "Starting"
+            "STARTING" -> "Starting"
+            "RUNNING" -> "Working"
+            "WAITING_ON_USER", "AWAITING_APPROVAL" -> "Needs you"
+            "IDLE" -> "Finished"
+            "STALLED" -> "Stalled"
+            "INTERRUPTED" -> "Interrupted"
+            "SUSPENDED" -> "Sleeping"
+            "ERROR" -> "Something went wrong"
+            "FAILED" -> "Failed"
+            "CLOSED" -> "Closed"
+            else -> humanize(status)
+        }
     }
 
-    fun statusKind(raw: String?): StatusKind = when (raw?.trim()) {
-        "IDLE" -> StatusKind.OK
-        "RUNNING", "STARTING" -> StatusKind.ACTIVE
-        "AWAITING_APPROVAL" -> StatusKind.WARN
-        "ERROR", "FAILED" -> StatusKind.BAD
-        else -> StatusKind.NEUTRAL
+    fun statusKind(raw: String?, hold: Int = 0): StatusKind {
+        val status = raw?.trim().orEmpty()
+        if (hold > 0 && status !in HOLD_EXEMPT) return StatusKind.WARN
+        return when (status) {
+            "RUNNING", "STARTING", "" -> StatusKind.WORKING
+            "IDLE" -> StatusKind.DONE
+            "WAITING_ON_USER", "AWAITING_APPROVAL", "STALLED", "INTERRUPTED" -> StatusKind.WARN
+            "ERROR", "FAILED" -> StatusKind.BAD
+            else -> StatusKind.NEUTRAL
+        }
     }
+
+    /** Statuses that keep their own label while a hold is open: working, failed or ended. */
+    private val HOLD_EXEMPT = setOf("RUNNING", "STARTING", "FAILED", "ERROR", "CLOSED")
 
     /** Status line of a Project card: [session] is the raw status of its open session, or null when it has none. */
-    fun projectStatus(session: String?): String = when (session?.trim()) {
-        null, "" -> "Ready"
-        "RUNNING" -> "Session running"
-        "AWAITING_APPROVAL" -> "Needs your approval"
-        "STARTING" -> "Session starting"
-        "IDLE" -> "Session open"
-        else -> "Ready"
-    }
+    fun projectStatus(session: String?, hold: Int = 0): String =
+        if (session.isNullOrBlank()) "Ready" else sessionStatus(session, hold)
 
-    fun projectStatusKind(session: String?): StatusKind = when (session?.trim()) {
-        null, "" -> StatusKind.NEUTRAL
-        "RUNNING", "STARTING" -> StatusKind.ACTIVE
-        "AWAITING_APPROVAL" -> StatusKind.WARN
-        "IDLE" -> StatusKind.OK
-        else -> StatusKind.NEUTRAL
-    }
+    fun projectStatusKind(session: String?, hold: Int = 0): StatusKind =
+        if (session.isNullOrBlank()) StatusKind.NEUTRAL else statusKind(session, hold)
 
     fun renderCell(raw: String): String = when (raw) {
         "GLANCEABLE_MOBILE", "GLANCEABLE_DESKTOP" -> "Glance"

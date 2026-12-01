@@ -446,6 +446,29 @@ def _plural(n: int, one: str, many: str | None = None) -> str:
     return f"{n} {one if n == 1 else (many or one + 's')}"
 
 
+def agent_summary(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The latest end-of-turn summary an agent wrote in the window, as unverified agent text (Req 28.4).
+
+    Turns without a summary are skipped. With none in the window the entry says so, written by CAPME.
+    """
+    best: tuple[str, Mapping[str, Any]] | None = None
+    for r in _of(rows, "turn_detail"):
+        text = r.get("summary")
+        if not isinstance(text, str) or not text.strip():
+            continue
+        when = str(r.get("ended_at") or "")
+        if best is None or when >= best[0]:
+            best = (when, r)
+    if best is None:
+        markdown = "No agent summary in this window. Agents add one at the end of each turn."
+        return {"shape": "text", "truncated": False, "value": {"markdown": markdown, "author": "CAPME"}}
+    r = best[1]
+    turn = str(r.get("id", "")).rsplit(":", 1)[-1]
+    source = f'From turn {turn} of session "{r.get("session_title", "")}", {best[0][:16].replace("T", " ")} UTC.'
+    markdown = f"{str(r['summary']).strip()}\n\n{source}"
+    return {"shape": "text", "truncated": False, "value": {"markdown": markdown, "author": "AGENT"}}
+
+
 def brief(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """The top of the report: what happened in a few lines, and what needs the user first (design A28).
 
@@ -530,6 +553,7 @@ ENTRIES: dict[str, Callable[[Sequence[Mapping[str, Any]]], dict[str, Any]]] = {
     "project.activity_log": activity_log,
     "project.session_cards": session_cards,
     "project.brief": brief,
+    "project.agent_summary": agent_summary,
 }
 
 

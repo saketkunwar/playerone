@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
-import { DEFAULT_CRITICAL_SCOPES, validateForm } from "./model";
-import type { Backend, KiroModels, ProjectForm } from "./model";
+import { AUTONOMY_HELP, AUTONOMY_LEVELS, DEFAULT_CRITICAL_SCOPES, HARD_STOP_NOTE, validateForm } from "./model";
+import type { Autonomy, Backend, KiroModels, ProjectForm } from "./model";
 
 export interface ProjectEditorProps {
   form: ProjectForm;
@@ -87,6 +87,23 @@ export function ProjectEditor({ form, projectId, error, models = null, onChange,
           </select>
         )}
       </label>
+      <fieldset data-testid="approval-mode">
+        <legend>Approval mode</legend>
+        <label>
+          Mode
+          <select data-testid="autonomy-picker" value={form.autonomy} onChange={(e) => { set("autonomy", e.target.value as Autonomy); }}>
+            {AUTONOMY_LEVELS.map((a) => <option key={a} value={a}>{a}</option>)}
+          </select>
+        </label>
+        <p data-testid="autonomy-help">{AUTONOMY_HELP[form.autonomy]}</p>
+        <p>{HARD_STOP_NOTE}</p>
+        {form.autonomy === "ROUTINE" && (
+          <label>
+            Allowed commands (one pattern per line, for example <code>pytest *</code>)
+            <textarea data-testid="routine-commands" value={form.routine_commands} onChange={(e) => { set("routine_commands", e.target.value); }} />
+          </label>
+        )}
+      </fieldset>
       <fieldset>
         <legend>Source folders</legend>
         {form.source_folders.map((f, i) => (

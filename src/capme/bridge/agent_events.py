@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import copy
 import json
 import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
@@ -216,6 +217,39 @@ def replay_agent_events(events: Iterable[StoredEvent], from_seq: int) -> list[St
     return [unique[seq] for seq in sorted(unique)]
 
 
+#: Payload of the RAW placeholder sent for a ``seq`` that was never stored.
+MISSING_EVENT_PAYLOAD: dict[str, Any] = {"message": {"method": "_capme/missing_event"}}
+
+
+def fill_seq_holes(events: Sequence[StoredEvent], from_seq: int = 1) -> list[StoredEvent]:
+    """Insert a RAW placeholder for every ``seq`` from ``from_seq`` on that was never stored.
+
+    Clients ask for a replay when ``seq`` jumps (Req 6.6). A ``seq`` that was never stored would
+    make them ask again for ever, so the replay is made contiguous: the holes before the first
+    stored event (down to ``from_seq``) and between stored events are filled. Only ``AgentEvent``
+    rows from L3 are filled; a placeholder copies the session, turn and time of a neighbour.
+    """
+    out: list[StoredEvent] = []
+    expected = from_seq
+    for event in events:
+        if isinstance(event, AgentEvent):
+            like = out[-1] if out and isinstance(out[-1], AgentEvent) else event
+            for missing in range(expected, event.seq):
+                out.append(
+                    AgentEvent(
+                        agent_session_id=like.agent_session_id,
+                        turn_index=like.turn_index,
+                        seq=missing,
+                        received_at=like.received_at,
+                        kind=AgentEventKind.RAW,
+                        payload=copy.deepcopy(MISSING_EVENT_PAYLOAD),
+                    )
+                )
+            expected = max(expected, event.seq + 1)
+        out.append(event)
+    return out
+
+
 def coalesce_agent_events(events: Sequence[StoredEvent]) -> list[StoredEvent]:
     """Merge runs of consecutive same-kind chunk events; never merge any other kind (Req 6.7).
 
@@ -397,7 +431,7 @@ async def subscribe_agent_session(
 
     unsubscribe_live = gateway.subscribe(agent_session_id, live)
     stored = await load_stored_events(l3, agent_session_id, from_seq)
-    for event in replay_agent_events(stored, from_seq):
+    for event in fill_seq_holes(replay_agent_events(stored, from_seq), from_seq):
         await deliver(event)  # type: ignore[arg-type]
     replaying = False
     for event in held:

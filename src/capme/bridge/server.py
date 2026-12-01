@@ -84,6 +84,7 @@ class CapmeBridge:
         )
         self._connections: dict[UUID, ClientConnection] = {}
         self._locks: dict[UUID, asyncio.Lock] = {}
+        self._failed: dict[UUID, ClientConnection] = {}
         self._handlers: dict[type[Any], Handler] = {}
         self._extra_models: dict[str, type[Any]] = {}
         #: Awaited after a connection was forgotten (for example to drop its subscriptions).
@@ -112,7 +113,12 @@ class CapmeBridge:
         try:
             await conn.ws.send_text(text)
         except Exception:
-            log.warning("send to client %s failed", conn.client_id, exc_info=True)
+            # Log the first failure of a socket with its traceback, later ones without: a closed
+            # socket that is still registered fails on every frame.
+            if self._failed.get(conn.client_id) is conn:
+                return
+            self._failed[conn.client_id] = conn
+            log.warning("send to client %s failed; later failures on this socket are not logged", conn.client_id, exc_info=True)
 
     def connection(self, client_id: UUID) -> ClientConnection | None:
         return self._connections.get(client_id)
@@ -184,6 +190,7 @@ class CapmeBridge:
         if self._connections.get(conn.client_id) is not conn:
             return
         del self._connections[conn.client_id]
+        self._failed.pop(conn.client_id, None)
         if self.sessions is not None:
             self.sessions.leave(conn.session_id, conn.client_id)
         for hook in self.disconnect_hooks:

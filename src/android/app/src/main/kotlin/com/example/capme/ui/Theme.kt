@@ -90,16 +90,20 @@ data class StatusPalette(
     val warn: Color,
     val warnContainer: Color,
     val onWarnContainer: Color,
+    /** Blue: the agent finished its turn. */
+    val done: Color,
 )
 
 private val LightStatus = StatusPalette(
     ok = Color(0xFF1B7F3B), okContainer = Color(0xFFD5F2DC), onOkContainer = Color(0xFF00210C),
     warn = Color(0xFFB26A00), warnContainer = Color(0xFFFFE8C2), onWarnContainer = Color(0xFF3A2000),
+    done = Color(0xFF2563EB),
 )
 
 private val DarkStatus = StatusPalette(
     ok = Color(0xFF7BD58F), okContainer = Color(0xFF0E3D1D), onOkContainer = Color(0xFFD5F2DC),
     warn = Color(0xFFFFB950), warnContainer = Color(0xFF4A2D00), onWarnContainer = Color(0xFFFFE8C2),
+    done = Color(0xFF7FB0FF),
 )
 
 val LocalStatusPalette = staticCompositionLocalOf { LightStatus }

@@ -1,0 +1,241 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{microtype}
+\setlist{itemsep=1pt,topsep=3pt}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\nym}{\textsc{not yet measured}}
+
+\title{CAPME: A Schema-First Presentation Engine with Deterministic Epistemic Verification and a Hardened-versus-Vanilla Test Pipeline}
+\author{Anonymous Authors}
+\date{November 30, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Chat assistants return prose, and the same prose is shown whether the reader is driving, glancing at a phone, or auditing a decision at a desk. Prose also hides how well each claim is supported. We describe CAPME (Context-Adaptive Presentation \& Modality Engine), a system in which the language model emits a schema-validated Canonical Semantic Payload (CSP) instead of text. A deterministic Presentation Compiler projects each CSP onto one of three cognitive modes and two device classes. Deterministic code, with calibrated classifiers used only as oracles for yes/no questions, computes how each claim is derived from its cited evidence. It aggregates claims with Belnap's four-valued logic, so that a conflict can never be averaged away, and it classifies conflicts between time spans with Allen's interval relations. State-changing proposals pass a risk gate that is a pure function of the proposal, so mood or affect cannot lower the bar. Learning is split: presentation preferences adapt, while truth-bearing content changes only through calibration. The second contribution is process. Tier~2 components are tested by a property-test harness written by a different model from the spec and zero-logic stubs alone, hash-locked, and compared with a conventional test suite written by a separate agent on the same code. We describe the architecture, the verification pipeline, and an implementation of about 28k lines of Python plus Desktop (TypeScript) and Android (Kotlin) clients. We report the measurements we have, including negative ones: mutation testing found no production bug in the first eight tasks, and the vanilla-baseline comparison is not yet complete. We therefore make no claim that the hardened pipeline outperforms ordinary testing.
+\end{abstract}
+
+\section{Introduction}
+
+Large language models are consumed almost entirely as streams of prose. Three problems follow from that interface.
+
+\textbf{One shape for every context.} A user at the wheel needs one spoken sentence. A user on a phone needs a few glanceable nodes that avoid the thumb zone. An analyst at a desk needs the full derivation. Systems usually address this with a prompt such as ``be brief'', which is a request to the model and not a guarantee.
+
+\textbf{Fluency conceals support.} A sentence that quotes a source and a sentence that extrapolates beyond it read the same. Entailment checks exist, but they are typically folded into a score that is then blended with other signals, so a single contradicted claim can disappear into an average.
+
+\textbf{Learning can drift into the truth path.} Systems that adapt to the user can start to adapt what they assert. A model that has learned the user prefers good news can bias what it reports.
+
+CAPME addresses these with one organising rule: \emph{the model proposes structure, and deterministic code decides presentation, support and risk.} The model fills a typed schema. Everything downstream of validation is a function we can test exhaustively or by property. The only learned components are (i) presentation preferences, which can change layout and verbosity, and (ii) classifiers used as bounded oracles whose outputs are thresholded by deterministic code.
+
+The project has a second purpose. The same work serves as a case study in verification of agent-written code. If the model that writes the code also writes its tests, the tests tend to encode the same misreadings as the code. CAPME treats ``hardened verification with a vanilla baseline'' as a first-class deliverable: for each high-risk task, a different model writes property tests from the specification and interface stubs only, the tests are hash-locked, and a conventional suite is written separately so that the two can be compared on the same diff.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item A CSP schema and a six-cell presentation mapping (3 cognitive modes $\times$ 2 device classes) compiled deterministically (Section~\ref{sec:csp}).
+\item An epistemic layer that combines per-claim derivation, Belnap aggregation with testable algebraic properties, and Allen-relation conflict detection, with a firewall that keeps learning out of truth-bearing fields (Section~\ref{sec:epistemic}).
+\item A risk gate and double-confirmation dialogue whose inputs exclude affect (Section~\ref{sec:risk}).
+\item A verification pipeline with role separation across three models and information barriers, together with an honest account of what has and has not been measured (Sections~\ref{sec:verif} and~\ref{sec:eval}).
+\end{enumerate}
+
+\section{System Overview}
+
+CAPME is a native stack. The only reused code is a vendored audio transport (Pipecat pipeline: Silero VAD, Whisper ASR, Kokoro TTS over SmallWebRTC), which the backend treats as a dependency service with a small interface: speak a headline under a dedupe key, interrupt, and receive transcripts. Everything above that boundary (CSP compilation, classifier routing, formal verifiers, the approval gate, the wire protocol) is new code.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}p{0.2\linewidth}p{0.42\linewidth}p{0.3\linewidth}@{}}
+\toprule
+Layer & Role & Implementation \\
+\midrule
+Backend & Generation, verification, risk gate, memory, learning & Python 3.12, asyncio, FastAPI, pydantic v2 \\
+LLM access & Provider interface; Anthropic is the default & \code{LLMProvider} protocol \\
+Classifier & Yes/no and typed questions about state & \code{tev1} model via local Ollama, Jev System One API \\
+Desktop client & Rendering, earcons, mode override & TypeScript, React, Vite \\
+Android client & Rendering, sensing, mode detection, sensor part of affect & Kotlin, Compose, Room \\
+Memory & Four tiers L1--L4 plus a label filter (L5) & dicts, Room, SQLite WAL, FTS5 \\
+Wire protocol & Acknowledged, journaled, deduplicated envelopes & WebSocket + REST \\
+\bottomrule
+\end{tabular}
+\caption{CAPME layers and technology.}
+\end{table}
+
+\paragraph{Scale.} At the time of writing the repository holds roughly 28,300 lines of Python in the backend, 5,100 in the verification server, 9,000 lines of TypeScript and 7,200 lines of Kotlin. Of 143 checkbox items in the task list, 108 are checked. The final stages (self-evolution bounds, the Jev evaluation runner, the vanilla baseline run, and the report generator) were open when we counted, and we describe them as planned and not as results.
+
+\paragraph{Locked decisions.} All classification runs on the backend; the phone computes only deterministic sensor and timing components of affect. In development and in every test environment the only classifier implementation is \code{tev1} served by local Ollama, so tests never depend on a hosted service. A manual mode override always takes precedence over auto-detection.
+
+\section{Canonical Semantic Payload and Presentation}
+\label{sec:csp}
+
+The LLM output contract is a versioned JSON object, the CSP. Its principal parts are a BLUF (bottom line up front) headline, an optional earcon cue, a visual topology (nodes and edges with an epistemic type per node), a list of audit claims each citing provenance spans, and an epistemic summary containing the dominant derivation. The backend assigns a \code{message\_id} per user turn and the model must echo it. Reusing one id across retries lets a later, verified earcon cue supersede an earlier draft through \code{(message\_id, cue)} deduplication.
+
+\paragraph{Incremental validation.} A hand-written incremental JSON scanner emits each completed top-level field as soon as it closes. This permits per-field validation before release and lets the earcon cue be extracted from the first few tokens, so audio feedback can start before the full payload exists. Derivations drafted by the model are \emph{replaced}, not trusted: the pipeline recomputes them (Section~\ref{sec:epistemic}).
+
+\paragraph{Mapping registry.} The Presentation Compiler is a total function from (CSP, mode, device) to a render cell.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Cognitive mode & Mobile portrait touch & Desktop landscape \\
+\midrule
+\code{MODE\_1\_KINETIC} & Speech only (backend-rendered) & Speech only (backend-rendered) \\
+\code{MODE\_2\_GLANCEABLE} & Pruned graph, thumb-zone controls & Pruned graph with side panel \\
+\code{MODE\_3\_DEEP\_AUDIT} & Scrollable audit view & Full topology and claim table \\
+\bottomrule
+\end{tabular}
+\caption{The six render cells (illustrative summary). Kinetic output is speech, which is produced on the backend, so the Kinetic cells share one renderer.}
+\end{table}
+
+\paragraph{Pruning and layout.} In glanceable mode a graph pruner filters by criticality, keeps bottleneck bridges so that remaining nodes stay connected, and applies per-view node caps. A viewport verifier uses rectangle algebra to check non-occlusion and thumb-zone placement. Because both need the live viewport and have millisecond budgets, they run on the client and are implemented twice (TypeScript and Kotlin) from one rendering specification, and both ports are tested against the same JSON fixtures.
+
+\paragraph{Speech constraints.} Spoken output has bounds on duration and glance budgets, and compresses when affect indicates strain. Affect may therefore shorten speech. It may not touch the risk path (Section~\ref{sec:risk}).
+
+\section{Epistemic Verification}
+\label{sec:epistemic}
+
+\subsection{Derivation of each claim}
+
+For each claim the pipeline asks the classifier one Boolean question per (proposition, cited span) pair: does this span entail this proposition? Everything after that is set logic in ordinary code. Let $P(c)$ be the atomic propositions of claim $c$ and $P(s)$ those of span $s$. Then:
+\begin{itemize}
+\item $P(c)\subseteq P(s)$ for a single cited $s$: \textsc{DirectExtraction}.
+\item $P(c)\subseteq\bigcup_i P(s_i)$ but in no single span: \textsc{MultiHopInference}.
+\item Partial overlap, or no remaining citation: \textsc{SpeculativeExtrapolation}.
+\item A conflict found by the interval verifier below: \textsc{ConflictDetected}, which takes precedence over all others.
+\end{itemize}
+A citation whose entailment probability is under 0.50, or whose propositions are disjoint from the claim, is dropped, and the claim is judged on the remaining citations. If the classifier is unavailable, the claim becomes speculative and the CSP is still released. The design therefore fails toward the weaker epistemic label.
+
+\subsection{Belnap aggregation}
+
+Claims map to Belnap's four values \cite{belnap1977}: $\top$ (both), $\bot$ (neither), $T$ and $F$. Direct extraction maps to $T$, speculation to $\bot$, conflict to $\top$, and a multi-hop claim to the knowledge-order meet $\otimes_k$ of the values on its inference path (the non-multi-hop claims and nodes sharing a span with it), or $\bot$ when the path is empty. The dominant derivation of a CSP is the knowledge-order join $\oplus_k$ over all claims and nodes. Three properties are required of the implementation and are stated as testable properties:
+\begin{enumerate}
+\item \emph{Conflict absorption:} $x\oplus_k\top=\top$ for every $x$.
+\item \emph{Order independence:} every permutation of the claims gives the same dominant derivation.
+\item \emph{No spurious conflict:} if no input is a conflict, the result is not a conflict.
+\end{enumerate}
+The tables are implemented as immutable lookup maps over the four values, so the properties can be checked by enumerating all 16 pairs and by random permutation of claim lists. The point of using a bilattice here is the first property: unlike a weighted mean, a single contradicted claim cannot be diluted by many supported ones.
+
+\subsection{Bi-temporal conflicts}
+
+Competing spans carry valid-time intervals. A classifier-assisted extraction produces the intervals, and a deterministic function maps a pair to one of Allen's thirteen relations \cite{allen1983}. Overlap-type relations between incompatible assertions yield a conflict. Relabelling an existing conflict is allowed only through this verifier. No learning update, preference rule, feedback event or approval decision may clear or change \textsc{ConflictDetected}.
+
+\subsection{Epistemic firewall}
+
+Feedback is routed by type. A presentation signal (``too long'', ``show more'') may update preference state. A signal that touches truth-bearing fields (derivations, confidence, provenance, conflicts) is rejected by the router and can only enter through calibration against labelled data. Computed confidence values replace any value the LLM supplies. This is the structural answer to the third problem in the introduction: the code path that learns is not the code path that asserts.
+
+\section{Risk Gate and Confirmation}
+\label{sec:risk}
+
+When the assistant proposes a state-changing action (a human-in-the-loop proposal), a pure function of the proposal, its classification, a set of critical scopes and the render cell returns a risk tier and an approval route. Its signature has no parameter for mood, affect or learned preference, so no such value can reach it. The same property makes the function directly property-testable.
+
+If the classifier errors, times out, or is not ready, the gate takes the failure into account explicitly and does not silently default to low risk. High-risk proposals require a double-confirmation dialogue; in Kinetic mode this runs by voice with a confirmation phrase and stop-phrase handling. Accepted proposals are recorded in a continuity ledger that can be pinned for a later desk session.
+
+\section{Memory and Self-Evolution}
+
+Memory is tiered by lifetime and cost. L1 is in-process state per session. L2 is a Room database on the phone. L3 and L4 are SQLite files in WAL mode; L4 uses FTS5 for source retrieval. No vector database is used in v1, since a single user with keyed and time-range lookups and full-text retrieval was judged sufficient for the latency budgets in the design. L5 is a label filter. Self-evolution is bounded by design: a contextual bandit over presentation options, a forgetting curve, versioned policies with revert, and a question budget limiting how often the system may ask the user to calibrate. When we wrote this paper, the self-evolution tasks were not complete, so we do not evaluate them.
+
+\section{Verification Pipeline}
+\label{sec:verif}
+
+\subsection{Roles and barriers}
+
+Three model roles are fixed and distinct: a Builder model (Claude Sonnet 5.5, medium effort) writes implementation and unit tests and also acts as the vanilla baseline author; a Verifier model (GPT-5.6 Luna) writes the property harness; an Arbiter model (Claude Opus) resolves disputes. Using a different model family for the Verifier is intended to reduce correlated misreadings between code and tests; we do not measure this.
+
+Each tier-2 feature is three ordered tasks: (a) the Verifier writes locked tests from the requirements, the design and the task's zero-logic stubs, without reading implementations; (b) the Builder implements; (c) a separate agent writes a conventional suite against the implementation at a pre-fix snapshot, without reading the harness, its counterexamples, telemetry, logs or arbiter changes. After three failed gates, the Arbiter resolves the dispute and records it.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}p{0.2\linewidth}p{0.36\linewidth}p{0.36\linewidth}@{}}
+\toprule
+Role & May write & Must not read or write \\
+\midrule
+Builder & Source tree, unit tests & Must not write the locked-harness directory \\
+Verifier & The locked-harness directory for its task & Must not read implementations \\
+Vanilla baseline & Its own per-task directory & Must not read the harness, logs, counterexamples \\
+Arbiter & Tests, the design, a dispute record & Must not edit source or requirements \\
+\bottomrule
+\end{tabular}
+\caption{Information barrier. Agents run with the user's file permissions and are not sandboxed; violations are detected after the fact, not prevented.}
+\end{table}
+
+\subsection{Deterministic enforcement}
+
+A verification server exposes tools over MCP (stdio) for locking a harness, running it, running mutation analysis, and recording outcomes. Both it and the task hooks make no LLM calls, so the gate cost is wall-clock time, not model credits, and the gate result is reproducible. A pre-task hook blocks a task whose prerequisites are unmet. A post-task hook computes the changed-file set and fails the attempt if the Builder touched anything outside the source and unit-test trees, if the locked harness hash changed, or if the harness fails. A pre-tool-use hook denies writes to the locked-harness directory outside Verifier tasks. Every stage appends to a verification log (about 1,160 events at the time of writing). We state the limit plainly: the path barriers are guidance plus post-hoc detection, because shell access bypasses path rules.
+
+\subsection{Mutation testing as a measure}
+
+Mutation testing \cite{demillo1978,jia2011} changes the code in small ways and counts the changes the tests notice. The design originally made a kill rate of at least 0.85 on the changed lines a blocking condition for tier-2 tasks, and used the same measure to compare hardened and vanilla suites on the same diff. Section~\ref{sec:eval} reports what happened and why the condition was later removed from the gate.
+
+\section{Evaluation: What We Measured}
+\label{sec:eval}
+
+We report only what exists in the repository. Where a measurement does not exist, we say so.
+
+\paragraph{Mutation results (hardened harness).}
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}llp{0.5\linewidth}@{}}
+\toprule
+Task & Kill rate & Notes \\
+\midrule
+4.2 bootstrap pipeline & 1.00 & 3 mutants only; not informative. \\
+6.2 CSP models, validator, scanner & 0.763 & One run, about 443 mutants, about 33 min. Harness grew from 35 to 139 tests. \\
+8.2 wire protocol (experiment) & 0.40 / 0.33 & Two partial runs over 245 mutants; not a gate result. \\
+\bottomrule
+\end{tabular}
+\caption{Hardened-harness mutation results. No task met the 0.85 threshold in a real gate run.}
+\end{table}
+
+\paragraph{A tooling defect.} The mutation tool (mutmut 2.5.1) treats every pytest exit code other than 1 as ``tests passed''. A mutant that breaks an import therefore appeared as a survivor. After a wrapper mapped failure codes to 1, the rate for task 6.2 moved from 0.462 to 0.636. The harness was then strengthened and the rate reached 0.763. The two changes were sequential, so we cannot attribute the second gain to any single added test.
+
+\paragraph{No production bug found.} Across tasks 1 to 8, mutation testing did not expose a bug in production code. It exposed the tooling defect above and weaknesses in the harness. Our reading of the 6.2 survivors is that many correspond to behaviour the specification does not state: exact error wording, default values, internal state and model declarations. A harness written from the specification alone cannot kill those without asserting unspecified behaviour. This is an interpretation by the builder agent, and the proportion is \nym.
+
+\paragraph{Cost and the decision to demote the gate.} Serial runs were slow: about 33 minutes for 6.2, and 245 mutants of task 8.2 did not finish in 1800 s. Splitting 8.2 into seven shards brought a pass to about 8.5 minutes, and that pass still left 50 mutants untested. A lighter Hypothesis profile tested more mutants in the same time but killed a smaller fraction. On 2026-11-09 the project owner decided that mutation testing no longer decides pass or fail, and it became an on-demand report. Pass now requires that the locked harness passes, is untampered, and that no out-of-scope file was touched. The specification text still describes a blocking gate, and a change proposal exists. We flag this as a deviation, not a resolved item.
+
+\paragraph{Unit and system tests.} The Python suite held 1,361 tests outside the classifier and browser tests when the memory budget was last measured, with peak memory around 370 MiB. A separate browser test exercises the desk approval flow. We did not compute coverage for this paper.
+
+\paragraph{Not measured.}
+\begin{itemize}
+\item Vanilla-suite kill rates. The baseline run task is open, so we cannot say whether hardened tests find more than ordinary tests.
+\item Any claim that the cross-model Verifier reduces correlated error.
+\item The speed-up of incremental mutation runs and the credit cost of the verification workflow.
+\item Classifier calibration on the Jev evaluation set; the runner is not complete.
+\item User-facing outcomes: comprehension, task time, or error rates in any mode. No user study has been run.
+\end{itemize}
+
+\section{Discussion}
+
+\paragraph{What the design buys.} Separating proposal from decision gives three testable guarantees: derivations are recomputed, conflicts are absorbing, and the risk gate has no affect input. Each is stated as a property of a small pure function, which is the kind of target property-based testing handles well \cite{claessen2000}. Because the Presentation Compiler is total over a small enumerated domain, it is also checkable by exhaustion.
+
+\paragraph{Where the weight sits.} The structure moves difficulty into two places. First, the classifier oracle now carries the truth path: if entailment is wrong, the derivation is wrong, and all downstream logic is faithful to a wrong input. Thresholds and the fail-toward-speculative rule limit the damage but do not remove it. Second, the schema constrains what the model can say, so quality depends on how well the schema fits real questions.
+
+\paragraph{Lessons from the pipeline.} Role separation did not by itself lead to detectable bugs in the first eight tasks. Its measurable effects so far are procedural: enforced file scope, a locked artefact, and a log. The most useful finding from mutation analysis was about our own tools. Kill rate is also sensitive to what the spec leaves unspecified, so a fixed threshold treats spec incompleteness as test weakness. We suggest reporting survivors by category before setting a threshold. Our conclusion is that mutation score was too slow and too noisy to serve as a per-attempt gate for this project.
+
+\paragraph{Threats to validity.} The measured sample is three tasks, one of them trivial. The builder and baseline agents share a model. The Verifier's independence rests on model family and information access only. Agents are not sandboxed. All numbers come from one project by its authors.
+
+\section{Related Work}
+
+The four-valued logic follows Belnap \cite{belnap1977} and the interval relations follow Allen \cite{allen1983}. Property-based testing originates with QuickCheck \cite{claessen2000}, and Hypothesis brings it to Python. Mutation testing as a test adequacy measure goes back to DeMillo et al.\ \cite{demillo1978}; Jia and Harman survey the field \cite{jia2011}. The speech stack uses Whisper \cite{radford2022}. Schema-constrained generation and structured output are widely used to make model output machine-checkable; CAPME adds a compiler from the schema to context-specific views and a verification layer on the claim content.
+
+\section{Conclusion}
+
+CAPME replaces prose with a validated payload and keeps support, conflict and risk decisions in deterministic code. The implementation is substantial, with a backend, two clients and a verification server. The evidence for the verification pipeline is thin and partly negative: no production bug found by mutation testing in the first eight tasks, one tooling defect found, a gate demoted for cost, and no vanilla comparison yet. Completing the vanilla baseline run on the same diffs, and reporting kill rates by survivor category, is the next step. A user study across the three modes is separate work that the architecture is designed to support but that we have not done.
+
+\begin{thebibliography}{9}\small
+\bibitem{belnap1977} N.~D. Belnap. A useful four-valued logic. In \emph{Modern Uses of Multiple-Valued Logic}, pp.\ 5--37. Reidel, 1977.
+\bibitem{allen1983} J.~F. Allen. Maintaining knowledge about temporal intervals. \emph{Communications of the ACM}, 26(11):832--843, 1983.
+\bibitem{claessen2000} K.~Claessen and J.~Hughes. QuickCheck: a lightweight tool for random testing of Haskell programs. In \emph{ICFP}, 2000.
+\bibitem{demillo1978} R.~A. DeMillo, R.~J. Lipton, and F.~G. Sayward. Hints on test data selection: help for the practicing programmer. \emph{Computer}, 11(4):34--41, 1978.
+\bibitem{jia2011} Y.~Jia and M.~Harman. An analysis and survey of the development of mutation testing. \emph{IEEE Trans.\ Software Engineering}, 37(5):649--678, 2011.
+\bibitem{radford2022} A.~Radford et al. Robust speech recognition via large-scale weak supervision. arXiv:2212.04356, 2022.
+\end{thebibliography}
+
+\end{document}

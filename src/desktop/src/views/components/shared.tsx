@@ -30,14 +30,30 @@ export function prop<T>(spec: ViewComponentSpec, name: string): T | undefined {
   return spec.props[name] as T | undefined;
 }
 
-export function Frame({ spec, children }: { spec: ViewComponentSpec; children: ReactNode }) {
+/**
+ * A titled view section. With a title it folds open and closed at will (native details); `startOpen` sets
+ * how it starts and `count` is shown next to the title so a closed section still says how much is in it.
+ */
+export function Frame({ spec, children, startOpen = true, count }: { spec: ViewComponentSpec; children: ReactNode; startOpen?: boolean; count?: number }) {
   const title = prop<string>(spec, "title");
+  const cut = prop<boolean>(spec, "truncated") ? <small>Showing a cut of the data.</small> : null;
+  if (!title) {
+    return (
+      <section data-view-kind={spec.kind} data-view-key={spec.key} style={{ margin: "8px 0" }}>
+        {children}
+        {cut}
+      </section>
+    );
+  }
   return (
-    <section data-view-kind={spec.kind} data-view-key={spec.key} style={{ margin: "8px 0" }}>
-      {title ? <h3 style={{ margin: "0 0 4px" }}>{title}</h3> : null}
+    <details className="view-fold" data-view-kind={spec.kind} data-view-key={spec.key} open={startOpen} style={{ margin: "8px 0" }}>
+      <summary>
+        <strong>{title}</strong>
+        {count !== undefined ? <span className="fold-count"> ({String(count)}{prop<boolean>(spec, "truncated") ? "+" : ""})</span> : null}
+      </summary>
       {children}
-      {prop<boolean>(spec, "truncated") ? <small>Showing a cut of the data.</small> : null}
-    </section>
+      {cut}
+    </details>
   );
 }
 

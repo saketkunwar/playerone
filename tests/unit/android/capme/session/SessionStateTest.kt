@@ -7,10 +7,11 @@ import io.kotest.matchers.shouldBe
 
 private const val SID = "s1"
 private fun env(type: String, payload: Map<String, Any?>, ts: Long? = 5) = AgentWireEnvelope(1, "i", type, payload, ts)
-private fun session(status: String, caps: Map<String, Any?>? = null) =
+private fun session(status: String, caps: Map<String, Any?>? = null, hold: Int? = null) =
     env("agent.session", mapOf("session" to buildMap<String, Any?> {
         put("agent_session_id", SID); put("project_id", "p1"); put("status", status)
         if (caps != null) put("capabilities", caps)
+        if (hold != null) put("hold", hold)
     }))
 private fun event(seq: Int, kind: String, payload: Map<String, Any?>) =
     env("agent.event", mapOf("agent_session_id" to SID, "seq" to seq, "event" to mapOf("kind" to kind, "payload" to payload)))
@@ -24,6 +25,35 @@ private fun SessionsState.plan(cell: String) =
     AgentViewCompiler.compile(viewInput(SID, cell, 400.0, 800.0, 2.0)!!)
 
 class SessionStateTest : FunSpec({
+    test("the hold of an agent.session message reaches the entry and clears when it is resolved") {
+        val held = SessionsState().apply(session("IDLE", hold = 2))
+        held.sessions[SID]!!.hold shouldBe 2
+        held.apply(session("IDLE", hold = 0)).sessions[SID]!!.hold shouldBe 0
+        held.apply(session("IDLE")).sessions[SID]!!.hold shouldBe 0
+    }
+
+    test("status words and colours match the desk") {
+        val words = listOf("STARTING", "RUNNING", "WAITING_ON_USER", "IDLE", "STALLED", "INTERRUPTED", "SUSPENDED", "FAILED", "CLOSED")
+        words.map { com.example.capme.ui.UiText.sessionStatus(it) } shouldBe
+            listOf("Starting", "Working", "Needs you", "Finished", "Stalled", "Interrupted", "Sleeping", "Failed", "Closed")
+        com.example.capme.ui.UiText.statusKind("RUNNING") shouldBe com.example.capme.ui.StatusKind.WORKING
+        com.example.capme.ui.UiText.statusKind("IDLE") shouldBe com.example.capme.ui.StatusKind.DONE
+        com.example.capme.ui.UiText.statusKind("WAITING_ON_USER") shouldBe com.example.capme.ui.StatusKind.WARN
+        com.example.capme.ui.UiText.statusKind("FAILED") shouldBe com.example.capme.ui.StatusKind.BAD
+        com.example.capme.ui.UiText.statusKind("SUSPENDED") shouldBe com.example.capme.ui.StatusKind.NEUTRAL
+    }
+
+    test("an open hold shows Review needed unless the agent is working or the session has ended") {
+        val ui = com.example.capme.ui.UiText
+        ui.sessionStatus("IDLE", 1) shouldBe "Review needed"
+        ui.statusKind("SUSPENDED", 1) shouldBe com.example.capme.ui.StatusKind.WARN
+        ui.sessionStatus("RUNNING", 1) shouldBe "Working"
+        ui.sessionStatus("FAILED", 1) shouldBe "Failed"
+        ui.projectStatus(null) shouldBe "Ready"
+        ui.projectStatus("IDLE", 1) shouldBe "Review needed"
+        ui.projectStatus("RUNNING") shouldBe "Working"
+    }
+
     test("agent.session creates the entry with its capabilities") {
         val s = SessionsState().apply(session("IDLE", mapOf("usage" to true, "modes" to false)))
         s.sessions[SID]!!.caps shouldBe SessionCaps(usage = true)
@@ -90,12 +120,36 @@ class SessionStateTest : FunSpec({
     test("facts fill the counters") {
         val facts = mapOf("rows" to listOf(mapOf("label" to "Files changed", "value" to "2")),
             "files_changed" to listOf("a", "b"), "ungated" to listOf("rm x"), "presenter_message_id" to null)
-        val s = SessionsState().apply(session("IDLE")).apply(event(1, "MESSAGE_CHUNK", mapOf("text" to "x")))
+        val s = SessionsState().apply(session("IDLE", hold = 1)).apply(event(1, "MESSAGE_CHUNK", mapOf("text" to "x")))
             .apply(event(2, "TURN_END", emptyMap()))
             .apply(env("agent.facts", mapOf("agent_session_id" to SID, "turn_index" to 1, "facts" to facts)))
         val g = GlanceModel.from(s.plan("GLANCEABLE_MOBILE"))
         g.filesChanged shouldBe 2
         g.ungated shouldBe 1
+    }
+
+    test("a reviewed ungated action no longer counts") {
+        val facts = mapOf("rows" to emptyList<Any>(), "files_changed" to emptyList<String>(),
+            "ungated" to listOf("rm x", "ls"), "presenter_message_id" to null)
+        val s = SessionsState().apply(session("IDLE", hold = 0)).apply(event(1, "TURN_END", emptyMap()))
+            .apply(env("agent.facts", mapOf("agent_session_id" to SID, "turn_index" to 1, "facts" to facts)))
+        GlanceModel.from(s.plan("GLANCEABLE_MOBILE")).ungated shouldBe 0
+        val open = SessionsState().apply(session("IDLE", hold = 1)).apply(event(1, "TURN_END", emptyMap()))
+            .apply(env("agent.facts", mapOf("agent_session_id" to SID, "turn_index" to 1, "facts" to facts)))
+        GlanceModel.from(open.plan("GLANCEABLE_MOBILE")).ungated shouldBe 1
+    }
+
+    test("at a glance an older turn's answer is not shown once the newest turn has none") {
+        val csp = mapOf("message_id" to "m1", "epistemic_summary" to mapOf("dominant_derivation" to "d"),
+            "spoken_projection" to mapOf("bluf_headline" to "Old answer"))
+        val s = SessionsState().apply(session("IDLE")).apply(event(1, "TURN_END", emptyMap()))
+            .apply(env("agent.facts", mapOf("agent_session_id" to SID, "turn_index" to 1,
+                "facts" to mapOf("rows" to emptyList<Any>(), "presenter_message_id" to "m1"))))
+            .apply(env("csp.ready", mapOf("csp" to csp)))
+            .apply(env("agent.facts", mapOf("agent_session_id" to SID, "turn_index" to 2,
+                "facts" to mapOf("rows" to emptyList<Any>(), "presenter_message_id" to null))))
+        GlanceModel.from(s.plan("GLANCEABLE_MOBILE")).headline shouldBe ""
+        latestAnswer(s.sessions[SID]!!, s) shouldBe null
     }
 
     test("a presenter csp is the headline of its turn") {

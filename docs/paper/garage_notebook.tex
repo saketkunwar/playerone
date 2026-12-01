@@ -1,0 +1,156 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.85in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{9pt plus 2pt minus 2pt}{3pt plus 1pt}
+\setlist{itemsep=0pt,topsep=2pt}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\nym}{\textsc{not yet measured}}
+
+\title{Garage Lab Notebook: A Voice-First Experiment Log That Finds Contradictions by Reusing a Verified Presentation Engine}
+\author{Anonymous Authors}
+\date{November 30, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+People who tinker keep poor records, because writing notes interrupts the work. We describe Garage Lab Notebook, a voice-first lab notebook that is built on top of CAPME, a presentation engine whose payload schema, interval logic and four-valued epistemic logic are deterministic and tested. The user narrates a run in one sentence. Rules in a domain \emph{profile} (data, not code) turn the sentence into spans that cite the exact words that produced them. The engine then checks the spans against earlier runs: Allen interval relations find that two different values of the same part overlap in time, Belnap's join makes any such conflict dominant, and the engine's earcon rule picks the sound. A causal tracer answers ``which change caused the improvement?'' only when one change can be isolated. The system adds no second schema. Its first version used no language model. An optional fallback now lets a model propose readings of text the rules miss, while deterministic code decides which are kept, so every stored value still cites the speaker's exact words. On 30 sentences frozen before any model work, the rules alone found 13 of 30 stated items and rules plus model found 29, with no wrong value. The sentences, answer keys and checks were written by the same AI agent as the verifier, which is weaker than a test written by the owner. We also report demos in which the engine flags a contradictory run with no domain rule firing, two recorded demos shown as a static replay site, and 711 tests, all run for this paper. The notebook did not go through CAPME's own hardened verification pipeline. We list what is not measured, including the phone build, the model's dollar cost and any user study.
+\end{abstract}
+
+\section{Introduction}
+
+A lab notebook answers one question: what did I change, and what happened? It is hardest to answer when work goes well and hands are busy. Voice removes the typing, but a transcript is still prose, and prose does not say that run 11 contradicts run 4, or that run 7 changed two things and so credits neither.
+
+CAPME makes model output a schema-checked payload, the Canonical Semantic Payload (CSP), whose claims cite spans of evidence, and computes in deterministic code whether two spans conflict. A notebook entry is the same thing: a few claims, each backed by the user's own words. The notebook states facts as spans and the engine does the reasoning, so we import the engine and add no schema. The contributions are:
+\begin{enumerate}
+\item A mapping from a spoken run to CSP spans with stable entity keys and valid-time intervals, so that the engine's conflict check works across runs (Section~\ref{sec:mapping}).
+\item Domain profiles as data, with electronics, woodworking and a generic fallback, plus a way to author new domains without code (Section~\ref{sec:profiles}).
+\item A causal tracer that refuses to name a cause when none is isolated (Section~\ref{sec:causal}).
+\item An audit surface: a hash-chained event log and a web view that shows every span, verdict and refused narration (Section~\ref{sec:audit}).
+\item An optional model fallback in which the model only proposes and a verifier decides, with a measured comparison against hand-written answer keys and two recorded demos shown as a static site (Section~\ref{sec:llm}).
+\item An account of the engine parts used and not used, how the notebook was built and checked, and the schema gaps found (Section~\ref{sec:gaps}).
+\end{enumerate}
+
+\section{Architecture}
+
+The domain core parses, checks, traces and builds payloads; profiles hold each domain's rules. A FastAPI server stores runs in SQLite through the engine's store. An audit web interface shows what was stored, and an Android app handles voice, earcons, and a landscape timeline and diff. The repository holds about 8,400 lines of Python (2,500 for the model fallback, evaluation, recording and export), 6,000 of Python tests, 900 of Kotlin, and for the replay site 300 of TypeScript and JavaScript plus 620 copied unchanged from CAPME.
+
+The pipeline for one narration is: parse with profile rules; run the profile's domain checks; build the CSP; then the engine's own enrichment sequence (validator, Allen check, Belnap join, earcon rule), minus its confidence step (Section~\ref{sec:gaps}). The Android client contains no payload-building, validation or checker logic. A test asserts this. The phone sends the narration text, a request id and the capture time, and renders the server's view documents; a retried upload does not duplicate a run.
+
+
+\section{From Speech to Spans}
+\label{sec:mapping}
+
+Take ``Run 2: Swapped the 10k resistor for 4.7k, output voltage now reads 5.2.'' The parser yields a change span (R1, 4.7k) and a measurement span (voltage, 5.2). Each cites its own clause. The engine's validator splices each span's cited words back from the narration and rejects an impossible byte range, so a span cannot assert words the user did not say.
+
+Four choices let the engine find contradictions across runs.
+
+\paragraph{Stable entity keys.} Spans keyed by run never repeat, so the engine had nothing to pair. A span's key is now the component or variable (R1, \code{voltage\_v}), the same in every run.
+
+\paragraph{Real intervals.} A parameter holds from its run until something changes it, so its interval stays open. A measurement holds for one millisecond. Runs are placed strictly after each other, in whole milliseconds, because the engine compares intervals exactly.
+
+\paragraph{Carried context.} Each new run carries a copy of each touched key's latest earlier span, with id \code{ctx:<original id>}. A parameter's copy is closed at the new run's time, so the old value \emph{meets} the new one (a legitimate change) and does not overlap it. The copy cites the earlier run's words, so the validator checks it again.
+
+\paragraph{Stated prior values.} ``From 10k to 2200'' also yields a \code{prior} span valid until this run; if an earlier run left the part at a different value, the intervals overlap and the engine reports \textsc{ConflictDetected}.
+
+In the seeded demo, run 11 says R1 went from 10k to 2200 ohms, but run 10 left it at 1000 ohms. No domain rule fires on this narration, and the engine flags the run. A test asserts that the engine found it although no domain rule did. A different value at a later time is temporal evolution and becomes a \code{PRECEDES} edge.
+
+The Belnap join then returns the dominant derivation, and the earcon rule maps it to a sound, so a contradiction is audible.
+
+\section{Profiles as Data}
+\label{sec:profiles}
+
+A profile holds the vocabulary and rules of one domain: the parts and variables with their units, the phrases that signal a change or a measurement, and fit rules such as ``lower resistance should raise the voltage''. Electronics, woodworking and generic profiles ship with it; a user can add one with \code{profile new}, try it with \code{profile test}, and save it through a token-gated endpoint with versions. 
+
+Anything else is kept as a note (goal, question, problem, to-do, idea), a span with its own key, so notes never pair as contradictions.
+
+Domain checks stay in the notebook because they concern how a run was set up: two components changed in one run, a comparison with no reference run (``it's better now''), and fit-rule violations. Their claims join the engine's findings in the same Belnap join and earcon rule.
+
+\section{The Causal Answer}
+\label{sec:causal}
+
+``Which change caused the improvement?'' is the question the notebook exists to answer, and the cheap answer (the last change) is often wrong. The tracer ranks runs by gain in the improved metric. Equal gains, or a best run with two changes, are ``not isolated'' and it says so. A run the engine flagged as contradictory is set aside and named. When one change stands out, the answer cites run numbers and span ids.
+
+Its confidence, $0.9/n$ for $n$ candidates, is a heuristic and not a calibrated probability.
+
+\section{Audit and Integrity}
+\label{sec:audit}
+
+Every stored run, refused narration, clarification and profile save appends one event to a hash-chained log. Each event holds the SHA-256 of the one before it, and a run's event also hashes the run's CSP and narration. Editing or deleting a row breaks the chain from that row on, and altering a stored run is caught too. \code{ledger verify} checks this. It cannot detect truncation of the newest events or replacement of the whole database.
+
+The audit interface (\code{/admin}) shows every run, span, Allen relation, Belnap value and refused narration behind a token login. The JSON API has no login.
+
+\section{An Optional Model That Proposes, and Code That Decides}
+\label{sec:llm}
+
+The rules read only the phrasings a profile anticipates, and only numbers. A \emph{choice} variable now has a list of allowed words (a wood, a finish), and the engine pairs an old word with the earlier run's word as it pairs numbers: ``from sissoo to ash'' when the handle was oak is a conflict. Span values were already strings, so no stored data changed, and the existing profiles keep their hashes (checked against the earlier commit). The \emph{fallback}, off unless enabled, sends a Muse model only the clauses no rule used that hold a digit, a number word or an allowed word. Calls go through the engine's provider with a call cap, a timeout, one retry, and a cache keyed by model, prompt version and input, so recordings replay offline.
+
+The model returns items, each with a quote copied from the text. A deterministic verifier keeps an item only if the variable is declared and its kind fits; the quote is in the narration exactly and its clause is not a doubt, a negation, a plan or advice; the number is read again from the quote with the rule parser's own reader and is equal, the quote states no other number and names the variable; and a choice word is allowed and is a whole word of the quote. An item for something the rules already read is refused, so a rule result is never replaced, and any failure leaves the rules-only result. Kept items become ordinary spans. The text sent, each kept and refused item with its reason, the tokens and the latency go into the run's hash-chained event. The model may also draft new profile variables but writes no rule; the owner approves the draft before anything is saved.
+
+\paragraph{Measurement.} Answer keys were written by hand from what each sentence says, not from parser output. The held-out set of 30 sentences was frozen by hash before any model work and scored once for the final prompt; a 30-sentence dev set was used to look at failures. The demos were reworded once after the first rules-only baseline so that about a third of their runs need the model.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Set & Items & Rules only & Rules + model & Wrong values\\
+\midrule
+dev sentences & 31 & 19 (61\%) & 31 (100\%) & 0\\
+held-out sentences & 30 & 13 (43\%) & 29 (97\%) & 0\\
+mallet demo (24 runs) & 40 & 31 (78\%) & 40 (100\%) & 0\\
+gada demo (20 runs) & 34 & 28 (82\%) & 34 (100\%) & 0\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+With the model, the engine's conflict call matched the hand-written one on every demo run (24 of 24, 20 of 20); the rules alone missed one (``Applied oil, 2 coats'' read as one change). The one held-out miss was refused by the verifier: the model quoted only the new grit but also gave the old one, which the quote lacked. The model was asked about 16 to 19 of 30 sentences. Hidden reasoning dominates: 18,558 to 26,199 output tokens per set against 3,504 to 4,626 input, and about 7\,s per call, too slow to speak a reply on. Dollar cost: \nym{}.
+
+\paragraph{Limits.} The agent wrote the sentences, the answer keys, the profile and the verifier's word list, so the sets cannot fully test its generality, and thirty sentences give a wide margin. The verifier cannot tell whose value a sentence states: ``my neighbour uses 320 grit'' would be kept if proposed. The model did not propose it here, and a test shows the gate catching it. Units are not converted and ``same as last time'' is not resolved. Run-to-run variability and other models are \nym{}.
+
+\paragraph{Recorded demos.} Each demo is recorded into its own database under a fixed clock and ids from the saved model answers, so recording twice gives the same events and head hash (tested). A static site renders the notebook's own audit pages for each recording, with a play button (the only script); a clip plays only if its audio file exists, and none is recorded yet. A third demo shows the mallet session in the CAPME desktop audit page, copied unchanged (hashes recorded), reading a fixture shaped like the backend's responses. Demo numbers are illustrative placeholders.
+
+\section{How It Was Built, and How It Was Checked}
+
+The notebook was built by Kiro agent sessions from a written brief. The brief required importing a read-only copy of the engine (\code{engine\_ref}, CAPME 0.1.0) without editing it, adding no second schema, and writing a gap file if the engine's types were not enough. The agent wrote a spec first and was to stop for review. The project directory holds four specs under \code{.kiro/}, the fourth (the model fallback) approved by the owner before that work began; it has no hooks, custom agents, steering files or workflow recipe, and we found no record that any were used for this build. The fallback was built by one agent session, with a commit per task. 
+
+This is the weakest part of the evidence. CAPME's own pipeline has a different model write tests from the spec alone, locks them, and gates the Builder; none of that was applied here. The tests were written by the agent that wrote the code, so they can share its misreadings of the brief, and no mutation testing was run. The passes show agreement with its own tests, not the requirements. The same holds for the model fallback: one agent wrote the code, the tests, the answer keys and the held-out set.
+
+\section{What We Used from the Engine, and What We Did Not}
+\label{sec:gaps}
+
+The notebook uses the CSP models, validator, Allen conflict classifier, Belnap functions, earcon rule, glance selection, view documents and SQLite store. It uses the engine's Muse provider only for the optional fallback of Section~\ref{sec:llm}, not its voice and agent stack, risk classifier or decision ledger. The brief had asked for classifier call sites (does the measurement fit the change, is the comparison ambiguous, one variable or several); the notebook uses rules for all of these. The model is used only to read values the rules missed. In particular, the engine's \code{derive} step, which computes a claim's confidence from a span-entailment classifier, is not used. The only real classifier is the project's local \code{tev1} decision model, and deferring it was the owner's decision. A word-matching stand-in would only reflect our own matching code, so claim confidence is left unset. An advisor seam lets a classifier add flags later but never clear a conflict.
+
+Schema gaps found, none blocking: a span cannot refer to a fact in an earlier CSP (hence the \code{ctx:} copy), and has no kind field or unit (the kind is part of the span id; units come from the profile).
+
+\section{Status and What Is Not Measured}
+
+The task files record as done the parser, checkers, tracer, CSP builder, engine reasoning, profiles, storage, API, event log, audit interface, and the Android client at version 0.2.0, which builds. For this paper we ran all 711 Python tests (710 passed; one skips when the joinery profile exists), 8 Node tests, 14 vitest tests and 15 Chromium tests; \code{mypy} is clean on the notebook, the scripts and the new tests (older tests were never type-checked). The project asks for 4~GiB free before a full run and about 2.3~GiB was free, so each test file ran separately under a 1.5~GB cap. The three older demos still pass (11, 8 and 6 runs), and the two joinery demos pass against their hand-written keys with the model's saved answers. Their expected values come from the same project, so they are regression guards, not independent tests. In the seeded causal query, runs 2, 3 and 4 each gained 0.20~V, so the tracer says the cause is not isolated.
+
+\nym:
+\begin{itemize}
+\item Build 0.2.0 on a phone: back button, project-type picker, view rendering, landscape layout, voice input, speech output and earcons.
+\item Parser accuracy on free speech: no recognition error rate and no corpus of real narrations; the sentence sets above are written, not spoken, and not independent.
+\item The model's dollar cost, its run-to-run variability, other models, and a held-out set written by the owner.
+\item The deployed site (built and tested locally; no audio recorded) and audit pages viewed by a person.
+\item Whether users find the contradiction flags or causal answers useful: no user study.
+\end{itemize}
+
+
+\section{Related Work and Conclusion}
+
+The notebook checks each narration against history with interval algebra \cite{allen1983} and a four-valued logic that does not average a contradiction away \cite{belnap1977}.
+
+A presentation engine built for model output can serve as the reasoning core of a small tool, with the domain kept in data, and a model can widen what the tool understands without being trusted: it proposes, and code that re-reads the speaker's own words decides. The evidence is a working server, recorded demos, a test suite and a measured comparison on small sets written by the builder, not evidence of usefulness.
+
+\begin{thebibliography}{9}\footnotesize
+\bibitem{belnap1977} N.~D. Belnap. A useful four-valued logic. \emph{Modern Uses of Multiple-Valued Logic}, 5--37, 1977.
+\bibitem{allen1983} J.~F. Allen. Maintaining knowledge about temporal intervals. \emph{CACM} 26(11):832--843, 1983.
+\end{thebibliography}
+
+\end{document}

@@ -468,6 +468,7 @@ async def build_agent_stack(
     max_agent_processes: int = 2,
     on_release: Callable[[CSP], Awaitable[None]] | None = None,
     confirmations: Any = None,
+    on_ungated: str = "suspend",
 ) -> AgentStack:
     """Create the gateway and connect the Wave 3 components to it. Starts no child process."""
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -533,6 +534,7 @@ async def build_agent_stack(
         ungated_port=ungated_port,
         notice_hook=broadcast_hook(broadcast),
         clock=clock,
+        on_ungated=on_ungated,
     )
 
     holder: list[PermissionBridge] = []
@@ -621,6 +623,16 @@ async def build_agent_stack(
         presenter=presenter,
     )
     wire.install(desk, orchestrator)
+    previous_update = ledger.on_update
+
+    async def ledger_changed(entry: Any) -> None:
+        if previous_update is not None:
+            result = previous_update(entry)
+            if isinstance(result, Awaitable):
+                await result
+        await wire.on_ledger_entry(entry)
+
+    ledger.on_update = ledger_changed
     # After the wire's own connect hook: a client must have its sessions before it is sent their open requests.
     bridge.connect_hooks.append(proposal_gate.replay)
     proposal_gate.origin_for = wire.origin_cell

@@ -14,6 +14,12 @@
         "title": "At a glance",
         "children": [
           {
+            "kind": "text",
+            "key": "agent_summary",
+            "title": "What the agent says it did (not checked)",
+            "bind": "project.agent_summary"
+          },
+          {
             "kind": "item_list",
             "key": "brief_items",
             "title": "Summary and what needs you",
@@ -26,6 +32,12 @@
         "key": "narrative",
         "title": "In words",
         "children": [
+          {
+            "kind": "text",
+            "key": "narrative_prose",
+            "title": "Summary",
+            "bind": "narrative.prose"
+          },
           {
             "kind": "item_list",
             "key": "narrative_summary",

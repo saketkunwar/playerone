@@ -77,8 +77,10 @@ class DeskFeedbackTest : FunSpec({
     test("desk notices read as Sent to desk and No desk connected; others keep code and text") {
         com.example.capme.session.describeNotice("DESK_OPENED", null) shouldBe "Sent to desk"
         com.example.capme.session.describeNotice("NO_DESK_CONNECTED", "") shouldBe "No desk connected"
-        com.example.capme.session.describeNotice("AGENT_START_FAILED", "x") shouldBe "AGENT_START_FAILED: x"
-        com.example.capme.session.describeNotice("LOW_MEMORY", null) shouldBe "LOW_MEMORY"
+        com.example.capme.session.describeNotice("AGENT_START_FAILED", "x") shouldBe "x"
+        com.example.capme.session.describeNotice("LOW_MEMORY", null) shouldBe "Low memory"
+        com.example.capme.session.describeNotice("RUN_FINISHED", "The agent run finished.") shouldBe "The agent finished its run."
+        com.example.capme.session.describeNotice("UNGATED_ACTION", "y") shouldBe "The agent ran something without your approval. Review it on the desk."
     }
     test("a desk notice from the backend reaches the session state") {
         val s = com.example.capme.session.SessionsState().apply(

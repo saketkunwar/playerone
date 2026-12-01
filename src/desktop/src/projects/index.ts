@@ -1,4 +1,6 @@
 export * from "./model";
+export * from "./status";
+export * from "./StatusBadge";
 export * from "./api";
 export * from "./ProjectHome";
 export * from "./ProjectEditor";

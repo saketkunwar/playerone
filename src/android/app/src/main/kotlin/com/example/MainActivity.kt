@@ -286,6 +286,7 @@ class MainActivity : ComponentActivity() {
                     onSettings = { page = Page.SETTINGS },
                     openSessionId = { project -> projectsState.sessions[project.projectId] },
                     sessionStatus = { project -> projectsState.sessions[project.projectId]?.let { sessionsState.sessions[it]?.status } },
+                    sessionHold = { project -> projectsState.sessions[project.projectId]?.let { sessionsState.sessions[it]?.hold } ?: 0 },
                 ) }
             }
             if (voiceIn.listening || voiceIn.message != null) {

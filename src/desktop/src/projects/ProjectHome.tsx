@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import type { UnseenCounts } from "../views/reportApi";
 import type { ProjectHomeRow } from "./model";
+import { StatusBadge } from "./StatusBadge";
 
 const plural = (n: number, one: string, many: string): string => `${String(n)} ${n === 1 ? one : many}`;
 
@@ -105,7 +106,7 @@ export function ProjectHome(props: ProjectHomeProps): ReactElement {
                     <button type="button" data-action="open-session" onClick={() => { props.onOpenSession(s.agent_session_id); }}>
                       {s.title ?? s.agent_session_id}
                     </button>{" "}
-                    <span data-testid="session-status">{s.status}</span>
+                    <StatusBadge status={s.status} hold={s.hold ?? 0} onReview={() => { props.onOpenSession(s.agent_session_id); }} />
                     {s.verdict != null && <span data-testid="session-verdict"> Spec verdict: {s.verdict}</span>}
                   </li>
                 ))}

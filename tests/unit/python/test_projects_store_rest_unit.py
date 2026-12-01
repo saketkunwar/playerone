@@ -93,7 +93,7 @@ def test_project_has_all_req_1_1_fields_and_defaults(tmp_path: Path) -> None:
             "kiro_effort", "trusted_tools", "critical_scopes", "check_commands",
             "diff_ignore", "budgets", "archived", "created_at", "updated_at",
             # autonomy fields (Req 25, task 18.3)
-            "autonomy", "routine_commands", "hard_stop_commands", "unlisted_action",
+            "autonomy", "routine_commands", "hard_stop_commands", "unlisted_action", "on_ungated",
             "max_turn_min", "max_hold_min",
         }
         assert (p.kiro_mode, p.kiro_agent, p.kiro_model, p.kiro_effort, p.archived) == ("vibe", None, "qwen3-coder-next", "medium", False)

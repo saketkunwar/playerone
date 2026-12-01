@@ -130,3 +130,55 @@ dt { color: var(--muted); min-width: 140px; } dd { margin: 0; font-weight: 500; 
 .approval-card .approval-help { color: var(--muted); font-size: 14px; margin: 0; }
 .approval-card [data-action="confirm"], .approval-card [data-action="approve"] { padding: 10px 28px; font-size: 16px; }
 .approval-card [data-action="decline"] { padding: 10px 22px; font-size: 16px; }
+
+/* Session status badge: green and pulsing while the agent works, one colour per state */
+.status-badge {
+  --tone: var(--muted); display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px; border-radius: 999px;
+  font-weight: 700; font-size: 13px; line-height: 1.2; color: var(--tone); background: color-mix(in srgb, var(--tone) 14%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--tone) 45%, transparent); white-space: nowrap;
+}
+.status-badge .status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--tone); flex: none; }
+.status-badge[data-tone="working"] { --tone: var(--ok); }
+.status-badge[data-tone="attention"] { --tone: #d97706; }
+.status-badge[data-tone="done"] { --tone: #2563eb; }
+.status-badge[data-tone="warning"] { --tone: #ea580c; }
+.status-badge[data-tone="sleeping"] { --tone: #6b7280; }
+.status-badge[data-tone="failed"] { --tone: var(--bad); }
+.status-badge[data-tone="closed"] { --tone: #374151; }
+.status-badge[data-live="true"] .status-dot { animation: capme-pulse 1.4s ease-in-out infinite; }
+@keyframes capme-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tone) 55%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
+[data-testid="session-status-bar"] { display: flex; align-items: center; gap: 10px; }
+
+/* Review needed: amber, at the top of every page and of the session */
+.review-banner, .review-panel {
+  border: 2px solid #d97706; border-left-width: 8px; border-radius: var(--radius); padding: 12px 16px; margin: 10px 0;
+  background: color-mix(in srgb, #d97706 12%, var(--surface));
+}
+.review-banner h2, .review-panel h2 { margin: 0 0 6px; font-size: 18px; color: #b45309; }
+.review-banner ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.review-banner li { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.review-banner button, .review-panel .review-all {
+  background: #d97706; color: #fff; border-color: #d97706; font-weight: 700; padding: 8px 20px; font-size: 15px;
+}
+.review-panel pre { max-height: 220px; overflow: auto; }
+nav [data-nav="ungated"][data-attention="true"] { background: #d97706; color: #fff; border-color: #d97706; font-weight: 700; }
+button.status-badge { cursor: pointer; }
+button.status-badge:hover { background: color-mix(in srgb, var(--tone) 26%, var(--surface)); }
+
+/* One fold per turn in the agent timeline */
+.timeline-tools { display: flex; gap: 8px; margin: 6px 0; }
+.turn-fold { border: 1px solid var(--border); border-radius: var(--radius); margin: 6px 0; background: var(--surface); }
+.turn-fold .turn-head {
+  display: block; width: 100%; text-align: left; border: 0; background: var(--surface-2); padding: 8px 12px;
+  border-radius: var(--radius); font-weight: 600;
+}
+.turn-fold[data-open="true"] .turn-head { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.turn-fold .turn-head small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.turn-fold ol { margin: 0; padding: 8px 12px 8px 32px; }
+.review-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
+.review-panel .review-undo { padding: 8px 20px; font-size: 15px; font-weight: 700; }
+.review-panel .review-help { color: var(--muted); font-size: 14px; margin: 4px 0 0; }
+details.view-fold > summary, details.tool-fold > summary { cursor: pointer; padding: 4px 0; }
+details.view-fold > summary .fold-count { color: var(--muted); font-weight: 400; }
+details.brief-fold { border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 12px; margin: 8px 0; background: var(--surface); }
+details.brief-fold > summary { font-size: 16px; }

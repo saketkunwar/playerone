@@ -327,9 +327,22 @@ async def _open_ungated(l3: L3Store, sid: str) -> list[dict[str, Any]]:
         " WHERE u.agent_session_id = ? ORDER BY u.created_at, u.ungated_id",
         (sid,),
     )
+    # Rows are stored without a ledger link (ledger_entry_id ""), so the join alone never closes them. An
+    # unlinked row counts as open only while the session still has that many open UNGATED_ACTION entries:
+    # the newest unlinked rows, one per open entry. Marking the entries reviewed then clears the brief too.
+    open_entries = await l3.fetchall(
+        "SELECT COUNT(*) FROM ledger_entries WHERE agent_session_id = ? AND defer_reason = 'UNGATED_ACTION'"
+        " AND status = 'PINNED_UNRESOLVED'",
+        (sid,),
+    )
+    budget = int(open_entries[0][0]) if open_entries else 0
+    unlinked = [r for r in rows if r[3] is None]
+    keep_unlinked = {r[0] for r in unlinked[len(unlinked) - budget:]} if budget > 0 else set()
     out: list[dict[str, Any]] = []
     for uid, turn, detail, ledger_status in rows:
         if ledger_status in _CLOSED_LEDGER:
+            continue
+        if ledger_status is None and uid not in keep_unlinked:
             continue
         try:
             item = json.loads(detail)

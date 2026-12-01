@@ -1,5 +1,6 @@
 package com.example.capme.session
 
+import com.example.capme.ui.UiText
 import com.example.capme.agent.wire.AgentEventApplier
 import com.example.capme.earcon.AgentCue
 import com.example.capme.earcon.AgentEarcons
@@ -55,6 +56,8 @@ data class SessionEntry(
     val projectId: String,
     val status: String,
     val title: String? = null,
+    /** Unresolved ungated actions: while above 0 the session accepts no new prompt. */
+    val hold: Int = 0,
     val caps: SessionCaps? = null,
     val turns: List<Map<String, Any?>> = emptyList(),
     val turnsEnded: Int = 0,
@@ -157,8 +160,21 @@ data class SessionsState(
         val e = sessions[sessionId] ?: return null
         val factsByTurn = LinkedHashMap<String, Any?>()
         val cspByTurn = LinkedHashMap<String, Any?>()
+        // Ungated actions stay in the facts of their turn after they are reviewed. Count only as many, newest first,
+        // as the session still has open (`hold`), so a reviewed action does not show as a red 5.
+        var openLeft = e.hold
+        val ungatedOpen = HashMap<Int, List<Any?>>()
+        for (turn in e.facts.keys.sortedDescending()) {
+            val all = e.facts[turn]?.ungated.orEmpty()
+            val take = minOf(openLeft, all.size)
+            ungatedOpen[turn] = all.takeLast(take)
+            openLeft -= take
+        }
+        val newest = e.facts.keys.maxOrNull()
         for ((turn, f) in e.facts) {
-            factsByTurn[turn.toString()] = mapOf("rows" to f.rows, "files_changed" to f.filesChanged, "ungated" to f.ungated)
+            factsByTurn[turn.toString()] = mapOf("rows" to f.rows, "files_changed" to f.filesChanged, "ungated" to (ungatedOpen[turn] ?: emptyList()))
+            // At a glance, an older turn's answer is stale once a newer turn has none; show the newest turn only.
+            if (renderCell == "GLANCEABLE_MOBILE" && turn != newest) continue
             val csp = f.presenterMessageId?.let { csp[it] }
             if (csp != null) cspByTurn[turn.toString()] = presenterInput(csp)
         }
@@ -189,7 +205,8 @@ data class SessionsState(
         val status = (s["status"] as? String)?.ifEmpty { null } ?: known?.status ?: "IDLE"
         val title = (s["title"] as? String)?.ifEmpty { null } ?: known?.title
         val caps = SessionCaps.parse(s["capabilities"]) ?: known?.caps
-        val entry = (known ?: SessionEntry(id, project, status)).copy(projectId = project, status = status, title = title, caps = caps)
+        val hold = (s["hold"] as? Number)?.toInt()?.coerceAtLeast(0) ?: 0
+        val entry = (known ?: SessionEntry(id, project, status)).copy(projectId = project, status = status, title = title, hold = hold, caps = caps)
         return copy(sessions = sessions + (id to entry), order = if (known == null) order + id else order)
     }
 
@@ -418,7 +435,11 @@ class SessionTracker(private val clock: () -> Long = System::currentTimeMillis) 
 fun describeNotice(code: String, text: String?): String = when (code) {
     "DESK_OPENED" -> "Sent to desk"
     "NO_DESK_CONNECTED" -> "No desk connected"
+    "RUN_FINISHED" -> "The agent finished its run."
+    "RUN_NEEDS_YOU" -> "The agent needs you."
+    "UNGATED_ACTION" -> "The agent ran something without your approval. Review it on the desk."
     // What the backend says back to a spoken answer (a read-back, "Say again?"): the words, without the code.
     "VOICE_CONFIRM", "VOICE_SAY" -> text?.takeIf { it.isNotEmpty() } ?: code
-    else -> text?.takeIf { it.isNotEmpty() }?.let { "$code: $it" } ?: code
+    // The backend's text is written for people; the code is shown only when there is no text.
+    else -> text?.takeIf { it.isNotEmpty() } ?: UiText.humanize(code)
 }

@@ -33,6 +33,17 @@ class AgentWireApplierUnitTest : StringSpec({
         applied shouldBe listOf(1, 4)
         subs.single().payload["from_seq"] shouldBe 5
     }
+    "a hole the backend cannot fill is stepped over after one resubscribe" {
+        val applied = mutableListOf<Int>()
+        val subs = mutableListOf<AgentWireEnvelope>()
+        val a = AgentEventApplier({ applied.add((it.payload["seq"] as Number).toInt()) }, { subs.add(it) }, {})
+        a.apply(ev(1))
+        a.apply(ev(3))
+        a.apply(ev(3))
+        a.apply(ev(4))
+        subs.size shouldBe 1
+        applied shouldBe listOf(1, 3, 4)
+    }
     "withdrawn removes the pending proposal and notifies once" {
         val withdrawn = mutableListOf<String>()
         val a = AgentEventApplier({}, {}, { withdrawn.add(it) })

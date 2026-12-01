@@ -7,6 +7,23 @@ export interface SourceFolder {
 
 export type Backend = "KIRO_ACP" | "DIRECT";
 
+/** Approval mode of a Project: how much the agent may do without asking (backend ``autonomy``). */
+export type Autonomy = "ASK" | "ROUTINE" | "YOLO";
+
+export const AUTONOMY_LEVELS: readonly Autonomy[] = ["ASK", "ROUTINE", "YOLO"];
+
+/** One line per mode, shown under the selector. Hard stops apply in every mode. */
+export const AUTONOMY_HELP: Readonly<Record<Autonomy, string>> = {
+  ASK: "Asks before every command and file write. Reads inside the project need no approval.",
+  ROUTINE: "Writes inside the project and the allowed commands below run without asking. Anything else asks.",
+  YOLO: "Every command and write inside the project runs without asking.",
+};
+
+export const HARD_STOP_NOTE =
+  "In every mode, sudo, writes outside the project and protected paths (.git, .env, keys) are blocked, and commands that cannot be analysed (such as python -c) still ask.";
+
+const parseAutonomy = (v: unknown): Autonomy => (v === "ROUTINE" || v === "YOLO" ? v : "ASK");
+
 export interface Project {
   project_id: string;
   name: string;
@@ -19,6 +36,8 @@ export interface Project {
   check_commands: string[];
   budgets: Record<string, number>;
   diff_ignore: string[];
+  autonomy: Autonomy;
+  routine_commands: string[];
   archived: boolean;
 }
 
@@ -37,6 +56,8 @@ export interface SessionRow {
   title?: string;
   /** Spec_Inspector verdict when one exists. */
   verdict?: string | null;
+  /** Unresolved Ungated_Actions: while above 0 the session accepts no new prompt. */
+  hold?: number;
 }
 
 /** Fixed Critical_Scopes shown read-only (Req 1.5). Path-dependent defaults come from the backend. */
@@ -94,6 +115,8 @@ export function parseProject(raw: unknown): Project | null {
     check_commands: strList(raw.check_commands),
     budgets,
     diff_ignore: strList(raw.diff_ignore),
+    autonomy: parseAutonomy(raw.autonomy),
+    routine_commands: strList(raw.routine_commands),
     archived: raw.archived === true,
   };
 }
@@ -111,6 +134,9 @@ export interface ProjectForm {
   check_commands: string;
   budgets: string;
   diff_ignore: string;
+  autonomy: Autonomy;
+  /** One command glob per line; used in ROUTINE mode. */
+  routine_commands: string;
 }
 
 export function emptyForm(): ProjectForm {
@@ -125,6 +151,8 @@ export function emptyForm(): ProjectForm {
     check_commands: "",
     budgets: "",
     diff_ignore: "",
+    autonomy: "ASK",
+    routine_commands: "",
   };
 }
 
@@ -142,6 +170,8 @@ export function formFromProject(p: Project): ProjectForm {
       .map(([k, v]) => `${k}=${String(v)}`)
       .join("\n"),
     diff_ignore: p.diff_ignore.join("\n"),
+    autonomy: p.autonomy,
+    routine_commands: p.routine_commands.join("\n"),
   };
 }
 
@@ -192,6 +222,8 @@ export function toRequestBody(form: ProjectForm): Record<string, unknown> {
     check_commands: lines(form.check_commands),
     budgets: parseBudgets(form.budgets).budgets,
     diff_ignore: lines(form.diff_ignore),
+    autonomy: form.autonomy,
+    routine_commands: lines(form.routine_commands),
   };
 }
 

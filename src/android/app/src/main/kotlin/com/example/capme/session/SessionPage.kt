@@ -132,7 +132,7 @@ fun SessionPage(
                 title = { Text(entry?.title?.takeIf { it.isNotBlank() } ?: "Session", maxLines = 1) },
                 navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
                 actions = {
-                    if (entry != null) StatusPill(UiText.sessionStatus(entry.status), UiText.statusKind(entry.status))
+                    if (entry != null) StatusPill(UiText.sessionStatus(entry.status, entry.hold), UiText.statusKind(entry.status, entry.hold))
                     if (controls?.stop == true) TextButton(onClick = onStop) { Text("Stop") }
                 },
             )
@@ -243,8 +243,8 @@ internal fun spokenAnswer(entry: SessionEntry, sessions: SessionsState): String 
     return text?.let { SpokenForm.of(it) }.orEmpty()
 }
 
-/** The released CSP of the latest turn that has one, as the parts the phone shows. */
+/** The released CSP of the newest turn, as the parts the phone shows. An older turn's answer is not shown as current. */
 internal fun latestAnswer(entry: SessionEntry, sessions: SessionsState): PresentedAnswerModel? {
-    val id = entry.facts.entries.sortedByDescending { it.key }.firstNotNullOfOrNull { it.value.presenterMessageId } ?: return null
+    val id = entry.facts.maxByOrNull { it.key }?.value?.presenterMessageId ?: return null
     return PresentedAnswerModel.from(sessions.csp[id])
 }

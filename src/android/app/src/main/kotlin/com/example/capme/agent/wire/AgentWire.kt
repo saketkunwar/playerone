@@ -112,6 +112,10 @@ class AgentEventApplier(
     private val cursors = mutableMapOf<String, Int>()
     private val pending = linkedSetOf<String>()
 
+    /** Per session: the `from_seq` already requested for the current gap, and the seqs seen past it. */
+    private class Gap(val from: Int, val seen: MutableSet<Int>)
+    private val gaps = mutableMapOf<String, Gap>()
+
     fun lastApplied(sessionId: String): Int = cursors[sessionId] ?: 0
 
     fun pendingApprovals(): List<String> = pending.toList()
@@ -150,16 +154,25 @@ class AgentEventApplier(
         val last = lastApplied(session)
         if (seq <= last) return
         if (seq > last + 1) {
-            onSubscribe(
-                AgentWireEnvelope(
-                    v = envelope.v,
-                    id = UUID.randomUUID().toString(),
-                    type = "agent.subscribe",
-                    payload = mapOf("agent_session_id" to session, "from_seq" to last + 1),
-                ),
-            )
-            return
+            val gap = gaps[session]
+            if (gap == null || gap.from != last + 1) {
+                // Ask once per gap; later events past the same gap wait for that replay.
+                gaps[session] = Gap(last + 1, mutableSetOf(seq))
+                onSubscribe(
+                    AgentWireEnvelope(
+                        v = envelope.v,
+                        id = UUID.randomUUID().toString(),
+                        type = "agent.subscribe",
+                        payload = mapOf("agent_session_id" to session, "from_seq" to last + 1),
+                    ),
+                )
+                return
+            }
+            if (gap.seen.add(seq)) return
+            // The replay sent this event again without the missing ones: the backend has no
+            // record of them, so step over the hole instead of asking again forever.
         }
+        gaps.remove(session)
         val body = event["payload"] as Map<*, *>
         val merged = body["merged_seq_to"]
         cursors[session] = if (isInt(merged, seq.toLong())) (merged as Number).toInt() else seq

@@ -13,10 +13,13 @@ import {
   parseBudgets,
   parseProject,
   parseProjectList,
+  sessionStatusView,
+  StatusBadge,
   toRequestBody,
   validateForm,
 } from "../../../src/desktop/src/projects";
 import type { FetchLike } from "../../../src/desktop/src/projects";
+import { parseSessionRow } from "../../../src/desktop/src/agent/state";
 
 const raw = {
   project_id: "p1",
@@ -114,7 +117,7 @@ describe("project api", () => {
 
 describe("request body", () => {
   it("only sends keys the backend ProjectCreate/ProjectPatch accept", () => {
-    const allowed = ["name", "root", "source_folders", "default_backend", "critical_scopes", "check_commands", "budgets", "diff_ignore"];
+    const allowed = ["name", "root", "source_folders", "default_backend", "critical_scopes", "check_commands", "budgets", "diff_ignore", "autonomy", "routine_commands"];
     const body = toRequestBody(emptyForm());
     expect(Object.keys(body).every((k) => allowed.includes(k))).toBe(true);
     expect("ignore_lists" in body).toBe(false);
@@ -155,5 +158,71 @@ describe("project views", () => {
     expect(html).toContain("boom");
     expect(html).toContain("disabled");
     expect(html).toContain("Check commands");
+  });
+});
+
+describe("approval mode", () => {
+  const noop = (): void => undefined;
+  const render = (form: ReturnType<typeof emptyForm>): string =>
+    renderToStaticMarkup(createElement(ProjectEditor, { form, projectId: "p1", error: null, onChange: noop, onSave: noop, onCancel: noop }));
+
+  it("round-trips autonomy and routine commands, defaulting to ASK", () => {
+    const p = parseProject({ ...raw, autonomy: "ROUTINE", routine_commands: ["ls *", "pytest *"] });
+    const body = toRequestBody(formFromProject(p!));
+    expect(body).toMatchObject({ autonomy: "ROUTINE", routine_commands: ["ls *", "pytest *"] });
+    expect(parseProject(raw)!.autonomy).toBe("ASK");
+    expect(parseProject({ ...raw, autonomy: "BOGUS" })!.autonomy).toBe("ASK");
+    expect(toRequestBody(emptyForm())).toMatchObject({ autonomy: "ASK", routine_commands: [] });
+  });
+
+  it("shows the selected mode, its help line and the hard-stop note", () => {
+    const html = render({ ...emptyForm(), name: "n", root: "/r", autonomy: "YOLO" });
+    expect(html).toContain('data-testid="autonomy-picker"');
+    expect(html).toContain("Every command and write inside the project runs without asking.");
+    expect(html).toContain("sudo, writes outside the project");
+    expect(html).not.toContain('data-testid="routine-commands"');
+  });
+
+  it("shows the allowed-commands list only in ROUTINE", () => {
+    const html = render({ ...emptyForm(), name: "n", root: "/r", autonomy: "ROUTINE", routine_commands: "pytest *" });
+    expect(html).toContain('data-testid="routine-commands"');
+    expect(html).toContain("pytest *");
+  });
+});
+
+describe("session status view", () => {
+  it("shows a colour and a plain label for every status the backend sends", () => {
+    const statuses = ["STARTING", "RUNNING", "WAITING_ON_USER", "IDLE", "STALLED", "INTERRUPTED", "SUSPENDED", "FAILED", "CLOSED"];
+    const views = statuses.map((s) => sessionStatusView(s));
+    expect(views.map((v) => v.label)).toEqual(["Starting", "Working", "Needs you", "Finished", "Stalled", "Interrupted", "Sleeping", "Failed", "Closed"]);
+    expect(sessionStatusView("RUNNING")).toMatchObject({ tone: "working", live: true });
+    expect(sessionStatusView("WAITING_ON_USER").tone).toBe("attention");
+    expect(sessionStatusView("IDLE").tone).toBe("done");
+    expect(sessionStatusView("FAILED").tone).toBe("failed");
+    expect(new Set(views.map((v) => v.tone)).size).toBe(7);
+    expect(sessionStatusView("SOMETHING_NEW")).toMatchObject({ label: "SOMETHING_NEW", tone: "sleeping" });
+  });
+
+  it("an open hold shows Review needed unless the agent is working or the session has ended", () => {
+    expect(sessionStatusView("IDLE", 1)).toMatchObject({ label: "Review needed", tone: "attention" });
+    expect(sessionStatusView("SUSPENDED", 2).label).toBe("Review needed");
+    expect(sessionStatusView("IDLE", 2).hint).toContain("2 actions");
+    expect(sessionStatusView("RUNNING", 1).label).toBe("Working");
+    expect(sessionStatusView("FAILED", 1).label).toBe("Failed");
+    expect(sessionStatusView("CLOSED", 1).label).toBe("Closed");
+  });
+
+  it("the badge carries the raw status, the tone and the live flag", () => {
+    const html = renderToStaticMarkup(createElement(StatusBadge, { status: "RUNNING" }));
+    expect(html).toContain('data-status="RUNNING"');
+    expect(html).toContain('data-tone="working"');
+    expect(html).toContain('data-live="true"');
+    expect(html).toContain(">Working<");
+  });
+
+  it("the hold of an agent.session message reaches the session row", () => {
+    const row = parseSessionRow({ agent_session_id: "s", project_id: "p", status: "IDLE", hold: 2 });
+    expect(row).toMatchObject({ status: "IDLE", hold: 2 });
+    expect(parseSessionRow({ agent_session_id: "s", project_id: "p", status: "IDLE", hold: 0 })).not.toHaveProperty("hold");
   });
 });

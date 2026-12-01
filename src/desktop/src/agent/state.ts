@@ -156,6 +156,7 @@ export function parseSessionRow(raw: unknown): SessionRow | null {
     status: str(raw["status"]) || "IDLE",
     ...(title !== "" ? { title } : {}),
     ...(typeof verdict === "string" ? { verdict } : {}),
+    ...(typeof raw["hold"] === "number" && raw["hold"] > 0 ? { hold: Math.floor(raw["hold"]) } : {}),
   };
 }
 
@@ -470,7 +471,11 @@ export function agentViewInput(state: AgentState, sessionId: string, viewport: V
     if (csp !== undefined) csp_by_turn[turn] = presenterInput(csp);
   }
   return {
-    session: { status: e.row.status, ...(e.row.title !== undefined ? { title: e.row.title } : {}) },
+    session: {
+      status: e.row.status,
+      ...(e.row.title !== undefined ? { title: e.row.title } : {}),
+      ...(e.row.hold !== undefined ? { hold: e.row.hold } : {}),
+    },
     turns: e.turns,
     // The card's title is the approval CSP's plain headline when there is one; its diff or command is below it.
     pending_approvals: e.approvals.map((a) => ({ ...a, summary: gistsOf.get(a.proposal_id)?.headline ?? a.summary })),

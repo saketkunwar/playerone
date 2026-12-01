@@ -173,13 +173,16 @@ def _own_critical_scopes(project: Any) -> list[str]:
     return [s for s in (getattr(project, "critical_scopes", None) or ()) if not s.startswith("!")]
 
 
-def project_view(project: Any) -> dict[str, Any]:
-    """The ``project`` argument of ``detect_ungated_actions``."""
+def project_view(project: Any, on_ungated: str = "suspend") -> dict[str, Any]:
+    """The ``project`` argument of ``detect_ungated_actions``.
+
+    ``on_ungated`` is the ``[agent] on_ungated`` setting; a Project that carries its own value wins.
+    """
     return {
         "autonomy": _autonomy(project),
         "diff_ignore": list(getattr(project, "diff_ignore", None) or ()),
         "critical_scopes": _own_critical_scopes(project),
-        "on_ungated": getattr(project, "on_ungated", "suspend"),
+        "on_ungated": getattr(project, "on_ungated", None) or on_ungated,
     }
 
 
@@ -255,7 +258,10 @@ class AgentOrchestrator:
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         poll_s: float = WATCH_POLL_S,
         work_diff: bool = True,
+        on_ungated: str = "suspend",
     ) -> None:
+        #: ``[agent] on_ungated``: "suspend" holds a session after an Ungated_Action (Req 10.4), "alert" records it and goes on (10.5).
+        self._on_ungated = on_ungated
         self._host = host
         self._budget = budget
         self._projects = projects
@@ -335,7 +341,7 @@ class AgentOrchestrator:
             decision = self._budget.may_prompt(project, runtime.record.backend)
             if not decision.allowed:
                 raise GatewayNotice(decision.code or "BUDGET_EXHAUSTED", decision.message)
-        if self._ungated is not None and ung.should_suspend(project_view(project)):
+        if self._ungated is not None and ung.should_suspend(project_view(project, self._on_ungated)):
             if await self._ungated.unresolved(runtime.record.agent_session_id) > 0:
                 raise GatewayNotice("UNGATED_HOLD", TEXT_UNGATED_HOLD)
 
@@ -708,7 +714,7 @@ class AgentOrchestrator:
             tool_calls=calls,
             decisions=guard.decisions,
             work_diff=work_diff,
-            project=project_view(project),
+            project=project_view(project, self._on_ungated),
             policy=policy,
         )
         guard.ungated = list(result.ungated)
