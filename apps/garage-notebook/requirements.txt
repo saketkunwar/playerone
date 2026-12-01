@@ -1,0 +1,3 @@
+# Garage Lab Notebook dependencies
+# The engine is this repository's own package (src/capme), installed with: pip install -e ../../src
+# Other runtime dependencies (fastapi, uvicorn, pydantic, httpx, python-multipart) are already in the repository's .venv.

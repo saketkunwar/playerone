@@ -1,0 +1,11 @@
+Run 1: Started with 10k resistor, output voltage reads 5.0.
+Run 2: Swapped the 10k resistor for 4.7k, output voltage now reads 5.2.
+Run 3: Changed R1 from 4700 to 2200 ohms, voltage now 5.4.
+Run 4: Replaced R1 with 1000 ohm resistor, voltage now 5.6.
+Run 5: Changed R1 to 2200 ohms, voltage reads 5.5.
+Run 6: Swapped R1 for 4700 ohms, voltage now 5.3.
+Run 7: Swapped R1 for 3300 ohms and changed capacitor C1, voltage now 5.1.
+Run 8: Made some changes, it's better now.
+Run 9: Swapped R1 back to 4700 ohms, voltage now 5.3.
+Run 10: Changed R1 to 1000 ohms, voltage now 4.2.
+Run 11: Changed R1 from 10k to 2200 ohms, voltage now 5.0.

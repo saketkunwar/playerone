@@ -1,0 +1,10 @@
+{
+  "text": "{\"answers\": [{\"n\": 1, \"kind\": \"advice\", \"answer\": \"For a hammer handle use a strong shock resistant hardwood with straight grain like hickory ash or oak if you can get it. I assume you are making a wooden mallet in Nepal. Local seasoned sissoo sal or acacia also work well and are easy to find. Pick dry seasoned wood without knots or cracks with grain running along the handle. Avoid soft pine or wet wood because it splits easily.\", \"spoken\": \"Use a tough seasoned hardwood like sissoo for the handle. Avoid soft or wet wood that can split.\", \"cites\": [], \"heard\": {\"said\": \"food\", \"meant\": \"wood\"}}]}",
+  "input_tokens": 36,
+  "output_tokens": 1771,
+  "latency_s": 8.056060161994537,
+  "cached": false,
+  "model": "muse-spark-1.3-contributor",
+  "prompt_version": "v1",
+  "user": "Facts:\n[run:1:note:0] run 1: note (goal); said: \"Run 1: I am making hammer in Nepal what kind of wood should I use\"\n[run:2:meas:0] run 2: measured hammerhead long = 6; said: \"Run 2: so I making a Hammerhead that is 6 inch long 4 inch take\"\n[run:2:meas:1] run 2: measured thick = 4; said: \"Run 2: so I making a Hammerhead that is 6 inch long 4 inch take\"\n[run:2:meas:2] run 2: measured handle length = 12; said: \"the handle that is 12 inch in length\"\n[run:2:meas:3] run 2: measured diameter = 5; said: \"5 inch in diameter do you think that this is a appropriated size for hammer\"\n\nThe speaker said: so what kind of food should I use for the handle\n\nQuestions:\n1. so what kind of food should I use for the handle"
+}

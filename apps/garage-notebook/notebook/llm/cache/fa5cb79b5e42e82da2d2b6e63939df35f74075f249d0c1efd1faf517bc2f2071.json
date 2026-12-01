@@ -1,0 +1,10 @@
+{
+  "text": "{\"items\": [{\"kind\": \"change\", \"variable\": \"body_wood\", \"new\": \"teak\", \"quote\": \"Body wood is teak\"}]}",
+  "input_tokens": 88,
+  "output_tokens": 1483,
+  "latency_s": 7.873300961997302,
+  "cached": false,
+  "model": "muse-spark-1.3-contributor",
+  "prompt_version": "v1",
+  "user": "Text:\nBody wood is teak\nnot sissoo"
+}

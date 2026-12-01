@@ -1,0 +1,10 @@
+{
+  "text": "{\"items\": [{\"kind\": \"measurement\", \"variable\": \"hammerhead_long\", \"new\": 6, \"quote\": \"Hammerhead that is 6 inch long\"}, {\"kind\": \"measurement\", \"variable\": \"thick\", \"new\": 4, \"quote\": \"4 inch take\", \"misheard\": \"take\", \"meant\": \"thick\"}, {\"kind\": \"measurement\", \"variable\": \"handle_length\", \"new\": 12, \"quote\": \"handle that is 12 inch in length\"}, {\"kind\": \"measurement\", \"variable\": \"diameter\", \"new\": 5, \"quote\": \"5 inch in diameter\"}]}",
+  "input_tokens": 681,
+  "output_tokens": 5728,
+  "latency_s": 24.665271893987665,
+  "cached": false,
+  "model": "muse-spark-1.3-contributor",
+  "prompt_version": "v1",
+  "user": "Text:\nso I making a Hammerhead that is 6 inch long 4 inch take\nthe handle that is 12 inch in length\n5 inch in diameter"
+}

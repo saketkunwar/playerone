@@ -1,0 +1,22 @@
+# Joinery demo: Gada (20 runs). Numbers are illustrative placeholders, not measurements.
+# Generated from scripts/build_joinery_demos.py. Expected results: joinery-gada.expected.json
+Run 1: Chose sissoo for the gada body, moisture reads 16 percent.
+Run 2: Rough turned at 600 rpm, weight is 2400 grams.
+Run 3: Ran it at nine hundred revs, no more chatter.
+Run 4: Dried for 72 hours, moisture reads 12 percent.
+Run 5: Turned the head diameter from 90 to 80 millimetres, weight is 2100 grams.
+Run 6: Took the head down to roughly 70 millimetres across, balance point is 38 centimetres from the grip.
+Run 7: Sanded with 80 grit, smoothness is 3.
+Run 8: Sanded from 80 to 150 grit, smoothness now 6, weight is 2050 grams.
+Run 9: Went to 220 grit, smoothness is 5.
+Run 10: Checked again, smoothness is actually 8, I misread it.
+Run 11: Applied oil, 2 coats.
+Run 12: Let it dry for 24 hours, moisture reads 10 percent.
+Run 13: Moved the finish over from oil to shellac, weight is 2040 grams.
+Run 14: Balance point is 36 centimetres from the grip.
+Run 15: Drilled the grip and fitted a leather wrap, weight is 2120 grams.
+Run 16: Swung it against the post five times, no cracks, balance point is 36.5 centimetres from the grip.
+Run 17: Weight is 2120 grams and it feels nicer.
+Run 18: Changed the body wood from sissoo to oak for a test piece.
+Run 19: Went back to sissoo for the body.
+Run 20: Final weight is 2110 grams, balance point is 36.5 centimetres from the grip, strike score is 9.

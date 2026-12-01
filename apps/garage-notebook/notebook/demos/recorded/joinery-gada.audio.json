@@ -1,0 +1,106 @@
+{
+  "demo_id": "joinery-gada",
+  "note": "Read each line aloud and save it under the file name given. The replay plays a file if it exists and skips it if not.",
+  "runs": [
+    {
+      "run": 1,
+      "file": "audio/joinery-gada/01.mp3",
+      "text": "Run 1: Chose sissoo for the gada body, moisture reads 16 percent."
+    },
+    {
+      "run": 2,
+      "file": "audio/joinery-gada/02.mp3",
+      "text": "Run 2: Rough turned at 600 rpm, weight is 2400 grams."
+    },
+    {
+      "run": 3,
+      "file": "audio/joinery-gada/03.mp3",
+      "text": "Run 3: Ran it at nine hundred revs, no more chatter."
+    },
+    {
+      "run": 4,
+      "file": "audio/joinery-gada/04.mp3",
+      "text": "Run 4: Dried for 72 hours, moisture reads 12 percent."
+    },
+    {
+      "run": 5,
+      "file": "audio/joinery-gada/05.mp3",
+      "text": "Run 5: Turned the head diameter from 90 to 80 millimetres, weight is 2100 grams."
+    },
+    {
+      "run": 6,
+      "file": "audio/joinery-gada/06.mp3",
+      "text": "Run 6: Took the head down to roughly 70 millimetres across, balance point is 38 centimetres from the grip."
+    },
+    {
+      "run": 7,
+      "file": "audio/joinery-gada/07.mp3",
+      "text": "Run 7: Sanded with 80 grit, smoothness is 3."
+    },
+    {
+      "run": 8,
+      "file": "audio/joinery-gada/08.mp3",
+      "text": "Run 8: Sanded from 80 to 150 grit, smoothness now 6, weight is 2050 grams."
+    },
+    {
+      "run": 9,
+      "file": "audio/joinery-gada/09.mp3",
+      "text": "Run 9: Went to 220 grit, smoothness is 5."
+    },
+    {
+      "run": 10,
+      "file": "audio/joinery-gada/10.mp3",
+      "text": "Run 10: Checked again, smoothness is actually 8, I misread it."
+    },
+    {
+      "run": 11,
+      "file": "audio/joinery-gada/11.mp3",
+      "text": "Run 11: Applied oil, 2 coats."
+    },
+    {
+      "run": 12,
+      "file": "audio/joinery-gada/12.mp3",
+      "text": "Run 12: Let it dry for 24 hours, moisture reads 10 percent."
+    },
+    {
+      "run": 13,
+      "file": "audio/joinery-gada/13.mp3",
+      "text": "Run 13: Moved the finish over from oil to shellac, weight is 2040 grams."
+    },
+    {
+      "run": 14,
+      "file": "audio/joinery-gada/14.mp3",
+      "text": "Run 14: Balance point is 36 centimetres from the grip."
+    },
+    {
+      "run": 15,
+      "file": "audio/joinery-gada/15.mp3",
+      "text": "Run 15: Drilled the grip and fitted a leather wrap, weight is 2120 grams."
+    },
+    {
+      "run": 16,
+      "file": "audio/joinery-gada/16.mp3",
+      "text": "Run 16: Swung it against the post five times, no cracks, balance point is 36.5 centimetres from the grip."
+    },
+    {
+      "run": 17,
+      "file": "audio/joinery-gada/17.mp3",
+      "text": "Run 17: Weight is 2120 grams and it feels nicer."
+    },
+    {
+      "run": 18,
+      "file": "audio/joinery-gada/18.mp3",
+      "text": "Run 18: Changed the body wood from sissoo to oak for a test piece."
+    },
+    {
+      "run": 19,
+      "file": "audio/joinery-gada/19.mp3",
+      "text": "Run 19: Went back to sissoo for the body."
+    },
+    {
+      "run": 20,
+      "file": "audio/joinery-gada/20.mp3",
+      "text": "Run 20: Final weight is 2110 grams, balance point is 36.5 centimetres from the grip, strike score is 9."
+    }
+  ]
+}

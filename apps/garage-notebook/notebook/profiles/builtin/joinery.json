@@ -1,0 +1,386 @@
+{
+  "id": "joinery",
+  "name": "Joinery (mallet and gada)",
+  "version": 1,
+  "description": "Wood, joints, sanding, finish and drying for turned and hand-cut pieces, with weight, balance and strike tests.",
+  "variables": [
+    {
+      "id": "head_wood",
+      "label": "Head wood",
+      "kind": "choice",
+      "allowed": [
+        "sissoo",
+        "oak",
+        "ash",
+        "teak",
+        "mango"
+      ],
+      "spoken_change": "Head wood is {value}."
+    },
+    {
+      "id": "handle_wood",
+      "label": "Handle wood",
+      "kind": "choice",
+      "allowed": [
+        "sissoo",
+        "oak",
+        "ash",
+        "teak",
+        "mango"
+      ],
+      "spoken_change": "Handle wood is {value}."
+    },
+    {
+      "id": "body_wood",
+      "label": "Body wood",
+      "kind": "choice",
+      "allowed": [
+        "sissoo",
+        "oak",
+        "ash",
+        "teak",
+        "mango"
+      ],
+      "spoken_change": "Body wood is {value}."
+    },
+    {
+      "id": "finish_type",
+      "label": "Finish",
+      "kind": "choice",
+      "allowed": [
+        "oil",
+        "wax",
+        "shellac",
+        "varnish"
+      ],
+      "spoken_change": "Finish is {value}."
+    },
+    {
+      "id": "joint_type",
+      "label": "Joint",
+      "kind": "choice",
+      "allowed": [
+        "wedged",
+        "dowelled",
+        "glued"
+      ],
+      "spoken_change": "Joint is {value}."
+    },
+    {
+      "id": "grit",
+      "label": "Sanding grit",
+      "kind": "parameter",
+      "unit": "grit",
+      "spoken_change": "Sanding with {value:g} grit.",
+      "aliases": [
+        "grit",
+        "sandpaper"
+      ]
+    },
+    {
+      "id": "finish_coats",
+      "label": "Finish coats",
+      "kind": "parameter",
+      "unit": "coats",
+      "spoken_change": "{value:g} coats of finish.",
+      "unit_words": [
+        "coat",
+        "coats"
+      ]
+    },
+    {
+      "id": "drying_hours",
+      "label": "Drying time",
+      "kind": "parameter",
+      "unit": "h",
+      "spoken_change": "Dried for {value:g} hours.",
+      "unit_words": [
+        "hour",
+        "hours"
+      ]
+    },
+    {
+      "id": "clamp_count",
+      "label": "Clamp count",
+      "kind": "parameter",
+      "unit": "",
+      "spoken_change": "Clamp count is {value:g}.",
+      "unit_words": [
+        "clamp",
+        "clamps"
+      ]
+    },
+    {
+      "id": "lathe_rpm",
+      "label": "Lathe speed",
+      "kind": "parameter",
+      "unit": "rpm",
+      "spoken_change": "Lathe at {value:g} rpm.",
+      "aliases": [
+        "revs",
+        "revolutions"
+      ]
+    },
+    {
+      "id": "head_dia_mm",
+      "label": "Head diameter",
+      "kind": "parameter",
+      "unit": "mm",
+      "spoken_change": "Head diameter is {value:g} millimetres.",
+      "unit_words": [
+        "millimetre",
+        "millimetres",
+        "millimeter",
+        "millimeters"
+      ]
+    },
+    {
+      "id": "weight_g",
+      "label": "Weight",
+      "kind": "measurement",
+      "unit": "g",
+      "spoken": "Weight is {value:g} grams.",
+      "unit_words": [
+        "gram",
+        "grams"
+      ]
+    },
+    {
+      "id": "balance_cm",
+      "label": "Balance point",
+      "kind": "measurement",
+      "unit": "cm",
+      "spoken": "Balance point is {value:g} centimetres from the grip.",
+      "unit_words": [
+        "centimetre",
+        "centimetres",
+        "centimeter",
+        "centimeters"
+      ]
+    },
+    {
+      "id": "moisture_pct",
+      "label": "Moisture",
+      "kind": "measurement",
+      "unit": "%",
+      "spoken": "Moisture reads {value:g} percent.",
+      "unit_words": [
+        "percent"
+      ]
+    },
+    {
+      "id": "smoothness",
+      "label": "Smoothness",
+      "kind": "measurement",
+      "unit": "/10",
+      "spoken": "Smoothness is {value:g} out of ten.",
+      "aliases": [
+        "smoothness"
+      ],
+      "better": "higher"
+    },
+    {
+      "id": "strike_score",
+      "label": "Strike score",
+      "kind": "measurement",
+      "unit": "/10",
+      "spoken": "Strike test scores {value:g} out of ten.",
+      "better": "higher"
+    }
+  ],
+  "change_rules": [
+    {
+      "id": "head_wood_for",
+      "variable": "head_wood",
+      "entity": "head",
+      "pattern": "(?:pick(?:ed|ing)|chose|choose|us(?:ed|ing))\\s+<<new_choice>>\\s+for\\s+the\\s+(?:mallet\\s+)?head"
+    },
+    {
+      "id": "handle_wood_from",
+      "variable": "handle_wood",
+      "entity": "handle",
+      "pattern": "(?:switch(?:ed|ing)|chang(?:ed|ing)|swap(?:ped|ping)|went)\\s+the\\s+handle\\s+from\\s+<<old_choice>>\\s+to\\s+<<new_choice>>"
+    },
+    {
+      "id": "handle_wood_for",
+      "variable": "handle_wood",
+      "entity": "handle",
+      "pattern": "(?:pick(?:ed|ing)|chose|choose|us(?:ed|ing))\\s+<<new_choice>>\\s+for\\s+the\\s+handle"
+    },
+    {
+      "id": "handle_wood_is",
+      "variable": "handle_wood",
+      "entity": "handle",
+      "pattern": "handle(?:\\s+wood)?\\s+is\\s+<<new_choice>>"
+    },
+    {
+      "id": "body_wood_from",
+      "variable": "body_wood",
+      "entity": "body",
+      "pattern": "(?:switch(?:ed|ing)|chang(?:ed|ing)|swap(?:ped|ping)|went)\\s+the\\s+body\\s+wood\\s+from\\s+<<old_choice>>\\s+to\\s+<<new_choice>>"
+    },
+    {
+      "id": "body_wood_for",
+      "variable": "body_wood",
+      "entity": "body",
+      "pattern": "(?:pick(?:ed|ing)|chose|choose|us(?:ed|ing))\\s+<<new_choice>>\\s+for\\s+the\\s+(?:gada\\s+)?body"
+    },
+    {
+      "id": "finish_from",
+      "variable": "finish_type",
+      "entity": "finish",
+      "pattern": "(?:switch(?:ed|ing)|chang(?:ed|ing)|swap(?:ped|ping)|went)\\s+the\\s+finish\\s+from\\s+<<old_choice>>\\s+to\\s+<<new_choice>>"
+    },
+    {
+      "id": "finish_applied",
+      "variable": "finish_type",
+      "entity": "finish",
+      "pattern": "appl(?:ied|ying)\\s+<<new_choice>>"
+    },
+    {
+      "id": "joint_tenon",
+      "variable": "joint_type",
+      "entity": "joint",
+      "pattern": "(?:fit(?:ted|ting)|cut)\\s+a\\s+<<new_choice>>\\s+tenon"
+    },
+    {
+      "id": "joint_with",
+      "variable": "joint_type",
+      "entity": "joint",
+      "pattern": "with\\s+a\\s+<<new_choice>>\\s+joint"
+    },
+    {
+      "id": "grit_from",
+      "variable": "grit",
+      "entity": "sanding",
+      "pattern": "(?:sand(?:ed|ing)|switch(?:ed|ing)|chang(?:ed|ing)|went|moved)\\s+(?:\\w+\\s+)?from\\s+<<old>>\\s*(?:grit\\s+)?to\\s+<<new>>\\s*grit"
+    },
+    {
+      "id": "grit_to",
+      "variable": "grit",
+      "entity": "sanding",
+      "pattern": "(?:sand(?:ed|ing)|switch(?:ed|ing)|chang(?:ed|ing)|went|moved)\\s+(?:\\w+\\s+)?(?:\\w+\\s+)?(?:with|to)\\s+(?:about\\s+)?<<new>>\\s*grit"
+    },
+    {
+      "id": "coats",
+      "variable": "finish_coats",
+      "entity": "coats",
+      "pattern": "(?:appl(?:ied|ying)|add(?:ed|ing)|did|put on)\\s+<<new>>\\s*coats?"
+    },
+    {
+      "id": "drying",
+      "variable": "drying_hours",
+      "entity": "drying",
+      "pattern": "(?:let it dry|dried|drying|waited)\\s+(?:for\\s+)?<<new>>\\s*hours?"
+    },
+    {
+      "id": "clamps_from_to",
+      "variable": "clamp_count",
+      "entity": "clamps",
+      "pattern": "from\\s+<<old>>\\s*clamps?\\s+to\\s+<<new>>\\s*clamps?"
+    },
+    {
+      "id": "clamp_count_from",
+      "variable": "clamp_count",
+      "entity": "clamps",
+      "pattern": "clamps?(?:\\s+count)?\\s+(?:went\\s+)?from\\s+<<old>>\\s+to\\s+<<new>>"
+    },
+    {
+      "id": "clamps_with",
+      "variable": "clamp_count",
+      "entity": "clamps",
+      "pattern": "(?:with|using|used)\\s+<<new>>\\s*clamps?"
+    },
+    {
+      "id": "lathe",
+      "variable": "lathe_rpm",
+      "entity": "lathe",
+      "pattern": "(?:at|to|up to)\\s+<<new>>\\s*rpm"
+    },
+    {
+      "id": "diameter_from",
+      "variable": "head_dia_mm",
+      "entity": "head",
+      "pattern": "diameter\\s+from\\s+<<old>>\\s+to\\s+<<new>>\\s*(?:mm|millimet(?:re|er)s?)"
+    },
+    {
+      "id": "diameter_to",
+      "variable": "head_dia_mm",
+      "entity": "head",
+      "pattern": "diameter\\s+(?:(?:is|now|was)\\s+)?(?:(?:down\\s+)?to\\s+)?<<new>>\\s*(?:mm|millimet(?:re|er)s?)"
+    }
+  ],
+  "measurement_rules": [
+    {
+      "id": "weight",
+      "variable": "weight_g",
+      "pattern": "(?:weight|weighs)\\s*<<filler>><<value>>"
+    },
+    {
+      "id": "balance",
+      "variable": "balance_cm",
+      "pattern": "balance(?:\\s+point)?\\s*<<filler>><<value>>"
+    },
+    {
+      "id": "moisture",
+      "variable": "moisture_pct",
+      "pattern": "moisture\\s*<<filler>><<value>>"
+    },
+    {
+      "id": "smooth",
+      "variable": "smoothness",
+      "pattern": "smooth(?:ness)?\\s*(?:score\\s*)?<<filler>><<value>>"
+    },
+    {
+      "id": "strike",
+      "variable": "strike_score",
+      "pattern": "strike\\s+score\\s*<<filler>><<value>>"
+    }
+  ],
+  "fit_rules": [
+    {
+      "id": "finer_grit_is_smoother",
+      "when": {
+        "variable": "grit",
+        "direction": "increase"
+      },
+      "expect": {
+        "variable": "smoothness",
+        "direction": "increase"
+      },
+      "message": "{entity} went from {when_old:g} to {when_new:g} grit but smoothness fell from {expect_old:g} to {expect_new:g}. Check the surface."
+    }
+  ],
+  "ambiguity_phrases": [
+    "\\bfeels?\\s+(?:a lot\\s+|much\\s+)?smoother\\b(?!\\s+than)",
+    "\\bnicer\\b(?!\\s+than)"
+  ],
+  "speech_fixes": [
+    {
+      "from": "grid",
+      "to": "grit"
+    }
+  ],
+  "glossary": [
+    {
+      "key": "run",
+      "definition": "One work session on the piece, with what you changed and what you measured"
+    },
+    {
+      "key": "grit",
+      "definition": "The number on sandpaper. A higher number is finer paper"
+    },
+    {
+      "key": "tenon",
+      "definition": "The end of the handle that fits into the mortise in the head"
+    },
+    {
+      "key": "gada",
+      "definition": "A club turned from one block of wood, with a heavy head and a thin grip"
+    }
+  ],
+  "metric": "smoothness",
+  "number_units": [
+    "grit"
+  ]
+}

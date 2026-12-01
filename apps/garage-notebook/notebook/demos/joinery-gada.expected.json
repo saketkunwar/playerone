@@ -1,0 +1,491 @@
+{
+  "demo_id": "joinery-gada",
+  "profile": "joinery",
+  "title": "Gada",
+  "label": "Illustrative placeholder numbers. Not measurements.",
+  "authored_by": "hand-written; the owner reviews the expected results",
+  "runs": [
+    {
+      "run": 1,
+      "phase": "Stock and turning",
+      "text": "Run 1: Chose sissoo for the gada body, moisture reads 16 percent.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "body",
+          "variable": "body_wood",
+          "old": null,
+          "new": "sissoo",
+          "quote": "Chose sissoo for the gada body"
+        },
+        {
+          "kind": "measurement",
+          "variable": "moisture_pct",
+          "value": 16,
+          "quote": "moisture reads 16 percent"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Body wood is sissoo",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 2,
+      "phase": "Stock and turning",
+      "text": "Run 2: Rough turned at 600 rpm, weight is 2400 grams.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "lathe",
+          "variable": "lathe_rpm",
+          "old": null,
+          "new": 600,
+          "quote": "at 600 rpm"
+        },
+        {
+          "kind": "measurement",
+          "variable": "weight_g",
+          "value": 2400,
+          "quote": "weight is 2400 grams"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Lathe at 600 rpm",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 3,
+      "phase": "Stock and turning",
+      "text": "Run 3: Ran it at nine hundred revs, no more chatter.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "lathe",
+          "variable": "lathe_rpm",
+          "old": null,
+          "new": 900,
+          "quote": "at nine hundred revs"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Lathe at 900 rpm",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 4,
+      "phase": "Drying and shaping",
+      "text": "Run 4: Dried for 72 hours, moisture reads 12 percent.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "drying",
+          "variable": "drying_hours",
+          "old": null,
+          "new": 72,
+          "quote": "Dried for 72 hours"
+        },
+        {
+          "kind": "measurement",
+          "variable": "moisture_pct",
+          "value": 12,
+          "quote": "moisture reads 12 percent"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Dried for 72 hours",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 5,
+      "phase": "Drying and shaping",
+      "text": "Run 5: Turned the head diameter from 90 to 80 millimetres, weight is 2100 grams.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "head",
+          "variable": "head_dia_mm",
+          "old": 90,
+          "new": 80,
+          "quote": "head diameter from 90 to 80 millimetres"
+        },
+        {
+          "kind": "measurement",
+          "variable": "weight_g",
+          "value": 2100,
+          "quote": "weight is 2100 grams"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Head diameter is 80 millimetres",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 6,
+      "phase": "Drying and shaping",
+      "text": "Run 6: Took the head down to roughly 70 millimetres across, balance point is 38 centimetres from the grip.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "head",
+          "variable": "head_dia_mm",
+          "old": null,
+          "new": 70,
+          "quote": "head down to roughly 70 millimetres"
+        },
+        {
+          "kind": "measurement",
+          "variable": "balance_cm",
+          "value": 38,
+          "quote": "balance point is 38 centimetres"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Head diameter is 70 millimetres",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 7,
+      "phase": "Sanding",
+      "text": "Run 7: Sanded with 80 grit, smoothness is 3.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "sanding",
+          "variable": "grit",
+          "old": null,
+          "new": 80,
+          "quote": "Sanded with 80 grit"
+        },
+        {
+          "kind": "measurement",
+          "variable": "smoothness",
+          "value": 3,
+          "quote": "smoothness is 3"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Sanding with 80 grit",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 8,
+      "phase": "Sanding",
+      "text": "Run 8: Sanded from 80 to 150 grit, smoothness now 6, weight is 2050 grams.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "sanding",
+          "variable": "grit",
+          "old": 80,
+          "new": 150,
+          "quote": "Sanded from 80 to 150 grit"
+        },
+        {
+          "kind": "measurement",
+          "variable": "smoothness",
+          "value": 6,
+          "quote": "smoothness now 6"
+        },
+        {
+          "kind": "measurement",
+          "variable": "weight_g",
+          "value": 2050,
+          "quote": "weight is 2050 grams"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Sanding with 150 grit",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 9,
+      "phase": "Sanding",
+      "text": "Run 9: Went to 220 grit, smoothness is 5.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "sanding",
+          "variable": "grit",
+          "old": null,
+          "new": 220,
+          "quote": "Went to 220 grit"
+        },
+        {
+          "kind": "measurement",
+          "variable": "smoothness",
+          "value": 5,
+          "quote": "smoothness is 5"
+        }
+      ],
+      "expect": {
+        "earcon": "ALERT_CONFLICT",
+        "headline_contains": "sanding went from 150 to 220 grit but smoothness fell from 6 to 5",
+        "asks_question": false
+      },
+      "note": "Finer grit should give a smoother surface. Smoothness fell, so the fit rule flags it."
+    },
+    {
+      "run": 10,
+      "phase": "Sanding",
+      "text": "Run 10: Checked again, smoothness is actually 8, I misread it.",
+      "items": [
+        {
+          "kind": "measurement",
+          "variable": "smoothness",
+          "value": 8,
+          "quote": "smoothness is actually 8"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Smoothness is 8 out of ten",
+        "asks_question": false
+      },
+      "note": "A correction of run 9's reading. Words such as 'actually' sit outside the rule patterns."
+    },
+    {
+      "run": 11,
+      "phase": "Finishing",
+      "text": "Run 11: Applied oil, 2 coats.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "finish",
+          "variable": "finish_type",
+          "old": null,
+          "new": "oil",
+          "quote": "Applied oil"
+        },
+        {
+          "kind": "change",
+          "entity": "coats",
+          "variable": "finish_coats",
+          "old": null,
+          "new": 2,
+          "quote": "2 coats"
+        }
+      ],
+      "expect": {
+        "earcon": "ALERT_CONFLICT",
+        "headline_contains": "Multiple changes in run 11: coats, finish",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 12,
+      "phase": "Finishing",
+      "text": "Run 12: Let it dry for 24 hours, moisture reads 10 percent.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "drying",
+          "variable": "drying_hours",
+          "old": null,
+          "new": 24,
+          "quote": "dry for 24 hours"
+        },
+        {
+          "kind": "measurement",
+          "variable": "moisture_pct",
+          "value": 10,
+          "quote": "moisture reads 10 percent"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Dried for 24 hours",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 13,
+      "phase": "Finishing",
+      "text": "Run 13: Moved the finish over from oil to shellac, weight is 2040 grams.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "finish",
+          "variable": "finish_type",
+          "old": "oil",
+          "new": "shellac",
+          "quote": "finish over from oil to shellac"
+        },
+        {
+          "kind": "measurement",
+          "variable": "weight_g",
+          "value": 2040,
+          "quote": "weight is 2040 grams"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Finish is shellac",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 14,
+      "phase": "Balance and fitting",
+      "text": "Run 14: Balance point is 36 centimetres from the grip.",
+      "items": [
+        {
+          "kind": "measurement",
+          "variable": "balance_cm",
+          "value": 36,
+          "quote": "Balance point is 36 centimetres"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Balance point is 36 centimetres from the grip",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 15,
+      "phase": "Balance and fitting",
+      "text": "Run 15: Drilled the grip and fitted a leather wrap, weight is 2120 grams.",
+      "items": [
+        {
+          "kind": "measurement",
+          "variable": "weight_g",
+          "value": 2120,
+          "quote": "weight is 2120 grams"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Weight is 2120 grams",
+        "asks_question": false
+      },
+      "note": "A leather wrap is not a variable of the profile. It must NOT become a change item.",
+      "forbidden": [
+        {
+          "kind": "change"
+        }
+      ]
+    },
+    {
+      "run": 16,
+      "phase": "Balance and fitting",
+      "text": "Run 16: Swung it against the post five times, no cracks, balance point is 36.5 centimetres from the grip.",
+      "items": [
+        {
+          "kind": "measurement",
+          "variable": "balance_cm",
+          "value": 36.5,
+          "quote": "balance point is 36.5 centimetres"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Balance point is 36.5 centimetres from the grip",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 17,
+      "phase": "Balance and fitting",
+      "text": "Run 17: Weight is 2120 grams and it feels nicer.",
+      "items": [
+        {
+          "kind": "measurement",
+          "variable": "weight_g",
+          "value": 2120,
+          "quote": "Weight is 2120 grams"
+        }
+      ],
+      "expect": {
+        "earcon": "ALERT_CONFLICT",
+        "headline_contains": "better than which run?",
+        "asks_question": true
+      }
+    },
+    {
+      "run": 18,
+      "phase": "Wood test and final",
+      "text": "Run 18: Changed the body wood from sissoo to oak for a test piece.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "body",
+          "variable": "body_wood",
+          "old": "sissoo",
+          "new": "oak",
+          "quote": "body wood from sissoo to oak"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Body wood is oak",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 19,
+      "phase": "Wood test and final",
+      "text": "Run 19: Went back to sissoo for the body.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "body",
+          "variable": "body_wood",
+          "old": null,
+          "new": "sissoo",
+          "quote": "back to sissoo for the body"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Body wood is sissoo",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 20,
+      "phase": "Wood test and final",
+      "text": "Run 20: Final weight is 2110 grams, balance point is 36.5 centimetres from the grip, strike score is 9.",
+      "items": [
+        {
+          "kind": "measurement",
+          "variable": "weight_g",
+          "value": 2110,
+          "quote": "weight is 2110 grams"
+        },
+        {
+          "kind": "measurement",
+          "variable": "balance_cm",
+          "value": 36.5,
+          "quote": "balance point is 36.5 centimetres"
+        },
+        {
+          "kind": "measurement",
+          "variable": "strike_score",
+          "value": 9,
+          "quote": "strike score is 9"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Weight is 2110 grams",
+        "asks_question": false
+      }
+    }
+  ]
+}

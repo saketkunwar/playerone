@@ -1,0 +1,10 @@
+{
+  "text": "{\"items\": [{\"kind\": \"change\", \"variable\": \"handle_wood\", \"new\": \"ash\", \"quote\": \"handle from ash\"}]}",
+  "input_tokens": 710,
+  "output_tokens": 596,
+  "latency_s": 4.8268494510048185,
+  "cached": false,
+  "model": "muse-spark-1.3-contributor",
+  "prompt_version": "v1",
+  "user": "Text:\nCut the handle from ash this time"
+}

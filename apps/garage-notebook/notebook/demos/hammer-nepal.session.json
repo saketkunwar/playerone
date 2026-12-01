@@ -1,0 +1,48 @@
+{
+  "session_id": "hammer-nepal",
+  "title": "Hammer in Nepal",
+  "profile": "woodworking",
+  "project_name": "Hammer (Nepal)",
+  "start": "2026-12-01T09:00:00+00:00",
+  "step_minutes": 3,
+  "label": "A recorded session. The first four sentences are the owner's own words from the phone, speech-recogniser mistakes included. The sanding numbers are illustrative placeholders. No live model calls when replayed.",
+  "steps": [
+    {
+      "say": "I am making hammer in Nepal what kind of wood should I use",
+      "note": "A statement and a question in one breath."
+    },
+    {
+      "say": "step by step guiding making the hamel briefly",
+      "note": "A request for a plan. The recogniser wrote hamel for hammer."
+    },
+    {
+      "say": "so I making a Hammerhead that is 6 inch long 4 inch take and the handle that is 12 inch in length and 5 inch in diameter do you think that this is a appropriated size for hammer",
+      "note": "Four sizes in inches, shown in metric; take is thick; and a request for a judgement."
+    },
+    {
+      "say": "so what kind of food should I use for the handle",
+      "note": "The recogniser heard food for wood. The notebook notices, says what it assumed, and answers for wood."
+    },
+    {
+      "say": "I made the handle 100 inch long, is that a good size",
+      "note": "A size that is wrong by a mile."
+    },
+    {
+      "say": "Sanded the handle with 120 grit, smoothness is 4, took 25 minutes."
+    },
+    {
+      "say": "Switched to 220 grit, smoothness now 7."
+    },
+    {
+      "say": "Sanded with 400 grit, it feels smoother now."
+    },
+    {
+      "say": "Sanded from 220 to 400 grit, smoothness now 9.",
+      "note": "Run 6 left the grit at 400, so 'from 220' contradicts it: the engine's conflict."
+    },
+    {
+      "say": "Sanded with 600 grit, smoothness now 5.",
+      "note": "A finer grit but a worse result: a second conflict."
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "demo_id": "hammer-nepal",
+  "profile": "woodworking",
+  "title": "Hammer in Nepal",
+  "label": "A recorded session, no live model calls. The first sentences are the owner's own words; the sanding numbers are illustrative placeholders.",
+  "authored_by": "recorded from the owner's phone sentences and a short scripted sanding sequence; no hand-written answer key (it is not part of the evaluation)",
+  "runs": [
+    {
+      "run": 1,
+      "phase": "Design"
+    },
+    {
+      "run": 2,
+      "phase": "Design"
+    },
+    {
+      "run": 3,
+      "phase": "Design"
+    },
+    {
+      "run": 4,
+      "phase": "Sanding"
+    },
+    {
+      "run": 5,
+      "phase": "Sanding"
+    },
+    {
+      "run": 6,
+      "phase": "Sanding"
+    },
+    {
+      "run": 7,
+      "phase": "Sanding"
+    },
+    {
+      "run": 8,
+      "phase": "Sanding"
+    }
+  ]
+}

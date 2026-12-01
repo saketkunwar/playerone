@@ -1,0 +1,10 @@
+{
+  "text": "{\"items\": [{\"kind\": \"change\", \"variable\": \"lathe_rpm\", \"new\": 700, \"quote\": \"Rpm is now seven hundred\"}]}",
+  "input_tokens": 84,
+  "output_tokens": 881,
+  "latency_s": 5.2286338889971375,
+  "cached": false,
+  "model": "muse-spark-1.3-contributor",
+  "prompt_version": "v1",
+  "user": "Text:\nRpm is now seven hundred"
+}

@@ -1,0 +1,10 @@
+{
+  "text": "{\"answers\": [{\"n\": 1, \"kind\": \"advice\", \"answer\": \"I assume you mean a wooden mallet. 1. Choose a dense hardwood blank with handsaw. 2. Cut head and handle to size with saw. 3. Shape handle with rasp and head with chisel. 4. Cut mortise in head and fit handle tight with mallet. 5. Sand all parts with 120 then 220 grit sandpaper. 6. Apply 2 coats of linseed oil with cloth and dry 24 hours. Wear safety glasses and keep hands behind the cutting edge when sawing and chiseling.\", \"spoken\": \"I assume you mean a wooden mallet. Cut the head and handle, fit them tight, then sand and oil them.\", \"cites\": [], \"heard\": {\"said\": \"hamel\", \"meant\": \"hammer\"}}]}",
+  "input_tokens": 625,
+  "output_tokens": 2275,
+  "latency_s": 8.584353786995052,
+  "cached": false,
+  "model": "muse-spark-1.3-contributor",
+  "prompt_version": "v1",
+  "user": "Facts:\n[run:1:note:0] run 1: note (goal); said: \"Run 1: I am making hammer in Nepal what kind of wood should I use\"\n\nThe speaker said: step by step guiding making the hamel briefly\n\nQuestions:\n1. step by step guiding making the hamel briefly"
+}

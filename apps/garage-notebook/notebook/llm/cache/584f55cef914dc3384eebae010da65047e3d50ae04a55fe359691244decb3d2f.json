@@ -1,0 +1,10 @@
+{
+  "text": "{\"items\": [{\"kind\": \"change\", \"variable\": \"head_wood\", \"new\": \"sissoo\", \"quote\": \"sissoo for the mallet head\"}, {\"kind\": \"measurement\", \"variable\": \"moisture_pct\", \"new\": 14, \"quote\": \"moisture meter says 14\"}]}",
+  "input_tokens": 97,
+  "output_tokens": 1559,
+  "latency_s": 8.468513052001072,
+  "cached": false,
+  "model": "muse-spark-1.3-contributor",
+  "prompt_version": "v1",
+  "user": "Text:\nWent with sissoo for the mallet head\nmoisture meter says 14 percent"
+}

@@ -1,0 +1,438 @@
+[
+  {
+    "text": "Run 1: Started with 10k resistor, output voltage reads 5.0.",
+    "run": 1,
+    "spans": [
+      [
+        "run:1:meas:0",
+        "voltage_v",
+        "voltage_v",
+        "5.0"
+      ],
+      [
+        "run:1:note:0",
+        "note-1-0",
+        "note_observation",
+        "Started with 10k resistor"
+      ]
+    ],
+    "earcon": "CHIME_VERIFIED",
+    "conflict": false,
+    "headline": "Run 1 recorded. Output voltage reads 5 volts. Noted: Started with 10k resistor. No conflicts were found in this entry.",
+    "claims": []
+  },
+  {
+    "text": "Run 2: Swapped the 10k resistor for 4.7k, output voltage now reads 5.2.",
+    "run": 2,
+    "spans": [
+      [
+        "run:2:change:0",
+        "R1",
+        "resistance_ohms",
+        "4700.0"
+      ],
+      [
+        "run:2:prior:0",
+        "R1",
+        "resistance_ohms",
+        "10000.0"
+      ],
+      [
+        "run:2:meas:0",
+        "voltage_v",
+        "voltage_v",
+        "5.2"
+      ]
+    ],
+    "earcon": "CHIME_VERIFIED",
+    "conflict": false,
+    "headline": "Run 2 recorded. R1 set to 4700 ohms. Output voltage reads 5.2 volts. No conflicts were found in this entry.",
+    "claims": []
+  },
+  {
+    "text": "Run 3: Changed R1 from 4700 to 2200 ohms, voltage now 5.4.",
+    "run": 3,
+    "spans": [
+      [
+        "run:3:change:0",
+        "R1",
+        "resistance_ohms",
+        "2200.0"
+      ],
+      [
+        "run:3:prior:0",
+        "R1",
+        "resistance_ohms",
+        "4700.0"
+      ],
+      [
+        "run:3:meas:0",
+        "voltage_v",
+        "voltage_v",
+        "5.4"
+      ]
+    ],
+    "earcon": "CHIME_VERIFIED",
+    "conflict": false,
+    "headline": "Run 3 recorded. R1 set to 2200 ohms. Output voltage reads 5.4 volts. No conflicts were found in this entry.",
+    "claims": []
+  },
+  {
+    "text": "Run 4: Replaced R1 with 1000 ohm resistor, voltage now 5.6.",
+    "run": 4,
+    "spans": [
+      [
+        "run:4:change:0",
+        "R1",
+        "resistance_ohms",
+        "1000.0"
+      ],
+      [
+        "run:4:meas:0",
+        "voltage_v",
+        "voltage_v",
+        "5.6"
+      ]
+    ],
+    "earcon": "CHIME_VERIFIED",
+    "conflict": false,
+    "headline": "Run 4 recorded. R1 set to 1000 ohms. Output voltage reads 5.6 volts. No conflicts were found in this entry.",
+    "claims": []
+  },
+  {
+    "text": "Run 5: Changed R1 to 2200 ohms, voltage reads 5.5.",
+    "run": 5,
+    "spans": [
+      [
+        "run:5:change:0",
+        "R1",
+        "resistance_ohms",
+        "2200.0"
+      ],
+      [
+        "run:5:meas:0",
+        "voltage_v",
+        "voltage_v",
+        "5.5"
+      ]
+    ],
+    "earcon": "CHIME_VERIFIED",
+    "conflict": false,
+    "headline": "Run 5 recorded. R1 set to 2200 ohms. Output voltage reads 5.5 volts. No conflicts were found in this entry.",
+    "claims": []
+  },
+  {
+    "text": "Run 6: Swapped R1 for 4700 ohms, voltage now 5.3.",
+    "run": 6,
+    "spans": [
+      [
+        "run:6:change:0",
+        "R1",
+        "resistance_ohms",
+        "4700.0"
+      ],
+      [
+        "run:6:meas:0",
+        "voltage_v",
+        "voltage_v",
+        "5.3"
+      ]
+    ],
+    "earcon": "CHIME_VERIFIED",
+    "conflict": false,
+    "headline": "Run 6 recorded. R1 set to 4700 ohms. Output voltage reads 5.3 volts. No conflicts were found in this entry.",
+    "claims": []
+  },
+  {
+    "text": "Run 7: Swapped R1 for 3300 ohms and changed capacitor C1, voltage now 5.1.",
+    "run": 7,
+    "spans": [
+      [
+        "run:7:change:0",
+        "R1",
+        "resistance_ohms",
+        "3300.0"
+      ],
+      [
+        "run:7:change:1",
+        "C1",
+        "capacitor_value",
+        null
+      ],
+      [
+        "run:7:meas:0",
+        "voltage_v",
+        "voltage_v",
+        "5.1"
+      ]
+    ],
+    "earcon": "ALERT_CONFLICT",
+    "conflict": true,
+    "headline": "Run 7: CONFLICT - Multiple changes in run 7: C1, R1. Cannot isolate cause.",
+    "claims": [
+      [
+        "CONFLICT_DETECTED",
+        "Multiple changes in run 7: C1, R1. Cannot isolate cause."
+      ]
+    ]
+  },
+  {
+    "text": "Run 8: Made some changes, it's better now.",
+    "run": 8,
+    "spans": [
+      [
+        "run:8:note:0",
+        "note-8-0",
+        "note_observation",
+        "Made some changes"
+      ],
+      [
+        "run:8:phrase:0",
+        "comparison",
+        "ambiguous_comparison",
+        "it's better now"
+      ]
+    ],
+    "earcon": "ALERT_CONFLICT",
+    "conflict": true,
+    "headline": "Run 8: CONFLICT - Ambiguous comparison: \"it's better now\" - better than which run?",
+    "claims": [
+      [
+        "CONFLICT_DETECTED",
+        "Ambiguous comparison: \"it's better now\" - better than which run?"
+      ]
+    ]
+  },
+  {
+    "text": "Run 9: Swapped R1 back to 4700 ohms, voltage now 5.3.",
+    "run": 9,
+    "spans": [
+      [
+        "run:9:change:0",
+        "R1",
+        "resistance_ohms",
+        "4700.0"
+      ],
+      [
+        "run:9:meas:0",
+        "voltage_v",
+        "voltage_v",
+        "5.3"
+      ]
+    ],
+    "earcon": "CHIME_VERIFIED",
+    "conflict": false,
+    "headline": "Run 9 recorded. R1 set to 4700 ohms. Output voltage reads 5.3 volts. No conflicts were found in this entry.",
+    "claims": []
+  },
+  {
+    "text": "Run 10: Changed R1 to 1000 ohms, voltage now 4.2.",
+    "run": 10,
+    "spans": [
+      [
+        "run:10:change:0",
+        "R1",
+        "resistance_ohms",
+        "1000.0"
+      ],
+      [
+        "run:10:meas:0",
+        "voltage_v",
+        "voltage_v",
+        "4.2"
+      ]
+    ],
+    "earcon": "CHIME_VERIFIED",
+    "conflict": false,
+    "headline": "Run 10 recorded. R1 set to 1000 ohms. Output voltage reads 4.2 volts. No conflicts were found in this entry.",
+    "claims": [],
+    "note": "No earlier runs are known, so the fit rule has nothing to compare against (was flagged by the old fixed threshold)."
+  },
+  {
+    "text": "Run one started with a ten k resistor output voltage reads five volts",
+    "run": 1,
+    "spans": [
+      [
+        "run:1:meas:0",
+        "voltage_v",
+        "voltage_v",
+        "5.0"
+      ]
+    ],
+    "earcon": "CHIME_VERIFIED",
+    "conflict": false,
+    "headline": "Run 1 recorded. Output voltage reads 5 volts. No conflicts were found in this entry.",
+    "claims": []
+  },
+  {
+    "text": "run two swapped the ten k resistor for four point seven k output voltage now reads five point two",
+    "run": 2,
+    "spans": [
+      [
+        "run:2:change:0",
+        "R1",
+        "resistance_ohms",
+        "4700.0"
+      ],
+      [
+        "run:2:prior:0",
+        "R1",
+        "resistance_ohms",
+        "10000.0"
+      ],
+      [
+        "run:2:meas:0",
+        "voltage_v",
+        "voltage_v",
+        "5.2"
+      ]
+    ],
+    "earcon": "CHIME_VERIFIED",
+    "conflict": false,
+    "headline": "Run 2 recorded. R1 set to 4700 ohms. Output voltage reads 5.2 volts. No conflicts were found in this entry.",
+    "claims": []
+  },
+  {
+    "text": "Run 3: Changed R1 from 4700 to 2200 ohms, voltage now 5.4V",
+    "run": 3,
+    "spans": [
+      [
+        "run:3:change:0",
+        "R1",
+        "resistance_ohms",
+        "2200.0"
+      ],
+      [
+        "run:3:prior:0",
+        "R1",
+        "resistance_ohms",
+        "4700.0"
+      ],
+      [
+        "run:3:meas:0",
+        "voltage_v",
+        "voltage_v",
+        "5.4"
+      ]
+    ],
+    "earcon": "CHIME_VERIFIED",
+    "conflict": false,
+    "headline": "Run 3 recorded. R1 set to 2200 ohms. Output voltage reads 5.4 volts. No conflicts were found in this entry.",
+    "claims": []
+  },
+  {
+    "text": "swapped the 10k resistor for 4.7k output voltage now reads 5.2",
+    "run": 1,
+    "spans": [
+      [
+        "run:1:change:0",
+        "R1",
+        "resistance_ohms",
+        "4700.0"
+      ],
+      [
+        "run:1:prior:0",
+        "R1",
+        "resistance_ohms",
+        "10000.0"
+      ],
+      [
+        "run:1:meas:0",
+        "voltage_v",
+        "voltage_v",
+        "5.2"
+      ]
+    ],
+    "earcon": "CHIME_VERIFIED",
+    "conflict": false,
+    "headline": "Run 1 recorded. R1 set to 4700 ohms. Output voltage reads 5.2 volts. No conflicts were found in this entry.",
+    "claims": []
+  },
+  {
+    "text": "current now reads 0.5A and voltage is 5.1 volts",
+    "run": 1,
+    "spans": [
+      [
+        "run:1:meas:0",
+        "voltage_v",
+        "voltage_v",
+        "5.1"
+      ],
+      [
+        "run:1:meas:1",
+        "current_a",
+        "current_a",
+        "0.5"
+      ]
+    ],
+    "earcon": "CHIME_VERIFIED",
+    "conflict": false,
+    "headline": "Run 1 recorded. Output voltage reads 5.1 volts. Current reads 0.5 amps. No conflicts were found in this entry.",
+    "claims": []
+  },
+  {
+    "text": "Run 12: Replaced the resistor with 1000 ohms, it's improved",
+    "run": 12,
+    "spans": [
+      [
+        "run:12:change:0",
+        "R1",
+        "resistance_ohms",
+        "1000.0"
+      ],
+      [
+        "run:12:phrase:0",
+        "comparison",
+        "ambiguous_comparison",
+        "it's improved"
+      ]
+    ],
+    "earcon": "ALERT_CONFLICT",
+    "conflict": true,
+    "headline": "Run 12: CONFLICT - Ambiguous comparison: \"it's improved\" - better than which run?",
+    "claims": [
+      [
+        "CONFLICT_DETECTED",
+        "Ambiguous comparison: \"it's improved\" - better than which run?"
+      ]
+    ]
+  },
+  {
+    "text": "Run 13: Made a change, better than run 6",
+    "run": 13,
+    "spans": [
+      [
+        "run:13:note:0",
+        "note-13-0",
+        "note_observation",
+        "Made a change"
+      ],
+      [
+        "run:13:note:1",
+        "note-13-1",
+        "note_observation",
+        "better than run 6"
+      ]
+    ],
+    "earcon": "CHIME_VERIFIED",
+    "conflict": false,
+    "headline": "Run 13 recorded. Noted: Made a change. Noted: better than run 6. No conflicts were found in this entry.",
+    "claims": []
+  },
+  {
+    "text": "Run 14: Changed capacitor C1",
+    "run": 14,
+    "spans": [
+      [
+        "run:14:change:0",
+        "C1",
+        "capacitor_value",
+        null
+      ]
+    ],
+    "earcon": "CHIME_VERIFIED",
+    "conflict": false,
+    "headline": "Run 14 recorded. C1 changed, new value not stated. No conflicts were found in this entry.",
+    "claims": []
+  }
+]

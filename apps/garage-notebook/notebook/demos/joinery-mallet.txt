@@ -1,0 +1,26 @@
+# Joinery demo: Mallet (24 runs). Numbers are illustrative placeholders, not measurements.
+# Generated from scripts/build_joinery_demos.py. Expected results: joinery-mallet.expected.json
+Run 1: Went with sissoo for the mallet head, moisture meter says 14 percent.
+Run 2: Chose ash for the handle.
+Run 3: Rough cut the head block and it came out at 640 grams.
+Run 4: Sanded with 80 grit, smoothness is 3.
+Run 5: Switched to 120 grit, smoothness now 5.
+Run 6: Sanded from 120 to 220 grit, smoothness now 8, weight is 590 grams.
+Run 7: Cut the mortise and put in a wedged tenon, the joint feels tight.
+Run 8: Test fit with a dowelled joint instead, it wobbles.
+Run 9: Went back to the wedged tenon, strike score is 6.
+Run 10: Glued up with 2 clamps, let it dry for 12 hours.
+Run 11: Went from 2 clamps to 1 clamp, moisture reads 12 percent.
+Run 12: Dried the same time as last time, moisture reads 9 percent.
+Run 13: Applied oil to the head and handle.
+Run 14: Put on two coats, smoothness reads 9.
+Run 15: Switched the finish from oil to wax, it feels nicer.
+Run 16: Buffed it out, it weighs 585 grams and the balance point sits about 14 centimetres from the grip.
+Run 17: First test strikes on scrap, the strike test scored 7.
+Run 18: Swapped the handle from ash to oak, strike score now 5.
+Run 19: Swapped the handle from sissoo to ash, strike score now 8.
+Run 20: Strike score fell to 4 because the wedge split the tenon.
+Run 21: Re-cut a thinner wedge and glued it up with 2 clamps, strike score is 8.
+Run 22: Left it to dry for 48 hours, moisture reads 8 percent.
+Run 23: Weight is 580 grams, balance point is fourteen point five centimetres from the grip, strike score is nine.
+Run 24: Strike score is 9, nicer than run 17.

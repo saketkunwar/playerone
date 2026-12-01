@@ -1,0 +1,10 @@
+{
+  "text": "{\"items\": [{\"kind\": \"change\", \"variable\": \"joint_type\", \"new\": \"wedged\", \"quote\": \"wedged tenon\"}]}",
+  "input_tokens": 703,
+  "output_tokens": 2490,
+  "latency_s": 15.380562737998844,
+  "cached": false,
+  "model": "muse-spark-1.3-contributor",
+  "prompt_version": "v1",
+  "user": "Text:\nWent back to the wedged tenon"
+}

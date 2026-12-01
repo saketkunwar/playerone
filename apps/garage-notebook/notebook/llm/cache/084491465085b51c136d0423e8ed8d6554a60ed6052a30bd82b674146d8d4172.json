@@ -1,0 +1,10 @@
+{
+  "text": "{\"items\": []}",
+  "input_tokens": 83,
+  "output_tokens": 1205,
+  "latency_s": 6.935959581998759,
+  "cached": false,
+  "model": "muse-spark-1.3-contributor",
+  "prompt_version": "v1",
+  "user": "Text:\nDried for three days"
+}

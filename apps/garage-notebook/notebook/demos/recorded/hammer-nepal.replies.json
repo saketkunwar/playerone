@@ -1,0 +1,879 @@
+{
+  "session_id": "hammer-nepal",
+  "title": "Hammer in Nepal",
+  "label": "A recorded session. The first four sentences are the owner's own words from the phone, speech-recogniser mistakes included. The sanding numbers are illustrative placeholders. No live model calls when replayed.",
+  "profile": "woodworking",
+  "project": "hammer-nepal",
+  "project_name": "Hammer (Nepal)",
+  "steps": [
+    {
+      "step": 1,
+      "said": "I am making hammer in Nepal what kind of wood should I use",
+      "note": "A statement and a question in one breath.",
+      "status": 201,
+      "reply": {
+        "user_id": "default",
+        "profile": "woodworking",
+        "project": "hammer-nepal",
+        "kind": "run",
+        "run_number": 1,
+        "request_id": "hammer-nepal-01",
+        "duplicate": false,
+        "message_id": "3da2a30a-3c9f-4015-bb19-05031b98ca8c",
+        "earcon": "CHIME_VERIFIED",
+        "has_conflict": false,
+        "bluf_headline": "Run 1 recorded. Goal noted: I am making hammer in Nepal what kind of wood should I use. No conflicts were found in this entry.",
+        "voice_options": "Most important: Goal: I am making hammer in Nepal what kind of wood should I use. You can ask 'which change caused it?' or 'which change caused it?'",
+        "grammar_triggers": [
+          {
+            "phrase": "which change caused it",
+            "mapped_action_id": "causal_trace"
+          },
+          {
+            "phrase": "rerun one variable",
+            "mapped_action_id": "rerun_single"
+          }
+        ],
+        "clarifying_question": null,
+        "audits": [],
+        "spans": [
+          {
+            "id": "run:1:note:0",
+            "kind": "note",
+            "entity": "note-1-0",
+            "predicate": "note_goal",
+            "value": "I am making hammer in Nepal what kind of wood should I use",
+            "valid_from": "2026-12-01T09:00:00.500000+00:00",
+            "valid_to": "2026-12-01T09:00:00.501000+00:00",
+            "source": "voice:narration:1",
+            "bytes": [
+              0,
+              65
+            ]
+          }
+        ],
+        "answers": [
+          {
+            "question": "what kind of wood should I use",
+            "kind": "advice",
+            "asked": "question",
+            "answer": "I assume you mean a handle for a hand hammer. Use a tough dense hardwood that resists shock. In Nepal good choices are sissoo, sal, hill oak or ash if you can find it. Choose straight grained dry wood with no knots or cracks. Avoid soft pine or wet wood because it will split.",
+            "heard": null,
+            "repaired_from": null,
+            "full": "General advice, not from your notebook: I assume you mean a handle for a hand hammer. Use a tough dense hardwood that resists shock. In Nepal good choices are sissoo, sal, hill oak or ash if you can find it. Choose straight grained dry wood with no knots or cracks. Avoid soft pine or wet wood because it will split.",
+            "spoken": "General advice, not from your notebook: Use dense hardwood like sissoo for a hammer handle. I assume you mean a hand hammer handle.",
+            "chunks": [
+              "General advice, not from your notebook: I assume you mean a handle for a hand hammer. Use a tough dense hardwood that resists shock. In Nepal good choices are sissoo, sal, hill oak or ash if you can find it.",
+              "Choose straight grained dry wood with no knots or cracks. Avoid soft pine or wet wood because it will split."
+            ],
+            "cites": [],
+            "reason": null,
+            "model": "muse-spark-1.3-contributor",
+            "input_tokens": 627,
+            "output_tokens": 1182,
+            "latency_s": 6.536,
+            "cached": true
+          }
+        ]
+      }
+    },
+    {
+      "step": 2,
+      "said": "step by step guiding making the hamel briefly",
+      "note": "A request for a plan. The recogniser wrote hamel for hammer.",
+      "status": 200,
+      "reply": {
+        "user_id": "default",
+        "profile": "woodworking",
+        "project": "hammer-nepal",
+        "kind": "answer",
+        "request_id": "hammer-nepal-02",
+        "answers": [
+          {
+            "question": "step by step guiding making the hamel briefly",
+            "kind": "advice",
+            "asked": "request",
+            "answer": "I assume you mean a wooden mallet. 1. Choose a dense hardwood blank with handsaw. 2. Cut head and handle to size with saw. 3. Shape handle with rasp and head with chisel. 4. Cut mortise in head and fit handle tight with mallet. 5. Sand all parts with 120 then 220 grit sandpaper. 6. Apply 2 coats of linseed oil with cloth and dry 24 hours. Wear safety glasses and keep hands behind the cutting edge when sawing and chiseling.",
+            "heard": [
+              "hamel",
+              "hammer"
+            ],
+            "repaired_from": null,
+            "full": "General advice, not from your notebook: I took “hamel” as “hammer”. I assume you mean a wooden mallet. 1. Choose a dense hardwood blank with handsaw. 2. Cut head and handle to size with saw. 3. Shape handle with rasp and head with chisel. 4. Cut mortise in head and fit handle tight with mallet. 5. Sand all parts with 120 then 220 grit sandpaper. 6. Apply 2 coats of linseed oil with cloth and dry 24 hours. Wear safety glasses and keep hands behind the cutting edge when sawing and chiseling.",
+            "spoken": "General advice, not from your notebook: I took “hamel” as “hammer”. I assume you mean a wooden mallet. Cut the head and handle, fit them tight, then sand and oil them.",
+            "chunks": [
+              "General advice, not from your notebook: I took “hamel” as “hammer”. I assume you mean a wooden mallet. 1. Choose a dense hardwood blank with handsaw. 2. Cut head and handle to size with saw. 3.",
+              "Shape handle with rasp and head with chisel. 4. Cut mortise in head and fit handle tight with mallet. 5. Sand all parts with 120 then 220 grit sandpaper. 6.",
+              "Apply 2 coats of linseed oil with cloth and dry 24 hours. Wear safety glasses and keep hands behind the cutting edge when sawing and chiseling."
+            ],
+            "cites": [],
+            "reason": null,
+            "model": "muse-spark-1.3-contributor",
+            "input_tokens": 625,
+            "output_tokens": 2275,
+            "latency_s": 8.584,
+            "cached": true
+          }
+        ],
+        "bluf_headline": "General advice, not from your notebook: I took “hamel” as “hammer”. I assume you mean a wooden mallet. Cut the head and handle, fit them tight, then sand and oil them.",
+        "earcon": null,
+        "has_conflict": false,
+        "voice_options": "",
+        "grammar_triggers": [],
+        "clarifying_question": null,
+        "audits": [],
+        "spans": [],
+        "run_number": null
+      }
+    },
+    {
+      "step": 3,
+      "said": "so I making a Hammerhead that is 6 inch long 4 inch take and the handle that is 12 inch in length and 5 inch in diameter do you think that this is a appropriated size for hammer",
+      "note": "Four sizes in inches, shown in metric; take is thick; and a request for a judgement.",
+      "status": 201,
+      "reply": {
+        "user_id": "default",
+        "profile": "woodworking",
+        "project": "hammer-nepal",
+        "kind": "run",
+        "run_number": 2,
+        "request_id": "hammer-nepal-03",
+        "duplicate": false,
+        "message_id": "2355ca68-9903-4a7d-9d19-c0990b537b07",
+        "earcon": "CHIME_VERIFIED",
+        "has_conflict": false,
+        "bluf_headline": "Run 2 recorded. Hammerhead long reads 6 in (15.2 cm). Thick reads 4 in (10.2 cm). Handle length reads 12 in (30.5 cm). Diameter reads 5 in (12.7 cm).",
+        "voice_options": "Most important: hammerhead_long: 6. You can ask 'compare to run 1' or 'which change caused it?'",
+        "grammar_triggers": [
+          {
+            "phrase": "compare to run 1",
+            "mapped_action_id": "compare_run_1"
+          },
+          {
+            "phrase": "which change caused it",
+            "mapped_action_id": "causal_trace"
+          },
+          {
+            "phrase": "rerun one variable",
+            "mapped_action_id": "rerun_single"
+          }
+        ],
+        "clarifying_question": null,
+        "audits": [],
+        "spans": [
+          {
+            "id": "run:2:meas:0",
+            "kind": "meas",
+            "entity": "hammerhead_long",
+            "predicate": "hammerhead_long",
+            "value": "6.0",
+            "valid_from": "2026-12-01T09:00:01.750000+00:00",
+            "valid_to": "2026-12-01T09:00:01.751000+00:00",
+            "source": "voice:narration:2",
+            "bytes": [
+              0,
+              63
+            ]
+          },
+          {
+            "id": "run:2:meas:1",
+            "kind": "meas",
+            "entity": "thick",
+            "predicate": "thick",
+            "value": "4.0",
+            "valid_from": "2026-12-01T09:00:01.750000+00:00",
+            "valid_to": "2026-12-01T09:00:01.751000+00:00",
+            "source": "voice:narration:2",
+            "bytes": [
+              0,
+              63
+            ]
+          },
+          {
+            "id": "run:2:meas:2",
+            "kind": "meas",
+            "entity": "handle_length",
+            "predicate": "handle_length",
+            "value": "12.0",
+            "valid_from": "2026-12-01T09:00:01.750000+00:00",
+            "valid_to": "2026-12-01T09:00:01.751000+00:00",
+            "source": "voice:narration:2",
+            "bytes": [
+              68,
+              104
+            ]
+          },
+          {
+            "id": "run:2:meas:3",
+            "kind": "meas",
+            "entity": "diameter",
+            "predicate": "diameter",
+            "value": "5.0",
+            "valid_from": "2026-12-01T09:00:01.750000+00:00",
+            "valid_to": "2026-12-01T09:00:01.751000+00:00",
+            "source": "voice:narration:2",
+            "bytes": [
+              109,
+              184
+            ]
+          }
+        ],
+        "answers": [
+          {
+            "question": "do you think that this is a appropriated size for hammer",
+            "kind": "advice",
+            "asked": "critique",
+            "answer": "No, not all together. I assume a woodworking mallet. A head 6 inch long and 4 inch thick is big but usable, usual wooden heads are about 10 to 15 cm long and 6 to 10 cm across. A 12 inch handle length is sensible, usual handles are about 25 to 35 cm long. A 5 inch handle diameter is a mistake and impossible to grip, usual grips are about 25 to 35 mm diameter, about 1 to 1.4 inch. Use about 1.25 inch diameter instead. I still need to know what type of hammer you want.",
+            "heard": [
+              "take",
+              "thick"
+            ],
+            "repaired_from": null,
+            "full": "General advice, not from your notebook: I took “take” as “thick”. No, not all together. I assume a woodworking mallet. A head 6 inch long and 4 inch thick is big but usable, usual wooden heads are about 10 to 15 cm long and 6 to 10 cm across. A 12 inch handle length is sensible, usual handles are about 25 to 35 cm long. A 5 inch handle diameter is a mistake and impossible to grip, usual grips are about 25 to 35 mm diameter, about 1 to 1.4 inch. Use about 1.25 inch diameter instead. I still need to know what type of hammer you want.",
+            "spoken": "General advice, not from your notebook: I took “take” as “thick”. No, your handle is far too thick to hold. Keep the 12 inch length but make the diameter about 1.25 inch.",
+            "chunks": [
+              "General advice, not from your notebook: I took “take” as “thick”. No, not all together. I assume a woodworking mallet.",
+              "A head 6 inch long and 4 inch thick is big but usable, usual wooden heads are about 10 to 15 cm long and 6 to 10 cm across.",
+              "A 12 inch handle length is sensible, usual handles are about 25 to 35 cm long.",
+              "A 5 inch handle diameter is a mistake and impossible to grip, usual grips are about 25 to 35 mm diameter, about 1 to 1.4 inch. Use about 1.25 inch diameter instead.",
+              "I still need to know what type of hammer you want."
+            ],
+            "cites": [],
+            "reason": null,
+            "model": "muse-spark-1.3-contributor",
+            "input_tokens": 823,
+            "output_tokens": 3136,
+            "latency_s": 10.786,
+            "cached": true
+          }
+        ]
+      }
+    },
+    {
+      "step": 4,
+      "said": "so what kind of food should I use for the handle",
+      "note": "The recogniser heard food for wood. The notebook notices, says what it assumed, and answers for wood.",
+      "status": 200,
+      "reply": {
+        "user_id": "default",
+        "profile": "woodworking",
+        "project": "hammer-nepal",
+        "kind": "answer",
+        "request_id": "hammer-nepal-04",
+        "answers": [
+          {
+            "question": "so what kind of food should I use for the handle",
+            "kind": "advice",
+            "asked": "question",
+            "answer": "For a hammer handle use a strong shock resistant hardwood with straight grain like hickory ash or oak if you can get it. I assume you are making a wooden mallet in Nepal. Local seasoned sissoo sal or acacia also work well and are easy to find. Pick dry seasoned wood without knots or cracks with grain running along the handle. Avoid soft pine or wet wood because it splits easily.",
+            "heard": [
+              "food",
+              "wood"
+            ],
+            "repaired_from": null,
+            "full": "General advice, not from your notebook: I took “food” as “wood”. For a hammer handle use a strong shock resistant hardwood with straight grain like hickory ash or oak if you can get it. I assume you are making a wooden mallet in Nepal. Local seasoned sissoo sal or acacia also work well and are easy to find. Pick dry seasoned wood without knots or cracks with grain running along the handle. Avoid soft pine or wet wood because it splits easily.",
+            "spoken": "General advice, not from your notebook: I took “food” as “wood”. Use a tough seasoned hardwood like sissoo for the handle. Avoid soft or wet wood that can split.",
+            "chunks": [
+              "General advice, not from your notebook: I took “food” as “wood”. For a hammer handle use a strong shock resistant hardwood with straight grain like hickory ash or oak if you can get it.",
+              "I assume you are making a wooden mallet in Nepal. Local seasoned sissoo sal or acacia also work well and are easy to find. Pick dry seasoned wood without knots or cracks with grain running along the handle.",
+              "Avoid soft pine or wet wood because it splits easily."
+            ],
+            "cites": [],
+            "reason": null,
+            "model": "muse-spark-1.3-contributor",
+            "input_tokens": 36,
+            "output_tokens": 1771,
+            "latency_s": 8.056,
+            "cached": true
+          }
+        ],
+        "bluf_headline": "General advice, not from your notebook: I took “food” as “wood”. Use a tough seasoned hardwood like sissoo for the handle. Avoid soft or wet wood that can split.",
+        "earcon": null,
+        "has_conflict": false,
+        "voice_options": "",
+        "grammar_triggers": [],
+        "clarifying_question": null,
+        "audits": [],
+        "spans": [],
+        "run_number": null
+      }
+    },
+    {
+      "step": 5,
+      "said": "I made the handle 100 inch long, is that a good size",
+      "note": "A size that is wrong by a mile.",
+      "status": 201,
+      "reply": {
+        "user_id": "default",
+        "profile": "woodworking",
+        "project": "hammer-nepal",
+        "kind": "run",
+        "run_number": 3,
+        "request_id": "hammer-nepal-05",
+        "duplicate": false,
+        "message_id": "e933f146-7a8b-464f-96fd-e548aeb86531",
+        "earcon": "CHIME_VERIFIED",
+        "has_conflict": false,
+        "bluf_headline": "Run 3 recorded. Handle long reads 100 in (2.5 m). Noted: is that a good size. No conflicts were found in this entry.",
+        "voice_options": "Most important: handle_long: 100. You can ask 'compare to run 2' or 'which change caused it?'",
+        "grammar_triggers": [
+          {
+            "phrase": "compare to run 2",
+            "mapped_action_id": "compare_run_2"
+          },
+          {
+            "phrase": "which change caused it",
+            "mapped_action_id": "causal_trace"
+          },
+          {
+            "phrase": "rerun one variable",
+            "mapped_action_id": "rerun_single"
+          }
+        ],
+        "clarifying_question": null,
+        "audits": [],
+        "spans": [
+          {
+            "id": "run:3:meas:0",
+            "kind": "meas",
+            "entity": "handle_long",
+            "predicate": "handle_long",
+            "value": "100.0",
+            "valid_from": "2026-12-01T09:00:03+00:00",
+            "valid_to": "2026-12-01T09:00:03.001000+00:00",
+            "source": "voice:narration:3",
+            "bytes": [
+              0,
+              38
+            ]
+          },
+          {
+            "id": "run:3:note:0",
+            "kind": "note",
+            "entity": "note-3-0",
+            "predicate": "note_observation",
+            "value": "is that a good size",
+            "valid_from": "2026-12-01T09:00:03+00:00",
+            "valid_to": "2026-12-01T09:00:03.001000+00:00",
+            "source": "voice:narration:3",
+            "bytes": [
+              40,
+              59
+            ]
+          }
+        ],
+        "answers": [
+          {
+            "question": "is that a good size",
+            "kind": "advice",
+            "asked": "critique",
+            "answer": "No, 100 inches is not sensible and looks like a mistake. Assuming you mean a normal hand hammer, usual handles are 25 to 40 centimeters long, up to about 90 centimeters for a large sledge hammer. 100 inches is about 254 centimeters, far too long to hold safely. Use about 30 centimeters instead. I would still need to know what type of hammer you want to confirm the best length.",
+            "heard": null,
+            "repaired_from": null,
+            "full": "General advice, not from your notebook: No, 100 inches is not sensible and looks like a mistake. Assuming you mean a normal hand hammer, usual handles are 25 to 40 centimeters long, up to about 90 centimeters for a large sledge hammer. 100 inches is about 254 centimeters, far too long to hold safely. Use about 30 centimeters instead. I would still need to know what type of hammer you want to confirm the best length.",
+            "spoken": "General advice, not from your notebook: No, that is far too long. Use about 30 centimeters instead.",
+            "chunks": [
+              "General advice, not from your notebook: No, 100 inches is not sensible and looks like a mistake.",
+              "Assuming you mean a normal hand hammer, usual handles are 25 to 40 centimeters long, up to about 90 centimeters for a large sledge hammer. 100 inches is about 254 centimeters, far too long to hold safely.",
+              "Use about 30 centimeters instead. I would still need to know what type of hammer you want to confirm the best length."
+            ],
+            "cites": [],
+            "reason": null,
+            "model": "muse-spark-1.3-contributor",
+            "input_tokens": 848,
+            "output_tokens": 2238,
+            "latency_s": 9.14,
+            "cached": true
+          }
+        ]
+      }
+    },
+    {
+      "step": 6,
+      "said": "Sanded the handle with 120 grit, smoothness is 4, took 25 minutes.",
+      "note": "",
+      "status": 201,
+      "reply": {
+        "user_id": "default",
+        "profile": "woodworking",
+        "project": "hammer-nepal",
+        "kind": "run",
+        "run_number": 4,
+        "request_id": "hammer-nepal-06",
+        "duplicate": false,
+        "message_id": "8574aa82-9b51-408e-8997-4b4d51a63277",
+        "earcon": "CHIME_VERIFIED",
+        "has_conflict": false,
+        "bluf_headline": "Run 4 recorded. Sanding with 120 grit. Smoothness is 4 out of ten. Sanding took 25 minutes. No conflicts were found in this entry.",
+        "voice_options": "Most important: sanding: 120 grit. You can ask 'compare to run 3' or 'which change caused it?'",
+        "grammar_triggers": [
+          {
+            "phrase": "compare to run 3",
+            "mapped_action_id": "compare_run_3"
+          },
+          {
+            "phrase": "which change caused it",
+            "mapped_action_id": "causal_trace"
+          },
+          {
+            "phrase": "rerun one variable",
+            "mapped_action_id": "rerun_single"
+          }
+        ],
+        "clarifying_question": null,
+        "audits": [],
+        "spans": [
+          {
+            "id": "run:4:change:0",
+            "kind": "change",
+            "entity": "sanding",
+            "predicate": "grit",
+            "value": "120.0",
+            "valid_from": "2026-12-01T09:00:04+00:00",
+            "valid_to": null,
+            "source": "voice:narration:4",
+            "bytes": [
+              0,
+              38
+            ]
+          },
+          {
+            "id": "run:4:meas:0",
+            "kind": "meas",
+            "entity": "smoothness",
+            "predicate": "smoothness",
+            "value": "4.0",
+            "valid_from": "2026-12-01T09:00:04+00:00",
+            "valid_to": "2026-12-01T09:00:04.001000+00:00",
+            "source": "voice:narration:4",
+            "bytes": [
+              40,
+              55
+            ]
+          },
+          {
+            "id": "run:4:meas:1",
+            "kind": "meas",
+            "entity": "sanding_minutes",
+            "predicate": "sanding_minutes",
+            "value": "25.0",
+            "valid_from": "2026-12-01T09:00:04+00:00",
+            "valid_to": "2026-12-01T09:00:04.001000+00:00",
+            "source": "voice:narration:4",
+            "bytes": [
+              57,
+              72
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "step": 7,
+      "said": "Switched to 220 grit, smoothness now 7.",
+      "note": "",
+      "status": 201,
+      "reply": {
+        "user_id": "default",
+        "profile": "woodworking",
+        "project": "hammer-nepal",
+        "kind": "run",
+        "run_number": 5,
+        "request_id": "hammer-nepal-07",
+        "duplicate": false,
+        "message_id": "7cf36719-ce34-4ad9-8a3d-2e904f010b5d",
+        "earcon": "CHIME_VERIFIED",
+        "has_conflict": false,
+        "bluf_headline": "Run 5 recorded. Sanding with 220 grit. Smoothness is 7 out of ten. No conflicts were found in this entry.",
+        "voice_options": "Most important: sanding: 220 grit. You can ask 'compare to run 4' or 'which change caused it?'",
+        "grammar_triggers": [
+          {
+            "phrase": "compare to run 4",
+            "mapped_action_id": "compare_run_4"
+          },
+          {
+            "phrase": "which change caused it",
+            "mapped_action_id": "causal_trace"
+          },
+          {
+            "phrase": "rerun one variable",
+            "mapped_action_id": "rerun_single"
+          }
+        ],
+        "clarifying_question": null,
+        "audits": [],
+        "spans": [
+          {
+            "id": "run:5:change:0",
+            "kind": "change",
+            "entity": "sanding",
+            "predicate": "grit",
+            "value": "220.0",
+            "valid_from": "2026-12-01T09:00:04.750000+00:00",
+            "valid_to": null,
+            "source": "voice:narration:5",
+            "bytes": [
+              0,
+              27
+            ]
+          },
+          {
+            "id": "run:5:meas:0",
+            "kind": "meas",
+            "entity": "smoothness",
+            "predicate": "smoothness",
+            "value": "7.0",
+            "valid_from": "2026-12-01T09:00:04.750000+00:00",
+            "valid_to": "2026-12-01T09:00:04.751000+00:00",
+            "source": "voice:narration:5",
+            "bytes": [
+              29,
+              45
+            ]
+          },
+          {
+            "id": "ctx:run:4:change:0",
+            "kind": "context",
+            "entity": "sanding",
+            "predicate": "grit",
+            "value": "120.0",
+            "valid_from": "2026-12-01T09:00:04+00:00",
+            "valid_to": "2026-12-01T09:00:04.750000+00:00",
+            "source": "voice:narration:4",
+            "bytes": [
+              0,
+              38
+            ]
+          },
+          {
+            "id": "ctx:run:4:meas:0",
+            "kind": "context",
+            "entity": "smoothness",
+            "predicate": "smoothness",
+            "value": "4.0",
+            "valid_from": "2026-12-01T09:00:04+00:00",
+            "valid_to": "2026-12-01T09:00:04.001000+00:00",
+            "source": "voice:narration:4",
+            "bytes": [
+              40,
+              55
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "step": 8,
+      "said": "Sanded with 400 grit, it feels smoother now.",
+      "note": "",
+      "status": 201,
+      "reply": {
+        "user_id": "default",
+        "profile": "woodworking",
+        "project": "hammer-nepal",
+        "kind": "run",
+        "run_number": 6,
+        "request_id": "hammer-nepal-08",
+        "duplicate": false,
+        "message_id": "24a6042b-0cd7-4783-863a-e6342771e53d",
+        "earcon": "ALERT_CONFLICT",
+        "has_conflict": true,
+        "bluf_headline": "Run 6: CONFLICT - Ambiguous comparison: \"feels smoother\" - better than which run?",
+        "voice_options": "Most important: comparison: \"feels smoother\". You can ask 'compare to run 5' or 'which change caused it?'",
+        "grammar_triggers": [
+          {
+            "phrase": "compare to run 5",
+            "mapped_action_id": "compare_run_5"
+          },
+          {
+            "phrase": "which change caused it",
+            "mapped_action_id": "causal_trace"
+          },
+          {
+            "phrase": "rerun one variable",
+            "mapped_action_id": "rerun_single"
+          }
+        ],
+        "clarifying_question": "better than which run?",
+        "audits": [
+          {
+            "derivation": "CONFLICT_DETECTED",
+            "statement": "Ambiguous comparison: \"feels smoother\" - better than which run?",
+            "confidence": null,
+            "spans": [
+              "run:6:phrase:0"
+            ]
+          }
+        ],
+        "spans": [
+          {
+            "id": "run:6:change:0",
+            "kind": "change",
+            "entity": "sanding",
+            "predicate": "grit",
+            "value": "400.0",
+            "valid_from": "2026-12-01T09:00:05.500000+00:00",
+            "valid_to": null,
+            "source": "voice:narration:6",
+            "bytes": [
+              0,
+              27
+            ]
+          },
+          {
+            "id": "run:6:phrase:0",
+            "kind": "phrase",
+            "entity": "comparison",
+            "predicate": "ambiguous_comparison",
+            "value": "feels smoother",
+            "valid_from": "2026-12-01T09:00:05.500000+00:00",
+            "valid_to": "2026-12-01T09:00:05.501000+00:00",
+            "source": "voice:narration:6",
+            "bytes": [
+              32,
+              46
+            ]
+          },
+          {
+            "id": "ctx:run:5:change:0",
+            "kind": "context",
+            "entity": "sanding",
+            "predicate": "grit",
+            "value": "220.0",
+            "valid_from": "2026-12-01T09:00:04.750000+00:00",
+            "valid_to": "2026-12-01T09:00:05.500000+00:00",
+            "source": "voice:narration:5",
+            "bytes": [
+              0,
+              27
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "step": 9,
+      "said": "Sanded from 220 to 400 grit, smoothness now 9.",
+      "note": "Run 6 left the grit at 400, so 'from 220' contradicts it: the engine's conflict.",
+      "status": 201,
+      "reply": {
+        "user_id": "default",
+        "profile": "woodworking",
+        "project": "hammer-nepal",
+        "kind": "run",
+        "run_number": 7,
+        "request_id": "hammer-nepal-09",
+        "duplicate": false,
+        "message_id": "8d7fc099-a840-437b-aa0f-0a876279f620",
+        "earcon": "ALERT_CONFLICT",
+        "has_conflict": true,
+        "bluf_headline": "Run 7: CONFLICT - sanding was 400 after run 6, but run 7 says it was 220 before the change.",
+        "voice_options": "Most important: sanding 400 grit (run 6). You can ask 'compare to run 6' or 'which change caused it?'",
+        "grammar_triggers": [
+          {
+            "phrase": "compare to run 6",
+            "mapped_action_id": "compare_run_6"
+          },
+          {
+            "phrase": "which change caused it",
+            "mapped_action_id": "causal_trace"
+          },
+          {
+            "phrase": "rerun one variable",
+            "mapped_action_id": "rerun_single"
+          }
+        ],
+        "clarifying_question": null,
+        "audits": [
+          {
+            "derivation": "CONFLICT_DETECTED",
+            "statement": "sanding was 400 after run 6, but run 7 says it was 220 before the change.",
+            "confidence": null,
+            "spans": [
+              "run:7:prior:0",
+              "ctx:run:6:change:0"
+            ]
+          }
+        ],
+        "spans": [
+          {
+            "id": "run:7:change:0",
+            "kind": "change",
+            "entity": "sanding",
+            "predicate": "grit",
+            "value": "400.0",
+            "valid_from": "2026-12-01T09:00:06.250000+00:00",
+            "valid_to": null,
+            "source": "voice:narration:7",
+            "bytes": [
+              0,
+              34
+            ]
+          },
+          {
+            "id": "run:7:prior:0",
+            "kind": "prior",
+            "entity": "sanding",
+            "predicate": "grit",
+            "value": "220.0",
+            "valid_from": null,
+            "valid_to": "2026-12-01T09:00:06.250000+00:00",
+            "source": "voice:narration:7",
+            "bytes": [
+              0,
+              34
+            ]
+          },
+          {
+            "id": "run:7:meas:0",
+            "kind": "meas",
+            "entity": "smoothness",
+            "predicate": "smoothness",
+            "value": "9.0",
+            "valid_from": "2026-12-01T09:00:06.250000+00:00",
+            "valid_to": "2026-12-01T09:00:06.251000+00:00",
+            "source": "voice:narration:7",
+            "bytes": [
+              36,
+              52
+            ]
+          },
+          {
+            "id": "ctx:run:6:change:0",
+            "kind": "context",
+            "entity": "sanding",
+            "predicate": "grit",
+            "value": "400.0",
+            "valid_from": "2026-12-01T09:00:05.500000+00:00",
+            "valid_to": "2026-12-01T09:00:06.250000+00:00",
+            "source": "voice:narration:6",
+            "bytes": [
+              0,
+              27
+            ]
+          },
+          {
+            "id": "ctx:run:5:meas:0",
+            "kind": "context",
+            "entity": "smoothness",
+            "predicate": "smoothness",
+            "value": "7.0",
+            "valid_from": "2026-12-01T09:00:04.750000+00:00",
+            "valid_to": "2026-12-01T09:00:04.751000+00:00",
+            "source": "voice:narration:5",
+            "bytes": [
+              29,
+              45
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "step": 10,
+      "said": "Sanded with 600 grit, smoothness now 5.",
+      "note": "A finer grit but a worse result: a second conflict.",
+      "status": 201,
+      "reply": {
+        "user_id": "default",
+        "profile": "woodworking",
+        "project": "hammer-nepal",
+        "kind": "run",
+        "run_number": 8,
+        "request_id": "hammer-nepal-10",
+        "duplicate": false,
+        "message_id": "8a32f0f8-57d5-4fad-b680-a572d7d778f0",
+        "earcon": "ALERT_CONFLICT",
+        "has_conflict": true,
+        "bluf_headline": "Run 8: CONFLICT - sanding went from 400 to 600 grit but smoothness fell from 9 to 5. Check the surface.",
+        "voice_options": "Most important: sanding 400 grit (run 7). You can ask 'compare to run 7' or 'which change caused it?'",
+        "grammar_triggers": [
+          {
+            "phrase": "compare to run 7",
+            "mapped_action_id": "compare_run_7"
+          },
+          {
+            "phrase": "which change caused it",
+            "mapped_action_id": "causal_trace"
+          },
+          {
+            "phrase": "rerun one variable",
+            "mapped_action_id": "rerun_single"
+          }
+        ],
+        "clarifying_question": null,
+        "audits": [
+          {
+            "derivation": "CONFLICT_DETECTED",
+            "statement": "sanding went from 400 to 600 grit but smoothness fell from 9 to 5. Check the surface.",
+            "confidence": null,
+            "spans": [
+              "run:8:change:0",
+              "run:8:meas:0",
+              "ctx:run:7:change:0",
+              "ctx:run:7:meas:0"
+            ]
+          }
+        ],
+        "spans": [
+          {
+            "id": "run:8:change:0",
+            "kind": "change",
+            "entity": "sanding",
+            "predicate": "grit",
+            "value": "600.0",
+            "valid_from": "2026-12-01T09:00:07+00:00",
+            "valid_to": null,
+            "source": "voice:narration:8",
+            "bytes": [
+              0,
+              27
+            ]
+          },
+          {
+            "id": "run:8:meas:0",
+            "kind": "meas",
+            "entity": "smoothness",
+            "predicate": "smoothness",
+            "value": "5.0",
+            "valid_from": "2026-12-01T09:00:07+00:00",
+            "valid_to": "2026-12-01T09:00:07.001000+00:00",
+            "source": "voice:narration:8",
+            "bytes": [
+              29,
+              45
+            ]
+          },
+          {
+            "id": "ctx:run:7:change:0",
+            "kind": "context",
+            "entity": "sanding",
+            "predicate": "grit",
+            "value": "400.0",
+            "valid_from": "2026-12-01T09:00:06.250000+00:00",
+            "valid_to": "2026-12-01T09:00:07+00:00",
+            "source": "voice:narration:7",
+            "bytes": [
+              0,
+              34
+            ]
+          },
+          {
+            "id": "ctx:run:7:meas:0",
+            "kind": "context",
+            "entity": "smoothness",
+            "predicate": "smoothness",
+            "value": "9.0",
+            "valid_from": "2026-12-01T09:00:06.250000+00:00",
+            "valid_to": "2026-12-01T09:00:06.251000+00:00",
+            "source": "voice:narration:7",
+            "bytes": [
+              36,
+              52
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

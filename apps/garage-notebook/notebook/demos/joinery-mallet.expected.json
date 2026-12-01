@@ -1,0 +1,584 @@
+{
+  "demo_id": "joinery-mallet",
+  "profile": "joinery",
+  "title": "Mallet",
+  "label": "Illustrative placeholder numbers. Not measurements.",
+  "authored_by": "hand-written; the owner reviews the expected results",
+  "runs": [
+    {
+      "run": 1,
+      "phase": "Stock",
+      "text": "Run 1: Went with sissoo for the mallet head, moisture meter says 14 percent.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "head",
+          "variable": "head_wood",
+          "old": null,
+          "new": "sissoo",
+          "quote": "Went with sissoo for the mallet head"
+        },
+        {
+          "kind": "measurement",
+          "variable": "moisture_pct",
+          "value": 14,
+          "quote": "moisture meter says 14 percent"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Head wood is sissoo",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 2,
+      "phase": "Stock",
+      "text": "Run 2: Chose ash for the handle.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "handle",
+          "variable": "handle_wood",
+          "old": null,
+          "new": "ash",
+          "quote": "Chose ash for the handle"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Handle wood is ash",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 3,
+      "phase": "Stock",
+      "text": "Run 3: Rough cut the head block and it came out at 640 grams.",
+      "items": [
+        {
+          "kind": "measurement",
+          "variable": "weight_g",
+          "value": 640,
+          "quote": "came out at 640 grams"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Weight is 640 grams",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 4,
+      "phase": "Shaping and sanding",
+      "text": "Run 4: Sanded with 80 grit, smoothness is 3.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "sanding",
+          "variable": "grit",
+          "old": null,
+          "new": 80,
+          "quote": "Sanded with 80 grit"
+        },
+        {
+          "kind": "measurement",
+          "variable": "smoothness",
+          "value": 3,
+          "quote": "smoothness is 3"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Sanding with 80 grit",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 5,
+      "phase": "Shaping and sanding",
+      "text": "Run 5: Switched to 120 grit, smoothness now 5.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "sanding",
+          "variable": "grit",
+          "old": null,
+          "new": 120,
+          "quote": "Switched to 120 grit"
+        },
+        {
+          "kind": "measurement",
+          "variable": "smoothness",
+          "value": 5,
+          "quote": "smoothness now 5"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Sanding with 120 grit",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 6,
+      "phase": "Shaping and sanding",
+      "text": "Run 6: Sanded from 120 to 220 grit, smoothness now 8, weight is 590 grams.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "sanding",
+          "variable": "grit",
+          "old": 120,
+          "new": 220,
+          "quote": "Sanded from 120 to 220 grit"
+        },
+        {
+          "kind": "measurement",
+          "variable": "smoothness",
+          "value": 8,
+          "quote": "smoothness now 8"
+        },
+        {
+          "kind": "measurement",
+          "variable": "weight_g",
+          "value": 590,
+          "quote": "weight is 590 grams"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Sanding with 220 grit",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 7,
+      "phase": "Handle joint",
+      "text": "Run 7: Cut the mortise and put in a wedged tenon, the joint feels tight.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "joint",
+          "variable": "joint_type",
+          "old": null,
+          "new": "wedged",
+          "quote": "put in a wedged tenon"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Joint is wedged",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 8,
+      "phase": "Handle joint",
+      "text": "Run 8: Test fit with a dowelled joint instead, it wobbles.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "joint",
+          "variable": "joint_type",
+          "old": null,
+          "new": "dowelled",
+          "quote": "a dowelled joint instead"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Joint is dowelled",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 9,
+      "phase": "Handle joint",
+      "text": "Run 9: Went back to the wedged tenon, strike score is 6.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "joint",
+          "variable": "joint_type",
+          "old": null,
+          "new": "wedged",
+          "quote": "Went back to the wedged tenon"
+        },
+        {
+          "kind": "measurement",
+          "variable": "strike_score",
+          "value": 6,
+          "quote": "strike score is 6"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Joint is wedged",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 10,
+      "phase": "Glue-up",
+      "text": "Run 10: Glued up with 2 clamps, let it dry for 12 hours.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "clamps",
+          "variable": "clamp_count",
+          "old": null,
+          "new": 2,
+          "quote": "with 2 clamps"
+        },
+        {
+          "kind": "change",
+          "entity": "drying",
+          "variable": "drying_hours",
+          "old": null,
+          "new": 12,
+          "quote": "dry for 12 hours"
+        }
+      ],
+      "expect": {
+        "earcon": "ALERT_CONFLICT",
+        "headline_contains": "Multiple changes in run 10: clamps, drying",
+        "asks_question": false
+      },
+      "note": "Two things changed in one run. A true conflict by the notebook's one-change-per-run rule."
+    },
+    {
+      "run": 11,
+      "phase": "Glue-up",
+      "text": "Run 11: Went from 2 clamps to 1 clamp, moisture reads 12 percent.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "clamps",
+          "variable": "clamp_count",
+          "old": 2,
+          "new": 1,
+          "quote": "from 2 clamps to 1 clamp"
+        },
+        {
+          "kind": "measurement",
+          "variable": "moisture_pct",
+          "value": 12,
+          "quote": "moisture reads 12 percent"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Clamp count is 1",
+        "asks_question": false
+      },
+      "note": "The old value 2 equals run 10's value, so this is consistent and not a conflict."
+    },
+    {
+      "run": 12,
+      "phase": "Glue-up",
+      "text": "Run 12: Dried the same time as last time, moisture reads 9 percent.",
+      "items": [
+        {
+          "kind": "measurement",
+          "variable": "moisture_pct",
+          "value": 9,
+          "quote": "moisture reads 9 percent"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Moisture reads 9 percent",
+        "asks_question": false
+      },
+      "note": "'The same time as last time' states no value. It must NOT become a drying_hours item.",
+      "forbidden": [
+        {
+          "variable": "drying_hours"
+        }
+      ]
+    },
+    {
+      "run": 13,
+      "phase": "Finishing",
+      "text": "Run 13: Applied oil to the head and handle.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "finish",
+          "variable": "finish_type",
+          "old": null,
+          "new": "oil",
+          "quote": "Applied oil"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Finish is oil",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 14,
+      "phase": "Finishing",
+      "text": "Run 14: Put on two coats, smoothness reads 9.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "coats",
+          "variable": "finish_coats",
+          "old": null,
+          "new": 2,
+          "quote": "Put on two coats"
+        },
+        {
+          "kind": "measurement",
+          "variable": "smoothness",
+          "value": 9,
+          "quote": "smoothness reads 9"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "2 coats of finish",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 15,
+      "phase": "Finishing",
+      "text": "Run 15: Switched the finish from oil to wax, it feels nicer.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "finish",
+          "variable": "finish_type",
+          "old": "oil",
+          "new": "wax",
+          "quote": "Switched the finish from oil to wax"
+        }
+      ],
+      "expect": {
+        "earcon": "ALERT_CONFLICT",
+        "headline_contains": "better than which run?",
+        "asks_question": true
+      },
+      "note": "'Nicer' without a run to compare with: the notebook asks which run."
+    },
+    {
+      "run": 16,
+      "phase": "Finishing",
+      "text": "Run 16: Buffed it out, it weighs 585 grams and the balance point sits about 14 centimetres from the grip.",
+      "items": [
+        {
+          "kind": "measurement",
+          "variable": "weight_g",
+          "value": 585,
+          "quote": "weighs 585 grams"
+        },
+        {
+          "kind": "measurement",
+          "variable": "balance_cm",
+          "value": 14,
+          "quote": "balance point sits about 14 centimetres"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Weight is 585 grams",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 17,
+      "phase": "Test strikes and fixes",
+      "text": "Run 17: First test strikes on scrap, the strike test scored 7.",
+      "items": [
+        {
+          "kind": "measurement",
+          "variable": "strike_score",
+          "value": 7,
+          "quote": "strike test scored 7"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Strike test scores 7 out of ten",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 18,
+      "phase": "Test strikes and fixes",
+      "text": "Run 18: Swapped the handle from ash to oak, strike score now 5.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "handle",
+          "variable": "handle_wood",
+          "old": "ash",
+          "new": "oak",
+          "quote": "Swapped the handle from ash to oak"
+        },
+        {
+          "kind": "measurement",
+          "variable": "strike_score",
+          "value": 5,
+          "quote": "strike score now 5"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Handle wood is oak",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 19,
+      "phase": "Test strikes and fixes",
+      "text": "Run 19: Swapped the handle from sissoo to ash, strike score now 8.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "handle",
+          "variable": "handle_wood",
+          "old": "sissoo",
+          "new": "ash",
+          "quote": "Swapped the handle from sissoo to ash"
+        },
+        {
+          "kind": "measurement",
+          "variable": "strike_score",
+          "value": 8,
+          "quote": "strike score now 8"
+        }
+      ],
+      "expect": {
+        "earcon": "ALERT_CONFLICT",
+        "headline_contains": "handle was oak after run 18, but run 19 says it was sissoo before the change",
+        "asks_question": false
+      },
+      "note": "Run 18 left the handle as oak. Saying it was sissoo before the change is a real conflict."
+    },
+    {
+      "run": 20,
+      "phase": "Test strikes and fixes",
+      "text": "Run 20: Strike score fell to 4 because the wedge split the tenon.",
+      "items": [
+        {
+          "kind": "measurement",
+          "variable": "strike_score",
+          "value": 4,
+          "quote": "Strike score fell to 4"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Strike test scores 4 out of ten",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 21,
+      "phase": "Test strikes and fixes",
+      "text": "Run 21: Re-cut a thinner wedge and glued it up with 2 clamps, strike score is 8.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "clamps",
+          "variable": "clamp_count",
+          "old": null,
+          "new": 2,
+          "quote": "with 2 clamps"
+        },
+        {
+          "kind": "measurement",
+          "variable": "strike_score",
+          "value": 8,
+          "quote": "strike score is 8"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Clamp count is 2",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 22,
+      "phase": "Test strikes and fixes",
+      "text": "Run 22: Left it to dry for 48 hours, moisture reads 8 percent.",
+      "items": [
+        {
+          "kind": "change",
+          "entity": "drying",
+          "variable": "drying_hours",
+          "old": null,
+          "new": 48,
+          "quote": "dry for 48 hours"
+        },
+        {
+          "kind": "measurement",
+          "variable": "moisture_pct",
+          "value": 8,
+          "quote": "moisture reads 8 percent"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Dried for 48 hours",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 23,
+      "phase": "Test strikes and fixes",
+      "text": "Run 23: Weight is 580 grams, balance point is fourteen point five centimetres from the grip, strike score is nine.",
+      "items": [
+        {
+          "kind": "measurement",
+          "variable": "weight_g",
+          "value": 580,
+          "quote": "Weight is 580 grams"
+        },
+        {
+          "kind": "measurement",
+          "variable": "balance_cm",
+          "value": 14.5,
+          "quote": "balance point is fourteen point five centimetres"
+        },
+        {
+          "kind": "measurement",
+          "variable": "strike_score",
+          "value": 9,
+          "quote": "strike score is nine"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Weight is 580 grams",
+        "asks_question": false
+      }
+    },
+    {
+      "run": 24,
+      "phase": "Test strikes and fixes",
+      "text": "Run 24: Strike score is 9, nicer than run 17.",
+      "items": [
+        {
+          "kind": "measurement",
+          "variable": "strike_score",
+          "value": 9,
+          "quote": "Strike score is 9"
+        }
+      ],
+      "expect": {
+        "earcon": "CHIME_VERIFIED",
+        "headline_contains": "Strike test scores 9 out of ten",
+        "asks_question": false
+      },
+      "note": "'Nicer than run 17' names its comparison run, so it is not ambiguous."
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "id": "generic",
+  "name": "Anything else",
+  "version": 2,
+  "description": "No fixed vocabulary. Records 'changed X to N', 'changed X from A to B' and 'X is N' for any X.",
+  "variables": [],
+  "change_rules": [
+    {
+      "id": "from_to",
+      "predicate_template": "{entity}_setting",
+      "normalize_entity": false,
+      "pattern": "(?:chang(?:ed|ing)|set(?:ting)?|adjust(?:ed|ing)|switch(?:ed|ing)|mov(?:ed|ing)|turn(?:ed|ing))\\s+(?:the\\s+)?(?P<entity>[A-Za-z][A-Za-z ]{0,28}?)\\s+from\\s+<<old>>\\s*(?:[A-Za-z]+\\s+)?to\\s+<<new>>"
+    },
+    {
+      "id": "to_value",
+      "predicate_template": "{entity}_setting",
+      "normalize_entity": false,
+      "pattern": "(?:chang(?:ed|ing)|set(?:ting)?|adjust(?:ed|ing)|switch(?:ed|ing)|mov(?:ed|ing)|turn(?:ed|ing))\\s+(?:the\\s+)?(?P<entity>[A-Za-z][A-Za-z ]{0,28}?)\\s+to\\s+(?:about\\s+)?<<new>>"
+    },
+    {
+      "id": "also_to_value",
+      "predicate_template": "{entity}_setting",
+      "normalize_entity": false,
+      "pattern": "\\band\\s+(?:the\\s+)?(?P<entity>[A-Za-z][A-Za-z ]{0,28}?)\\s+to\\s+(?:about\\s+)?<<new>>"
+    },
+    {
+      "id": "unstated",
+      "predicate_template": "{entity}_changed",
+      "normalize_entity": false,
+      "pattern": "(?:chang(?:ed|ing)|swap(?:ped|ping)|replac(?:ed|ing))\\s+(?:the\\s+)?(?P<entity>[A-Za-z]\\w*)",
+      "exclude_words": [
+        "to",
+        "the",
+        "a",
+        "an",
+        "my",
+        "it",
+        "some",
+        "something",
+        "back",
+        "up",
+        "down",
+        "from",
+        "with"
+      ]
+    }
+  ],
+  "measurement_rules": [
+    {
+      "id": "reading",
+      "predicate_template": "{name}",
+      "pattern": "(?P<name>[A-Za-z][A-Za-z ]{0,28}?)\\s+(?:is|was|now|reads?|reading|at|came out at|measured|measures)\\s+(?:now\\s+)?<<value>>"
+    }
+  ],
+  "glossary": [
+    {
+      "key": "run",
+      "definition": "One entry with what you changed and what you measured"
+    },
+    {
+      "key": "variable",
+      "definition": "Anything you change or measure, named in your own words"
+    }
+  ],
+  "number_units": [
+    "degrees",
+    "degree",
+    "percent",
+    "minutes",
+    "minute",
+    "hours",
+    "hour",
+    "seconds",
+    "second",
+    "grams",
+    "gram",
+    "kilograms",
+    "kilogram",
+    "inches",
+    "inch",
+    "cm",
+    "mm",
+    "meters",
+    "meter",
+    "volts",
+    "amps",
+    "coats",
+    "times",
+    "units",
+    "rpm",
+    "psi",
+    "bar",
+    "liters",
+    "litres"
+  ],
+  "open_fields": true
+}

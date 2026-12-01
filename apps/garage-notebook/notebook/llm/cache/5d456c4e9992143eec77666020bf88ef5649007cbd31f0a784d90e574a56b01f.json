@@ -1,0 +1,10 @@
+{
+  "text": "{\"items\": [{\"kind\": \"change\", \"variable\": \"finish_coats\", \"new\": 2, \"quote\": \"2 coats\"}]}",
+  "input_tokens": 696,
+  "output_tokens": 1206,
+  "latency_s": 5.8304867730039405,
+  "cached": false,
+  "model": "muse-spark-1.3-contributor",
+  "prompt_version": "v1",
+  "user": "Text:\n2 coats"
+}

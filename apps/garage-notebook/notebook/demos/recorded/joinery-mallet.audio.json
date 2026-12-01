@@ -1,0 +1,126 @@
+{
+  "demo_id": "joinery-mallet",
+  "note": "Read each line aloud and save it under the file name given. The replay plays a file if it exists and skips it if not.",
+  "runs": [
+    {
+      "run": 1,
+      "file": "audio/joinery-mallet/01.mp3",
+      "text": "Run 1: Went with sissoo for the mallet head, moisture meter says 14 percent."
+    },
+    {
+      "run": 2,
+      "file": "audio/joinery-mallet/02.mp3",
+      "text": "Run 2: Chose ash for the handle."
+    },
+    {
+      "run": 3,
+      "file": "audio/joinery-mallet/03.mp3",
+      "text": "Run 3: Rough cut the head block and it came out at 640 grams."
+    },
+    {
+      "run": 4,
+      "file": "audio/joinery-mallet/04.mp3",
+      "text": "Run 4: Sanded with 80 grit, smoothness is 3."
+    },
+    {
+      "run": 5,
+      "file": "audio/joinery-mallet/05.mp3",
+      "text": "Run 5: Switched to 120 grit, smoothness now 5."
+    },
+    {
+      "run": 6,
+      "file": "audio/joinery-mallet/06.mp3",
+      "text": "Run 6: Sanded from 120 to 220 grit, smoothness now 8, weight is 590 grams."
+    },
+    {
+      "run": 7,
+      "file": "audio/joinery-mallet/07.mp3",
+      "text": "Run 7: Cut the mortise and put in a wedged tenon, the joint feels tight."
+    },
+    {
+      "run": 8,
+      "file": "audio/joinery-mallet/08.mp3",
+      "text": "Run 8: Test fit with a dowelled joint instead, it wobbles."
+    },
+    {
+      "run": 9,
+      "file": "audio/joinery-mallet/09.mp3",
+      "text": "Run 9: Went back to the wedged tenon, strike score is 6."
+    },
+    {
+      "run": 10,
+      "file": "audio/joinery-mallet/10.mp3",
+      "text": "Run 10: Glued up with 2 clamps, let it dry for 12 hours."
+    },
+    {
+      "run": 11,
+      "file": "audio/joinery-mallet/11.mp3",
+      "text": "Run 11: Went from 2 clamps to 1 clamp, moisture reads 12 percent."
+    },
+    {
+      "run": 12,
+      "file": "audio/joinery-mallet/12.mp3",
+      "text": "Run 12: Dried the same time as last time, moisture reads 9 percent."
+    },
+    {
+      "run": 13,
+      "file": "audio/joinery-mallet/13.mp3",
+      "text": "Run 13: Applied oil to the head and handle."
+    },
+    {
+      "run": 14,
+      "file": "audio/joinery-mallet/14.mp3",
+      "text": "Run 14: Put on two coats, smoothness reads 9."
+    },
+    {
+      "run": 15,
+      "file": "audio/joinery-mallet/15.mp3",
+      "text": "Run 15: Switched the finish from oil to wax, it feels nicer."
+    },
+    {
+      "run": 16,
+      "file": "audio/joinery-mallet/16.mp3",
+      "text": "Run 16: Buffed it out, it weighs 585 grams and the balance point sits about 14 centimetres from the grip."
+    },
+    {
+      "run": 17,
+      "file": "audio/joinery-mallet/17.mp3",
+      "text": "Run 17: First test strikes on scrap, the strike test scored 7."
+    },
+    {
+      "run": 18,
+      "file": "audio/joinery-mallet/18.mp3",
+      "text": "Run 18: Swapped the handle from ash to oak, strike score now 5."
+    },
+    {
+      "run": 19,
+      "file": "audio/joinery-mallet/19.mp3",
+      "text": "Run 19: Swapped the handle from sissoo to ash, strike score now 8."
+    },
+    {
+      "run": 20,
+      "file": "audio/joinery-mallet/20.mp3",
+      "text": "Run 20: Strike score fell to 4 because the wedge split the tenon."
+    },
+    {
+      "run": 21,
+      "file": "audio/joinery-mallet/21.mp3",
+      "text": "Run 21: Re-cut a thinner wedge and glued it up with 2 clamps, strike score is 8."
+    },
+    {
+      "run": 22,
+      "file": "audio/joinery-mallet/22.mp3",
+      "text": "Run 22: Left it to dry for 48 hours, moisture reads 8 percent."
+    },
+    {
+      "run": 23,
+      "file": "audio/joinery-mallet/23.mp3",
+      "text": "Run 23: Weight is 580 grams, balance point is fourteen point five centimetres from the grip, strike score is nine."
+    },
+    {
+      "run": 24,
+      "file": "audio/joinery-mallet/24.mp3",
+      "text": "Run 24: Strike score is 9, nicer than run 17."
+    }
+  ]
+}

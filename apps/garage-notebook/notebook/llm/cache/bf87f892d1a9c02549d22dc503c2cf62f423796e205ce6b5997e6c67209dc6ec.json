@@ -1,0 +1,10 @@
+{
+  "text": "{\"items\": []}",
+  "input_tokens": 713,
+  "output_tokens": 416,
+  "latency_s": 2.613809972004674,
+  "cached": false,
+  "model": "muse-spark-1.3-contributor",
+  "prompt_version": "v1",
+  "user": "Text:\nMy neighbour uses 320 grit on his mallets"
+}

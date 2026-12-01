@@ -1,0 +1,10 @@
+{
+  "text": "{\"items\": []}",
+  "input_tokens": 88,
+  "output_tokens": 404,
+  "latency_s": 2.634999529000197,
+  "cached": false,
+  "model": "muse-spark-1.3-contributor",
+  "prompt_version": "v1",
+  "user": "Text:\nTomorrow I will try 3 coats of finish"
+}

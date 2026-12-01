@@ -1,0 +1,10 @@
+{"id": "H1", "source": "written", "text": "I am building a bench in the garage which timber should I buy", "expect": {"kinds": ["question"], "only_questions": false, "mixed": [true]}}
+{"id": "H2", "source": "written", "text": "so how long should the legs be", "expect": {"kinds": ["question"], "only_questions": true, "mixed": [false]}}
+{"id": "H3", "source": "written", "text": "step by step instructions for sharpening a chisel", "expect": {"kinds": ["request"], "only_questions": true}}
+{"id": "H4", "source": "written", "text": "the shelf is 3 metres wide do you think that is realistic", "expect": {"kinds": ["critique"], "only_questions": false, "mixed": [true]}}
+{"id": "H5", "source": "written", "text": "I cut the board at 90 cm", "expect": {"kinds": [], "only_questions": false}}
+{"id": "H6", "source": "written", "text": "the stain went on blotchy", "expect": {"kinds": [], "only_questions": false}}
+{"id": "H7", "source": "written", "text": "walk me through finishing the table top", "expect": {"kinds": ["request"], "only_questions": true}}
+{"id": "H8", "source": "written", "text": "should we use screws or nails here", "expect": {"kinds": ["question"], "only_questions": true}}
+{"id": "H9", "source": "written", "text": "today I glued the two halves together and clamped them overnight", "expect": {"kinds": [], "only_questions": false}}
+{"id": "H10", "source": "written", "text": "is it fine to sand at 80 grit first", "expect": {"kinds": ["critique"], "only_questions": true}}

@@ -1,0 +1,38 @@
+{"id": "F1", "source": "owner", "text": "Run 1: I am making hammer in Nepal what kind of wood should I use", "expect": {"kinds": ["question"], "only_questions": false, "mixed": [true]}}
+{"id": "F2", "source": "owner", "text": "Run 2: so what wood should I use", "expect": {"kinds": ["question"], "only_questions": true, "mixed": [false]}}
+{"id": "F3", "source": "owner", "text": "Run 3: step by step guiding making the hamel briefly", "expect": {"kinds": ["request"], "only_questions": true, "mixed": [false]}}
+{"id": "F4", "source": "owner", "text": "Run 4: so I making a Hammerhead that is 6 inch long 4 inch take and the handle that is 12 inch in length and 5 inch in diameter do you think that this is a appropriated size for hammer", "expect": {"kinds": ["critique"], "only_questions": false, "mixed": [true]}}
+{"id": "F6", "source": "owner-example", "text": "I want a 100 feet hammer is that a good size", "expect": {"kinds": ["critique"], "only_questions": false, "mixed": [true]}}
+{"id": "O1", "source": "owner", "text": "Run 1: I want to make a wooden mallet", "expect": {"kinds": [], "only_questions": false}}
+{"id": "O2", "source": "owner", "text": "Run one started with a 10k register out with voltage reach 5 volts", "expect": {"kinds": [], "only_questions": false}}
+{"id": "Q1", "source": "written", "text": "Which wood is best for a mallet head?", "expect": {"kinds": ["question"], "only_questions": true}}
+{"id": "Q2", "source": "written", "text": "how long should I leave the glue to dry", "expect": {"kinds": ["question"], "only_questions": true}}
+{"id": "Q3", "source": "written", "text": "what grit should I use next", "expect": {"kinds": ["question"], "only_questions": true}}
+{"id": "Q4", "source": "written", "text": "should I oil the handle", "expect": {"kinds": ["question"], "only_questions": true}}
+{"id": "Q5", "source": "written", "text": "why did the voltage drop", "expect": {"kinds": ["question"], "only_questions": true}}
+{"id": "Q6", "source": "written", "text": "what did I measure last time", "expect": {"kinds": ["question"], "only_questions": true}}
+{"id": "Q7", "source": "written", "text": "okay so what kind of finish should I use for the handle", "expect": {"kinds": ["question"], "only_questions": true}}
+{"id": "Q8", "source": "written", "text": "um how do I stop the blank from cracking", "expect": {"kinds": ["question"], "only_questions": true}}
+{"id": "M1", "source": "written", "text": "the blank is 40 cm long and 6 cm across what lathe speed should I use", "expect": {"kinds": ["question"], "only_questions": false, "mixed": [true]}}
+{"id": "M2", "source": "written", "text": "I sanded at 120 grit then 220 and the surface is still rough what should I do", "expect": {"kinds": ["question"], "only_questions": false, "mixed": [true]}}
+{"id": "M3", "source": "written", "text": "The handle is 30 cm. Which wood should I use?", "expect": {"kinds": ["question"], "only_questions": false, "mixed": [false]}}
+{"id": "R1", "source": "written", "text": "guide me step by step to turn an indian club", "expect": {"kinds": ["request"], "only_questions": true}}
+{"id": "R2", "source": "written", "text": "walk me through making a mallet", "expect": {"kinds": ["request"], "only_questions": true}}
+{"id": "R3", "source": "written", "text": "give me a plan for the handle", "expect": {"kinds": ["request"], "only_questions": true}}
+{"id": "R4", "source": "written", "text": "how to make a wooden spoon", "expect": {"kinds": ["request"], "only_questions": true}}
+{"id": "R5", "source": "written", "text": "help me build a bench", "expect": {"kinds": ["request"], "only_questions": true}}
+{"id": "C1", "source": "written", "text": "the handle is 12 inch long is that appropriate", "expect": {"kinds": ["critique"], "only_questions": false, "mixed": [true]}}
+{"id": "C2", "source": "written", "text": "is this a good size for a mallet", "expect": {"kinds": ["critique"], "only_questions": true}}
+{"id": "C3", "source": "written", "text": "I made the head 5 cm thick do you think that is too thick", "expect": {"kinds": ["critique"], "only_questions": false, "mixed": [true]}}
+{"id": "S1", "source": "written", "text": "Run 3: set the sanding grit to 220 and measured smoothness 7", "expect": {"kinds": [], "only_questions": false}}
+{"id": "S2", "source": "written", "text": "I used oak for the handle", "expect": {"kinds": [], "only_questions": false}}
+{"id": "S3", "source": "written", "text": "the clamp guide is at 3 cm and voltage is 5 volts", "expect": {"kinds": [], "only_questions": false}}
+{"id": "S4", "source": "written", "text": "the head is 6 inch long and the handle is 12 inch", "expect": {"kinds": [], "only_questions": false}}
+{"id": "S5", "source": "written", "text": "tomorrow I need to buy more glue", "expect": {"kinds": [], "only_questions": false}}
+{"id": "S6", "source": "written", "text": "I think the oil should be applied thinly", "expect": {"kinds": [], "only_questions": false}}
+{"id": "S7", "source": "written", "text": "there is a crack near the handle", "expect": {"kinds": [], "only_questions": false}}
+{"id": "S8", "source": "written", "text": "I will make the handle about 30 centimetres", "expect": {"kinds": [], "only_questions": false}}
+{"id": "S9", "source": "written", "text": "the plan is to turn the head first", "expect": {"kinds": [], "only_questions": false}}
+{"id": "S10", "source": "written", "text": "I put 5 in the box and left it", "expect": {"kinds": [], "only_questions": false}}
+{"id": "S11", "source": "written", "text": "okay so the wood is sal", "expect": {"kinds": [], "only_questions": false}}
+{"id": "S12", "source": "written", "text": "what a beautiful grain", "expect": {"kinds": [], "only_questions": false}}

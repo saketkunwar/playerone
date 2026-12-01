@@ -1,0 +1,126 @@
+{
+  "id": "electronics",
+  "name": "Electronics bench",
+  "version": 1,
+  "description": "Resistor swaps and voltage or current readings on a bench circuit.",
+  "variables": [
+    {
+      "id": "resistance_ohms",
+      "label": "Resistance",
+      "kind": "parameter",
+      "unit": "Ω",
+      "aliases": ["resistance", "resistor"],
+      "unit_words": ["ohm", "ohms"],
+      "unit_scales": {"k": 1000, "M": 1000000},
+      "spoken_change": "{entity} set to {value:g} ohms."
+    },
+    {
+      "id": "voltage_v",
+      "label": "Output voltage",
+      "kind": "measurement",
+      "unit": "V",
+      "aliases": ["voltage", "output"],
+      "unit_words": ["volt", "volts"],
+      "better": "higher",
+      "spoken": "Output voltage reads {value:g} volts."
+    },
+    {
+      "id": "current_a",
+      "label": "Current",
+      "kind": "measurement",
+      "unit": "A",
+      "aliases": ["current", "amps"],
+      "unit_words": ["amp", "amps"],
+      "spoken": "Current reads {value:g} amps."
+    }
+  ],
+  "change_rules": [
+    {
+      "id": "swap_the",
+      "variable": "resistance_ohms",
+      "entity": "R1",
+      "pattern": "swap(?:ped|ping)?\\s+the\\s+<<old>>\\s+(?:\\w+\\s+)?(?:for|with)\\s+(?:a\\s+)?<<new>>"
+    },
+    {
+      "id": "changed_from",
+      "variable": "resistance_ohms",
+      "pattern": "chang(?:ed|ing)\\s+(?P<entity>\\w+)\\s+from\\s+<<old>>\\s*to\\s+<<new>>"
+    },
+    {
+      "id": "changed_to",
+      "variable": "resistance_ohms",
+      "pattern": "chang(?:ed|ing)\\s+(?:the\\s+)?(?:resistor\\s+)?(?P<entity>\\w+)\\s+to\\s+(?:about\\s+)?<<new>>"
+    },
+    {
+      "id": "swap_for",
+      "variable": "resistance_ohms",
+      "pattern": "swap(?:ped|ping)?\\s+(?:the\\s+)?(?P<entity>\\w+)\\s+for\\s+(?:a\\s+)?<<new>>"
+    },
+    {
+      "id": "swap_back",
+      "variable": "resistance_ohms",
+      "pattern": "swap(?:ped|ping)?\\s+(?P<entity>\\w+)\\s+back\\s+to\\s+<<new>>"
+    },
+    {
+      "id": "replace_value",
+      "variable": "resistance_ohms",
+      "entity": "R1",
+      "pattern": "replac(?:e|ed|ing)\\s+(?:the\\s+)?<<old>>\\s+(?:\\w+\\s+)?with\\s+(?:a\\s+)?<<new>>"
+    },
+    {
+      "id": "replace_entity",
+      "variable": "resistance_ohms",
+      "pattern": "replac(?:e|ed|ing)\\s+(?:the\\s+)?(?P<entity>[A-Za-z]\\w*)\\s+with\\s+(?:a\\s+)?<<new>>"
+    },
+    {
+      "id": "generic_component",
+      "predicate_template": "{component}_value",
+      "pattern": "chang(?:ed|ing)\\s+(?P<component>\\w+)\\s+(?P<entity>\\w+)",
+      "normalize_entity": false,
+      "exclude_words": ["voltage", "current", "resistance", "the", "a", "an", "my", "it", "some", "something", "to"]
+    }
+  ],
+  "measurement_rules": [
+    {
+      "id": "voltage_named",
+      "variable": "voltage_v",
+      "pattern": "(?:voltage|output)\\s*:?\\s*<<filler>><<value>>"
+    },
+    {
+      "id": "voltage_unit_first",
+      "variable": "voltage_v",
+      "pattern": "<<value>>\\s*v(?:olts?)?\\s+(?:now|currently)"
+    },
+    {
+      "id": "current_named",
+      "variable": "current_a",
+      "pattern": "(?:current|amps?)\\s*:?\\s*<<filler>><<value>>\\s*a\\b"
+    },
+    {
+      "id": "voltage_loose",
+      "variable": "voltage_v",
+      "fallback": true,
+      "pattern": "<<value>>\\s*(?:volts?|v)\\b"
+    }
+  ],
+  "fit_rules": [
+    {
+      "id": "lower_resistance_raises_voltage",
+      "when": {"variable": "resistance_ohms", "direction": "decrease"},
+      "expect": {"variable": "voltage_v", "direction": "increase"},
+      "message": "{entity} went from {when_old:g} to {when_new:g} ohms but output voltage also fell from {expect_old:g} to {expect_new:g} volts. Check the load."
+    }
+  ],
+  "ambiguity_phrases": [],
+  "speech_fixes": [
+    {"from": "register", "to": "resistor"},
+    {"from": "voltage reach", "to": "voltage reads"}
+  ],
+  "glossary": [
+    {"key": "run", "definition": "One experiment entry with changes and measurements"},
+    {"key": "variable", "definition": "A measurable parameter like resistance or voltage"}
+  ],
+  "metric": "voltage_v",
+  "default_entity": "R1",
+  "default_entity_words": ["resistor", "resistance", "it", "the", "a"]
+}

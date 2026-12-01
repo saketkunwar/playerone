@@ -1,0 +1,8 @@
+Run 1: Sanded with 120 grit, smoothness is 4, took 25 minutes.
+Run 2: Switched to 220 grit, smoothness now 7.
+Run 3: Applied two coats of varnish, smoothness reads 8.
+Run 4: Sanded with 320 grit and applied one coat of oil, smoothness now 8.
+Run 5: Let it dry for 24 hours, moisture reads 9 percent.
+Run 6: Sanded with 400 grit, it feels smoother now.
+Run 7: Sanded from 220 to 400 grit, smoothness now 9.
+Run 8: Sanded with 600 grit, smoothness now 5.

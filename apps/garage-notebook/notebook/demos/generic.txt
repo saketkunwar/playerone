@@ -1,0 +1,6 @@
+Run 1: The oven temperature is 180, crumb score is 5.
+Run 2: Changed the oven temperature to 200, crumb score is 7.
+Run 3: Changed the oven temperature from 200 to 220, crumb score is 6.
+Run 4: Changed the proofing time to 90 minutes and the flour to 500, crumb score is 7.
+Run 5: Made some changes, it's better now.
+Run 6: Changed the oven temperature from 150 to 190, crumb score is 8.

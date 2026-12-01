@@ -1,0 +1,10 @@
+{
+  "text": "{\"items\": [{\"kind\": \"change\", \"variable\": \"grit\", \"new\": 180, \"quote\": \"180 grit\"}]}",
+  "input_tokens": 710,
+  "output_tokens": 1007,
+  "latency_s": 5.117558649995772,
+  "cached": false,
+  "model": "muse-spark-1.3-contributor",
+  "prompt_version": "v1",
+  "user": "Text:\nRan sandpaper at 180 grit"
+}

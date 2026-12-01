@@ -1,0 +1,10 @@
+{
+  "text": "{\"items\": [{\"kind\": \"change\", \"variable\": \"head_dia_mm\", \"new\": 70, \"quote\": \"head down to roughly 70\"}]}",
+  "input_tokens": 90,
+  "output_tokens": 2186,
+  "latency_s": 12.136473876998934,
+  "cached": false,
+  "model": "muse-spark-1.3-contributor",
+  "prompt_version": "v1",
+  "user": "Text:\nTook the head down to roughly 70 millimetres across"
+}

@@ -1,0 +1,10 @@
+{
+  "text": "{\"items\": []}",
+  "input_tokens": 80,
+  "output_tokens": 562,
+  "latency_s": 3.481840305001242,
+  "cached": false,
+  "model": "muse-spark-1.3-contributor",
+  "prompt_version": "v1",
+  "user": "Text:\nnot ash"
+}

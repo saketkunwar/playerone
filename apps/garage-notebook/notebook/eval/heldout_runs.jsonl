@@ -1,0 +1,1 @@
+{"at": "2026-11-30T08:19:31+00:00", "prompt_version": "v1", "model": "muse-spark-1.3-contributor", "frozen_sha256": "e7e61a68f5c00918fef2ea3b01b3f1534150acdaab711fdedcab3c4d12175ca6", "rules_coverage": 0.4333, "model_coverage": 0.9667, "wrong": 0, "spurious": 0, "live_calls": 19}

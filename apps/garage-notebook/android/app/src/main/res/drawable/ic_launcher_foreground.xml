@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- A notebook page with an orange spine, ruled lines and a record dot. -->
+    <path android:fillColor="#F2EDE6" android:pathData="M34,28 L76,28 Q80,28 80,32 L80,76 Q80,80 76,80 L34,80 Z" />
+    <path android:fillColor="#FF8A3D" android:pathData="M28,28 L38,28 L38,80 L28,80 Q26,80 26,78 L26,30 Q26,28 28,28 Z" />
+    <path android:fillColor="#CFC6B8" android:pathData="M46,40 L72,40 L72,42 L46,42 Z" />
+    <path android:fillColor="#CFC6B8" android:pathData="M46,48 L72,48 L72,50 L46,50 Z" />
+    <path android:fillColor="#CFC6B8" android:pathData="M46,56 L64,56 L64,58 L46,58 Z" />
+    <path android:fillColor="#E5534B" android:pathData="M64,70 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" />
+</vector>

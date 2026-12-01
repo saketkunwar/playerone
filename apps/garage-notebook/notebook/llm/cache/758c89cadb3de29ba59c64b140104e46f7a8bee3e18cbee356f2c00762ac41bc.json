@@ -1,0 +1,10 @@
+{
+  "text": "{\"items\": [{\"kind\": \"change\", \"variable\": \"finish_type\", \"new\": \"shellac\", \"old\": \"oil\", \"quote\": \"finish over from oil to shellac\"}]}",
+  "input_tokens": 78,
+  "output_tokens": 2434,
+  "latency_s": 13.954519477003487,
+  "cached": false,
+  "model": "muse-spark-1.3-contributor",
+  "prompt_version": "v1",
+  "user": "Text:\nMoved the finish over from oil to shellac"
+}

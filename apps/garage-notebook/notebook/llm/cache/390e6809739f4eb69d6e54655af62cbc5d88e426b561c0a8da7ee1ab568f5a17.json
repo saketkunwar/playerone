@@ -1,0 +1,10 @@
+{
+  "text": "{\"items\": [{\"kind\": \"measurement\", \"variable\": \"balance_cm\", \"new\": 15, \"quote\": \"balance is roughly fifteen centimetres\"}]}",
+  "input_tokens": 90,
+  "output_tokens": 2518,
+  "latency_s": 16.204596719995607,
+  "cached": false,
+  "model": "muse-spark-1.3-contributor",
+  "prompt_version": "v1",
+  "user": "Text:\nPoint of balance is roughly fifteen centimetres in from the grip"
+}

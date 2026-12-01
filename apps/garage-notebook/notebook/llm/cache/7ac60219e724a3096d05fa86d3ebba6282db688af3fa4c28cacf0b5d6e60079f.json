@@ -1,0 +1,10 @@
+{
+  "text": "{\"items\": []}",
+  "input_tokens": 85,
+  "output_tokens": 358,
+  "latency_s": 3.5520189909948385,
+  "cached": false,
+  "model": "muse-spark-1.3-contributor",
+  "prompt_version": "v1",
+  "user": "Text:\nI think it was 150 grit"
+}

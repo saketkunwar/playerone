@@ -1,0 +1,182 @@
+{
+  "id": "woodworking",
+  "name": "Woodworking",
+  "version": 2,
+  "description": "Sanding grit, finish coats, drying time, and how smooth or dry the piece turns out.",
+  "variables": [
+    {
+      "id": "grit",
+      "label": "Sanding grit",
+      "kind": "parameter",
+      "unit": "grit",
+      "aliases": [
+        "grit",
+        "sandpaper"
+      ],
+      "spoken_change": "Sanding with {value:g} grit."
+    },
+    {
+      "id": "finish_coats",
+      "label": "Finish coats",
+      "kind": "parameter",
+      "unit": "coats",
+      "unit_words": [
+        "coat",
+        "coats"
+      ],
+      "spoken_change": "{value:g} coats of finish."
+    },
+    {
+      "id": "drying_hours",
+      "label": "Drying time",
+      "kind": "parameter",
+      "unit": "h",
+      "unit_words": [
+        "hour",
+        "hours"
+      ],
+      "spoken_change": "Dried for {value:g} hours."
+    },
+    {
+      "id": "smoothness",
+      "label": "Smoothness",
+      "kind": "measurement",
+      "unit": "/10",
+      "aliases": [
+        "smoothness"
+      ],
+      "better": "higher",
+      "spoken": "Smoothness is {value:g} out of ten."
+    },
+    {
+      "id": "moisture_pct",
+      "label": "Moisture",
+      "kind": "measurement",
+      "unit": "%",
+      "unit_words": [
+        "percent"
+      ],
+      "spoken": "Moisture reads {value:g} percent."
+    },
+    {
+      "id": "sanding_minutes",
+      "label": "Sanding time",
+      "kind": "measurement",
+      "unit": "min",
+      "unit_words": [
+        "minute",
+        "minutes"
+      ],
+      "better": "lower",
+      "spoken": "Sanding took {value:g} minutes."
+    }
+  ],
+  "change_rules": [
+    {
+      "id": "grit_from",
+      "variable": "grit",
+      "entity": "sanding",
+      "pattern": "(?:sand(?:ed|ing)|switch(?:ed|ing)|chang(?:ed|ing)|went|moved)\\s+(?:\\w+\\s+)?from\\s+<<old>>\\s*(?:grit\\s+)?to\\s+<<new>>\\s*grit"
+    },
+    {
+      "id": "grit_to",
+      "variable": "grit",
+      "entity": "sanding",
+      "pattern": "(?:sand(?:ed|ing)|switch(?:ed|ing)|chang(?:ed|ing)|went|moved)\\s+(?:\\w+\\s+)?(?:\\w+\\s+)?(?:with|to)\\s+(?:about\\s+)?<<new>>\\s*grit"
+    },
+    {
+      "id": "coats",
+      "variable": "finish_coats",
+      "entity": "finish",
+      "pattern": "(?:appl(?:ied|ying)|add(?:ed|ing)|did|put on)\\s+<<new>>\\s*coats?"
+    },
+    {
+      "id": "drying",
+      "variable": "drying_hours",
+      "entity": "drying",
+      "pattern": "(?:let it dry|dried|drying|waited)\\s+(?:for\\s+)?<<new>>\\s*hours?"
+    },
+    {
+      "id": "other_change",
+      "predicate_template": "{component}_changed",
+      "normalize_entity": false,
+      "pattern": "(?:chang(?:ed|ing)|swap(?:ped|ping)|switch(?:ed|ing)|replac(?:ed|ing))\\s+(?:the\\s+)?(?P<component>[A-Za-z]\\w*)",
+      "exclude_words": [
+        "to",
+        "the",
+        "a",
+        "an",
+        "my",
+        "it",
+        "some",
+        "something",
+        "back",
+        "up",
+        "down",
+        "from",
+        "with",
+        "grit"
+      ]
+    }
+  ],
+  "measurement_rules": [
+    {
+      "id": "smooth",
+      "variable": "smoothness",
+      "pattern": "smooth(?:ness)?\\s*(?:score\\s*)?<<filler>><<value>>"
+    },
+    {
+      "id": "moisture",
+      "variable": "moisture_pct",
+      "pattern": "moisture\\s*<<filler>><<value>>"
+    },
+    {
+      "id": "minutes",
+      "variable": "sanding_minutes",
+      "pattern": "(?:took|sanded for)\\s+<<value>>\\s*min(?:ute)?s?"
+    }
+  ],
+  "fit_rules": [
+    {
+      "id": "finer_grit_is_smoother",
+      "when": {
+        "variable": "grit",
+        "direction": "increase"
+      },
+      "expect": {
+        "variable": "smoothness",
+        "direction": "increase"
+      },
+      "message": "{entity} went from {when_old:g} to {when_new:g} grit but smoothness fell from {expect_old:g} to {expect_new:g}. Check the surface."
+    }
+  ],
+  "ambiguity_phrases": [
+    "\\bfeels?\\s+(?:a lot\\s+|much\\s+)?smoother\\b(?!\\s+than)",
+    "\\bnicer\\b(?!\\s+than)"
+  ],
+  "speech_fixes": [
+    {
+      "from": "grid",
+      "to": "grit"
+    }
+  ],
+  "glossary": [
+    {
+      "key": "run",
+      "definition": "One work session on the piece, with what you changed and what you measured"
+    },
+    {
+      "key": "grit",
+      "definition": "The number on sandpaper. A higher number is finer paper"
+    },
+    {
+      "key": "coat",
+      "definition": "One layer of finish, such as varnish or oil"
+    }
+  ],
+  "metric": "smoothness",
+  "number_units": [
+    "grit"
+  ],
+  "open_fields": true
+}

@@ -1,0 +1,42 @@
+# Environments and tool caches
+.venv/
+.android-home/
+.gradle-home/
+.mypy_cache/
+.pytest_cache/
+.hypothesis/
+__pycache__/
+*.pyc
+
+# Android build output
+android/.gradle/
+android/app/build/
+android/build.log
+android/local.properties
+*.apk
+*.jks
+*.keystore
+
+# Local databases and backups (they hold narrations)
+data/
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+
+# Secrets: names of variables only, never values
+.env
+*.env
+secrets/
+node_modules/
+
+# Local source backup
+*.tar.gz
+
+# The recorded demos are part of the repository (made by: app.py demo <id> --record)
+!notebook/demos/recorded/
+!notebook/demos/recorded/*.sqlite3
+
+# The exported site is rebuilt by: app.py export-site
+site/dist/
+site/capme/node_modules/
+site/capme/build/

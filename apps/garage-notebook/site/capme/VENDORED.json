@@ -1,0 +1,25 @@
+{
+  "source_repo": "/home/mutagen/playerone",
+  "source_commit": "0d634a02dbf8c1d6252be4fcb3db1262804fed7e",
+  "files": {
+    "src/audit/AuditPage.tsx": {
+      "from": "src/desktop/src/audit/AuditPage.tsx",
+      "sha256": "47294859b08e747ca2dfe8c25bff914b462dc95c4f90844c3c211377fc653f40"
+    },
+    "src/audit/api.ts": {
+      "from": "src/desktop/src/audit/api.ts",
+      "sha256": "e9ed1828fbb7dc463981cdc0edc934a3e65a72d9b029c39f23a7900df4ad9b69"
+    },
+    "src/audit/target.ts": {
+      "from": "src/desktop/src/audit/target.ts",
+      "sha256": "aca1f4ab1b30ed58bd6c65e5844d24b6d1b4708a7e50053d48f49f0b0d72596c"
+    }
+  },
+  "excerpts": {
+    "src/views/ref.ts": {
+      "from": "src/desktop/src/views/ref.ts",
+      "what": "the RefTarget type only",
+      "sha256": "19a2924f398291f0f57b160a29c23ca6ef208e6e8730103ae446995e3fc2b50e"
+    }
+  }
+}

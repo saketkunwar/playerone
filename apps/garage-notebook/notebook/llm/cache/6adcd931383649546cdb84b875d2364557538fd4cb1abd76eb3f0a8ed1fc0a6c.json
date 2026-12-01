@@ -1,0 +1,10 @@
+{
+  "text": "{\"items\": [{\"kind\": \"change\", \"variable\": \"grit\", \"new\": 220, \"old\": 120, \"quote\": \"two hundred and twenty grit\"}]}",
+  "input_tokens": 719,
+  "output_tokens": 2710,
+  "latency_s": 16.45316633800394,
+  "cached": false,
+  "model": "muse-spark-1.3-contributor",
+  "prompt_version": "v1",
+  "user": "Text:\nWent up from a hundred and twenty grit to two hundred and twenty grit."
+}

@@ -1,0 +1,10 @@
+{
+  "text": "{\"items\": [{\"kind\": \"measurement\", \"variable\": \"smoothness\", \"new\": 8, \"quote\": \"smoothness is actually 8\"}]}",
+  "input_tokens": 75,
+  "output_tokens": 1162,
+  "latency_s": 5.7605797379947035,
+  "cached": false,
+  "model": "muse-spark-1.3-contributor",
+  "prompt_version": "v1",
+  "user": "Text:\nsmoothness is actually 8"
+}
