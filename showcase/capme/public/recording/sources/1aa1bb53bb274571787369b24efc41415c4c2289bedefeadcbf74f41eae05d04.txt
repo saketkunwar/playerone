@@ -1,0 +1,25 @@
+## Garage Lab Notebook - Spec Summary
+
+### requirements.md
+Voice-first lab notebook for hands-free experiment recording. Narrations become structured entries with change/measurement/time/previous-run-link. Mobile: short spoken confirmation. Desktop: run timeline with diffs. Checker flags contradictions deterministically (measurement doesn't fit change, two changes in one run, ambiguous comparison). Voice query "which change caused improvement?" returns cited run numbers and span IDs.
+
+### design.md
+CSP mapping:
+- **ProvenanceSpan**: entity_key (e.g. "run:7:R1"), claim_predicate ("resistance_ohms"), value, valid_from/to, recorded_at
+- **AuditClaim**: statement, derivation (DIRECT_EXTRACTION/MULTI_HOP_INFERENCE/CONFLICT_DETECTED), cited_span_ids, confidence
+- **VisualTopology**: TopologyKind.TEMPORAL_TIMELINE, EdgeKind.PRECEDES, NodeStatus.CONFLICT
+- **ComparativeMatrix**: runs as entities, parameters as attributes, side-by-side diff
+- **SpokenProjection**: bluf_headline, voice_options_prompt, grammar_triggers
+- **EpistemicSummary**: earcon_cue (CHIME_VERIFIED/ALERT_CONFLICT/PROMPT_HITL), dominant_derivation, has_unresolved_conflict
+
+Three deterministic checkers:
+- (a) measurement doesn't fit claimed change
+- (b) two changes made in one run
+- (c) ambiguous comparison phrase
+
+### tasks.md
+Phase 1: Parse narration → ProvenanceSpan, three checkers, causal tracer
+Phase 2: Build CSP, run validator
+Phase 3: Unit tests for parse, checkers, tracer
+Phase 4: Seed 9 runs (normal, conflict, ambiguous) in data/
+Phase 5: mypy, pytest, report results

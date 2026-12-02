@@ -1,138 +1,100 @@
 # Garage Lab Notebook
 
-> In the CAPME repository this lives at `apps/garage-notebook/`. For a three-minute tour, read [JUDGES.md](JUDGES.md).
+A voice-first lab notebook for the workshop, built on the CAPME engine (this repository's `src/capme`).
 
-A voice-first lab notebook for experiments, built on the CAPME engine. You narrate a run ("Run 2: Swapped the 10k resistor for 4.7k, output voltage now reads 5.2."). The notebook records what changed and what was measured, flags contradictions, and answers "which change caused the improvement?" with run numbers and span ids.
+You talk to your phone while you work: "Run 2: swapped the 10k resistor for 4.7k, output now reads 5.2 volts."
+The notebook keeps your exact words, records what changed and what was measured, flags contradictions between runs,
+answers your questions, and answers "which change caused the improvement?" with run numbers and the words it rests on.
 
-It works for any kind of project, not only electronics. A **profile** holds the vocabulary and rules of one domain. Electronics, woodworking, joinery and a generic fallback ship with it, and you can define your own without writing code.
+**A model may propose. Deterministic code decides what is stored.** Every stored value cites the words you said,
+and every number is read again from those words by code. Model answers are labelled ("general advice, not from your
+notebook") and are never stored as facts. Everything that is stored goes into a hash-chained event log that you can verify.
 
-The point of the project is to show the engine working: spans carry exact evidence, the engine's Allen and Belnap logic finds contradictions, and its earcon rule picks the sound. See [docs/engine-usage.md](docs/engine-usage.md) for what is used and what is not.
+- New here? Read [INSTALL.md](INSTALL.md), then [USAGE.md](USAGE.md).
+- Judging the demo? [JUDGES.md](JUDGES.md) is a three-minute tour that needs no phone.
+- Working on the code (person or AI assistant)? Read [AGENTS.md](AGENTS.md) and [WORKING_HERE.md](WORKING_HERE.md).
+
+## What it does
+
+- **Projects and runs.** Each thing you build is a project with its own numbered runs, checked only against each other.
+- **Any domain.** A *profile* holds the vocabulary and rules of one domain, as data. Electronics, woodworking, joinery
+  and a generic fallback ship with it. You can write your own without code ([docs/profiles.md](docs/profiles.md)).
+- **Nothing is lost.** Anything that is not a change or a measurement is kept as a note (goal, question, problem,
+  to do, idea), so a project can start with "I want to make a hammer".
+- **Checks on every run.** Two changes in one run (the cause cannot be isolated). An ambiguous comparison ("it's better
+  now": the app asks "better than which run?"). A measurement that does not fit the change. A contradiction between
+  runs, found by the engine's Allen and Belnap logic.
+- **Questions and answers.** "What grit did I use last time?" gets an answer that cites your stored words.
+  "Which wood should I use?" gets labelled general advice.
+- **Units.** Measurements keep the unit you said, with a metric figure shown beside it ("6 in, 15.2 cm").
+- **Short to the ear.** Spoken replies are summaries of at most 32 words. They end on whole sentences and every number
+  in them is checked against the full reply. "Read it" speaks the full text.
+- **Optional model fallback**, off by default. It reads the sentences the rules missed, repairs misheard words
+  ("hamel" read as "hammer"), and answers questions. Each item passes a gate before it is kept ([docs/llm.md](docs/llm.md)).
+- **Auditable.** `/admin` shows every run, span, engine verdict, refused narration and model call. `ledger verify`
+  checks the event log.
 
 ## Parts
 
-| Part | Where | What it does |
-|---|---|---|
-| Domain core | `notebook/` | parse, checkers, causal tracer, CSP builder, engine reasoning |
-| Profiles | `notebook/profiles/` | the vocabulary and rules of each domain, as data |
-| HTTP API | `notebook/server.py`, `service.py`, `storage.py` | stores runs in SQLite, serves the Android app |
-| Audit web UI | `notebook/web/` | `/admin`: every run, span, engine verdict, refused narration and event |
-| Event log | `notebook/eventlog.py` | tamper-evident hash chain of everything stored |
-| Android app | `android/` | phone screen (voice in and out) and landscape timeline and diff |
-| Command line | `app.py` | same service functions, plus profile and log tools |
-| LLM fallback | `notebook/llm/` | an optional model proposes what the rules missed; deterministic code decides what is kept ([docs/llm.md](docs/llm.md)) |
-| Evaluation | `notebook/eval/`, `app.py eval` | scores the parser against hand-written answer keys ([docs/llm-eval.md](docs/llm-eval.md)) |
-| Recorded demos and site | `notebook/record.py`, `export_site.py`, `site/` | two recorded demos, a static replay site and a CAPME audit demo ([docs/demo-site.md](docs/demo-site.md)) |
-| Docs | `docs/` | engine usage, adding a domain, the audit UI, the model fallback, the demo site, schema gaps |
-| Specs | `.kiro/specs/garage-notebook*/` | requirements, design and task status |
-
-## Run the server
-
-```bash
-NOTEBOOK_ADMIN_TOKEN=<at least 16 characters> PYTHONPATH=. .venv/bin/python app.py serve 127.0.0.1 8000
-```
-
-Runs go to `data/notebook.sqlite3`. Set `NOTEBOOK_DB_PATH` to use another file, and `NOTEBOOK_PROFILES_DIR` for your own profiles (default `data/profiles/`).
-
-- The JSON API has **no login**. Keep it on a trusted network (a tailnet, a home LAN) and never on the public internet. For a phone, start it on your computer's LAN or Tailscale address.
-- The audit pages and profile changes need the **admin token**, set with the environment variable `NOTEBOOK_ADMIN_TOKEN`. It is never written to a file. Without it those features are off and say so.
-
-Load the demo runs: `curl -X POST "localhost:8000/demo/seed?profile=electronics"` (also `woodworking`, `generic`).
-
-| Endpoint | Purpose |
+| Part | Where |
 |---|---|
-| `POST /narrations` | add a run (`text`, `request_id`, `captured_at`, optional `profile`) |
-| `POST /narrations/{run}/clarify` | answer "better than which run?" |
-| `GET /runs`, `GET /runs/{run}` | timeline (with an engine view document) and one run |
-| `GET /diff?a=2&b=3` | side-by-side values, a comparative matrix and a view document |
-| `GET /causal` | which change caused the improvement |
-| `GET /profiles`, `GET /profiles/{id}` | the domains the notebook understands |
-| `PUT /profiles/{id}`, `POST /profiles/test` | save or try a domain (admin token) |
-| `GET /ledger/verify` | check the event log |
-| `POST /demo/seed` | load a profile's demo runs |
-| `/admin/...` | the audit web UI (admin token) |
+| Server and HTTP API (FastAPI, SQLite) | `notebook/server.py`, `service.py`, `storage.py`, `app.py` |
+| Parser, notes, questions, units, speech | `notebook/parse.py`, `notes.py`, `intent.py`, `units.py`, `spoken.py`, `repair.py` |
+| Model fallback and its gate | `notebook/llm/` (`verify.py` is the gate), `notebook/answer.py` |
+| Engine reasoning and CSP | `notebook/reasoning.py`, `csp_builder.py`, `csp_validator.py` |
+| Event log (hash chain) | `notebook/eventlog.py` |
+| Profiles | `notebook/profiles/`, yours in `data/profiles/` |
+| Audit dashboard | `notebook/web/` (served at `/admin`) |
+| Android app (0.4.0, no third-party libraries) | `android/` |
+| Recorded demos and the replay site | `notebook/demos/`, `notebook/record.py`, `export_site.py`, `showcase/garage/` (repository root) |
+| Evaluation sets | `notebook/eval/` |
+| Docs and specs | `docs/`, `specs/garage-notebook-agent/` |
 
-Every endpoint that reads or writes runs takes an optional `profile` (default `electronics`). Run numbers count separately for each profile. Interactive API docs are at `/docs`.
+## Quick start
 
-## Projects and questions
-
-Each thing you build is a **project** with its own runs, numbered from 1 and checked only against themselves. Pick or start
-one in the app. You can also ask questions ("which wood should I use", "what grit did I use last time"): notebook answers
-cite your stored words, general advice is labelled as such. With `NOTEBOOK_LLM=on` the model also reads sentences the rules
-miss. See [docs/projects.md](docs/projects.md) and [docs/llm.md](docs/llm.md).
-
-## Domains
+From the repository root, once (details in [INSTALL.md](INSTALL.md)):
 
 ```bash
-python app.py profile list
-python app.py profile new baking
-python app.py profile test baking "set the setting to 180, result is 5"
+python3.12 -m venv .venv && .venv/bin/pip install -e "src[dev]"
 ```
 
-See [docs/profiles.md](docs/profiles.md) to define your own domain, with or without a browser.
-
-Anything you say that is not a change or a measurement is kept as a note (goal, question, problem,
-to do, idea, or plain note), so a project can start with "I want to make an Indian club". See
-"Notes" in [docs/profiles.md](docs/profiles.md).
-
-## The model fallback (optional, off by default)
-
-With `NOTEBOOK_LLM=on` (or `--llm` on the command line) a model, Muse through the engine's provider, is asked about text the rules did not understand. It only proposes. An item is stored only if its quote is in your narration, its value is read again from the quote, and the profile allows it. With the model off, or unreachable, the notebook behaves exactly as before. See [docs/llm.md](docs/llm.md) and the measured results in [docs/llm-eval.md](docs/llm-eval.md).
+Then, from this folder:
 
 ```bash
-python app.py eval                       # the rules alone, scored against the answer keys
-python app.py eval --llm                 # adds the model and the gates (needs a Muse key, or NOTEBOOK_LLM_REPLAY=1)
-python app.py profile draft joinery joinery_grain "I also want to record the grain of the wood" --llm
+cd apps/garage-notebook
+PYTHONPATH=. ../../.venv/bin/python app.py demo                 # run the electronics demo and check it
+NOTEBOOK_ADMIN_TOKEN=<16 or more characters> PYTHONPATH=. ../../.venv/bin/python app.py serve 127.0.0.1 8000
+curl -X POST "localhost:8000/demo/seed?profile=woodworking"     # load demo runs
 ```
 
-## Audit and investigate
+Open `http://127.0.0.1:8000/admin` and log in with your token. Interactive API docs are at `/docs`.
 
-Open `/admin` in a browser and log in with the admin token. See [docs/audit-ui.md](docs/audit-ui.md). From the command line:
+## Safety
 
-```bash
-python app.py ledger verify            # is the event log intact, does every run match it
-```
+- The JSON API has **no login**. Run it on localhost or a trusted network (a home LAN, a tailnet), never on the public internet.
+  `serve` prints a warning when you bind to any other address.
+- The admin token and the model key are read from the environment and are never written to a file, log, page or cache.
+- `data/` holds your narrations and is not committed. Neither is the Android debug key in `.android-home/`.
 
-## Build the Android app
+## What is not built yet
 
-Needs JDK 17, the Android SDK (platform 34) and Gradle 8.2:
+From [specs/garage-notebook-agent/tasks.md](specs/garage-notebook-agent/tasks.md):
 
-```bash
-cd android
-JAVA_HOME=<jdk17> ANDROID_HOME=<sdk> gradle --offline :app:assembleDebug
-```
+- Opinions as proposals you can accept, skip or decline, and an autonomy setting.
+- A plausibility challenge when you only *state* a wild value ("100 feet" for a hammer). Today it is challenged only when you ask about it.
+- A single model call per turn. A turn that needs two calls takes 20 to 30 seconds; the target is 10.
+- The blueprint, step-by-step guide and plan views.
 
-The APK is `android/app/build/outputs/apk/debug/app-debug.apk`. In the app, set the server address (an emulator reaches your computer at `http://10.0.2.2:8000`) and choose the kind of project. The timeline screen has a Back button.
+Not yet measured: the Android reply cards, listening state and "Read it" button on a real phone; how often the
+model proposes a correct speech repair; the cost per turn.
 
-## Command line
+## Docs
 
-```bash
-python app.py demo [--profile woodworking]      # runs the demo and checks it against what it must produce
-python app.py process "Run 10: Changed R1 to 3300 ohms, voltage reads 5.4V" [--profile generic]
-python app.py batch notebook/demo_narrations.txt
-python app.py causal notebook/demo_narrations.txt
-python app.py demo joinery-mallet [--llm]       # the 24-run mallet demo, checked against its hand-written answer key
-python app.py demo joinery-gada [--llm]         # the 20-run gada demo
-python app.py demo joinery-mallet --record --llm  # record it into notebook/demos/recorded/
-python app.py export-site [--build]             # the static replay site into site/dist (see docs/demo-site.md)
-```
-
-Run from the project folder. Nothing is stored except by `serve`.
-
-## Checks
-
-```bash
-.venv/bin/pytest -q tests --ignore=tests/test_site_playwright.py
-.venv/bin/pytest -q tests/test_site_playwright.py   # starts Chromium; run it on its own
-.venv/bin/mypy notebook app.py            # strict, set in mypy.ini
-node --test tests/js/*.test.mjs
-python app.py demo --profile electronics   # and woodworking, generic
-```
-
-## What is checked on every run
-
-1. **Two changes in one run**: the cause cannot be isolated.
-2. **An ambiguous comparison** such as "it's better now": the app asks "better than which run?" and does not guess.
-3. **A measurement that does not fit the change**, using the profile's fit rules against the previous run.
-4. **A contradiction between runs**, found by the engine: a run says a part was at one value, but an earlier run left it at another.
-
-Every CSP passes the engine's validator before it is stored, and each span carries the exact words it rests on.
+| Doc | About |
+|---|---|
+| [docs/projects.md](docs/projects.md) | projects, notes, questions |
+| [docs/profiles.md](docs/profiles.md) | define your own domain |
+| [docs/llm.md](docs/llm.md), [docs/llm-eval.md](docs/llm-eval.md) | the model fallback and its measured results |
+| [docs/audit-ui.md](docs/audit-ui.md) | the `/admin` dashboard |
+| [docs/demo-site.md](docs/demo-site.md) | the recorded demos and replay site |
+| [docs/engine-usage.md](docs/engine-usage.md), [docs/schema-gap.md](docs/schema-gap.md) | what the notebook uses of CAPME, and what it lacks |

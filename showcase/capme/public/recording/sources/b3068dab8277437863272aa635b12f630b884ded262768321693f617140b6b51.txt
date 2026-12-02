@@ -1,0 +1,13 @@
+Your message cut off after "I am using tailscale, I". Here is what Tailscale changes, and I'll adjust once I know the rest.
+
+- **Server:** start it on this computer's Tailscale address instead of `127.0.0.1`. Find the address with `tailscale ip -4`; it starts with `100.`. Then run `PYTHONPATH=. .venv/bin/python app.py serve 100.x.y.z 8000`, using your own address.
+- **Phone:** it must be signed in to the same tailnet. In the app's server field, enter `http://100.x.y.z:8000`, or the machine's Tailscale name, such as `http://my-pc:8000`. The USB `adb reverse` forward isn't needed then.
+- **Security:** binding to the Tailscale address keeps the server off your normal Wi-Fi and the public internet, so only devices on your tailnet can reach it. The server still has no login of its own, so anyone on your tailnet can use it. Don't bind it to `0.0.0.0`.
+- **Stop the old server first:** the one I started last turn is still listening on `127.0.0.1:8000`. A new one on the Tailscale address and the same port can start alongside it, but stopping the old one avoids confusion. Use `pkill -f "app.py serve"`.
+
+Tell me what you wanted to add after "I". If you want me to do the steps, say so and I'll do them.
+
+Summary for the catch-up:
+I changed nothing this turn and ran no tests or checks. Your message was cut off, so I only explained how to run the server over Tailscale. I didn't look up this computer's Tailscale address or check that Tailscale is installed.
+
+Still open: the rest of your message, which I need before acting. I haven't sent a narration from the phone, because the phone blocks taps from the computer until "USB debugging (Security settings)" is turned on. Voice input, spoken output, earcons and the timeline screen are untested. The server I started earlier is probably still running on `127.0.0.1:8000`, and I haven't re-checked that. The "Prerequisites (known defects)" section of the app spec's `requirements.md` still lists defects that are now fixed.

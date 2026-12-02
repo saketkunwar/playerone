@@ -1,0 +1,13 @@
+The decisions are in the "Open decisions" section of `/home/mutagen/playerone-sandbox2/.kiro/specs/garage-notebook-app/requirements.md`. `tasks.md` in the same folder repeats them under Phase 0. Here they are:
+
+1. **Android approach (OPEN-1).** The options are an Android client with a Python server, Python running on the phone, or a web page (PWA) first. I proposed the web page as a prototype, then the client-and-server version.
+2. **Offline use (OPEN-2).** Decide whether the phone must work without a network. If it must, the server option gets harder.
+3. **Users and login (OPEN-3).** I proposed a single user with no login. If the server is reachable from a phone over a network, you also need to decide how to protect it.
+4. **Extra files (OPEN-4).** Decide whether to keep `README.md` and `notebook/demo_narrations.txt`. I added both without being asked.
+
+There are two smaller items. I proposed a 1000-character limit on a narration, and that is marked OPEN too. Building the service will probably need a web framework, and I need your approval before I add one.
+
+Summary for the catch-up:
+I changed nothing this turn and ran no tests or checks. I only listed the open decisions from the spec files I wrote last turn and said where to find them.
+
+The four decisions need you: the Android approach, offline use, users and login, and whether to keep the two extra files. The code defects from earlier are still open: Run 4's "Replaced R1 with 1000 ohm resistor" and Run 9's "Swapped R1 back to 4700 ohms" parse as no change, and the tracer lists Run 4 as an improvement. `app.py` skips the validator step and has a bare `except:`, and its `batch` command treats every line of a file as a narration. The "Changed R1 to VALUE" parser pattern has no unit test, and `mypy --strict` has not been run.

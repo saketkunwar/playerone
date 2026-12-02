@@ -48,3 +48,10 @@ Thumbs.db
 
 # Runtime data (SQLite databases, sources)
 data/
+
+# Showcase (static replay site). showcase/dist is rebuilt by scripts/showcase/build_showcase.py.
+showcase/dist/
+showcase/capme/node_modules
+showcase/capme/.vite-cache/
+showcase/garage/capme/node_modules/
+showcase/garage/capme/build/

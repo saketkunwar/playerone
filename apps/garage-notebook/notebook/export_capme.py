@@ -1,6 +1,6 @@
 """The data behind Demo 3: the mallet recording in the shape the CAPME desktop audit page reads.
 
-The CAPME audit page (vendored in ``site/capme/src/audit``) reads a session from a REST API: an index of
+The CAPME audit page (vendored in ``showcase/garage/capme/src/audit`` at the repository root) reads a session from a REST API: an index of
 turns and ledger entries, one record per turn, stored CSPs with their spans, the bytes a span rests on,
 and check runs. This module writes the same responses for the recorded mallet session as one JSON file,
 which the demo's page serves to the vendored code in place of a backend.
@@ -29,7 +29,7 @@ from .storage import StoredDraft, StoredRun
 
 FIXTURE_FORMAT = "capme-audit-fixture-1"
 SESSION_ID = "joinery-mallet"
-FIXTURE_PATH = Path(__file__).resolve().parent.parent / "site" / "capme" / "public" / "data" / "fixture.json"
+FIXTURE_PATH = Path(__file__).resolve().parents[3] / "showcase" / "garage" / "capme" / "public" / "data" / "fixture.json"
 
 
 def _epoch(moment: str) -> float:

@@ -1,0 +1,85 @@
+I'll build the domain core for Phase 1. Let me start by examining the engine's models and creating the notebook package structure.
+
+Let me check the checker, conflicts, and callsites modules to understand the pattern:
+
+Now let me check the allen.py for interval operations and look at an example of how CSPs are built:
+
+Now let me create the notebook package structure with the domain core. I'll start by creating the parser, extractors, and checkers:
+
+Now let me create the CSP builder that ties everything together:
+
+Now let me create the CSP validator wrapper:
+
+Now let me create the JEV classifier callsites for the notebook:
+
+Now let me create a demo script and seed data generator:
+
+Now let me create the test files:
+
+Now let me run the tests to check if the code works:
+
+I need to fix the checker.py file - the `from __future__` import should be at the top:
+
+The file has duplicate imports. Let me rewrite it correctly:
+
+Now let me test the import again:
+
+The venv doesn't have pip. Let me use uv to install packages:
+
+The errors are mostly about missing imports and type annotations. Let me fix the type issues:
+
+Now let me create a requirements file and run the demo:
+
+Now let me run the demo to test the implementation:
+
+The demo runs! But there are two issues:
+1. Run 7 (two changes) doesn't trigger a conflict
+2. The causal tracer doesn't find improvements
+
+Let me fix the issue with the two-changes detection and improve the demo:
+
+The issue is that the parser isn't detecting "changed capacitor C1" as a second change. Let me enhance the parser to detect more change patterns:
+
+Now let me run the demo again:
+
+The new pattern is causing an error. Let me fix the parser to handle all cases correctly:
+
+The issue is the generic pattern `changed\s+(\w+)\s+(\w+)` is matching "Changed capacitor C1" with only 2 groups, but we're trying to access 5 groups. Let me fix the parser logic:
+
+Run 7 is still not detecting the conflict. The issue is that "changed capacitor C1" is not being parsed as a second change because it doesn't match the resistance pattern. Let me check the checker logic and fix the parser to better detect the second change:
+
+The parser isn't matching anything. Let me debug this:
+
+The pattern expects "the" before the value. Let me fix the patterns:
+
+Now it matches "Swapped R1 for 3300". But it also needs to match "changed capacitor C1". The issue is that "changed capacitor C1" matches the last pattern, but "changed" also appears in "Swapped R1 for 3300" (not matching that pattern). Let me test the full parser:
+
+The issue is that the patterns are being checked but not matching correctly. Let me add debug output:
+
+I see the issue - the pattern with 3 groups is being checked for 4 groups. The "Swapped R1 for 3300" pattern has only 3 groups but we're checking for 4. Let me fix this:
+
+Now it detects one change. The issue is that "changed capacitor C1" isn't being parsed. Let me add handling for the generic component change pattern:
+
+Now it detects 2 changes. Let me run the full demo:
+
+The error is because the checker is trying to convert None to float. Let me fix the checker to handle None values:
+
+The issue is that the checker is looking at spans but the span.value is None for the capacitor change. Let me fix the logic to properly detect multiple changes:
+
+The error is still happening. Let me find where the None conversion error is:
+
+The issue is in `_build_comparative_matrix` where `span.value` is the string "None" not the Python None value. Let me fix the csp_builder:
+
+Good progress! Now run 7 and run 8 are working correctly:
+- Run 8 correctly detects the ambiguous comparison and sets the earcon to ALERT_CONFLICT
+- Run 7 should also detect the multiple changes (R1 and C1), but the earcon is CHIME_VERIFIED
+
+Let me check if the checker is detecting the multiple changes properly:
+
+The spans are correct (R1 and C1) but the checker isn't detecting the conflict. The issue is that `capacitor_value` is not in the list of known predicates. Let me fix the checker to also detect generic component changes:
+
+Still no conflicts. Let me add more debug output to the checker:
+
+Good - the grouping is correct. The issue is that C1's predicate is `capacitor_value`, not matching the expected pattern. Let me check the checker code more carefully:
+
+The logic looks correct. Let me test it step by step:

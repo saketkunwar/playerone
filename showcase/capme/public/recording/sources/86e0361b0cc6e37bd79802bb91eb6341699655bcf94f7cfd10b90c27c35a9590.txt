@@ -1,0 +1,21 @@
+I'll start by building the spec for the Garage Lab Notebook. Let me first read the engine reference code to understand the available types and APIs.
+
+Let me continue reading more engine files to understand the full API:
+
+Let me read a few more files to understand the full picture:
+
+Now I have a good understanding of the engine. Let me read a couple more files to understand the L4 store and the views/report module:
+
+Now I have a comprehensive understanding. Let me check the engine's pyproject.toml to understand dependencies:
+
+Now let me create the spec directory and write the spec files:
+
+Now let me verify the spec and check if there are any schema gaps by reading the engine more carefully:
+
+Now I have a complete understanding. Let me create the notebook package structure and begin implementation. First, let me set up the venv:
+
+Let me try with apt:
+
+Let me check what Python versions are available:
+
+Let me try using the miniconda python instead:

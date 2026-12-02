@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try to cheat the notebook · Garage Lab Notebook</title>
+<link rel="stylesheet" href="site.css">
+<script type="module" src="cheat.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="../">CAPME</a>
+    <nav><a href="./">Garage Lab Notebook</a><a href="hammer/stage.html">The replay</a><a href="../capme/">The CAPME tour</a></nav>
+  </header>
+  <section class="hero">
+    <p class="kicker">Live, in your browser</p>
+    <h1>Try to cheat the notebook. <span>Change any stored word.</span></h1>
+    <p>These are the eight runs stored in the recorded hammer session, word for word. Each was logged in a hash chain when it was kept.
+      Edit any of them, for example make "100 inch" a more sensible "10 inch", and the check below runs again: the same check as the notebook's
+      own <code>verify</code>, ported to JavaScript and run on this page.</p>
+  </section>
+  <section class="cheat">
+    <div class="runs" id="runs"><p class="muted">Loading the recorded runs…</p></div>
+    <aside class="verdict" id="verdict">
+      <h2>Checking…</h2>
+    </aside>
+  </section>
+  <footer class="foot">The data is the hammer recording's events and runs tables, exported when this site was built. Nothing is sent anywhere.</footer>
+</div>
+</body>
+</html>

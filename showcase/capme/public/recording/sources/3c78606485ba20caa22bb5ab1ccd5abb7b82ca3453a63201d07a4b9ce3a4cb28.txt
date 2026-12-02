@@ -1,0 +1,18 @@
+From `/home/mutagen/playerone-sandbox2`, run:
+
+```bash
+PYTHONPATH=. .venv/bin/python app.py serve 127.0.0.1 8000
+```
+
+Leave that terminal open. Press Ctrl+C to stop it.
+
+- **It's already running:** I started one in the background last turn. If you start a second one, it will fail with "address already in use". Stop the first with `pkill -f "app.py serve"`, or use another port such as 8001.
+- **Where runs are stored:** `data/notebook.sqlite3`. Set `NOTEBOOK_DB_PATH` to use a different file.
+- **Check it works:** `curl localhost:8000/runs` should return `{"user_id":"default","runs":[]}` on a fresh database. `curl -X POST localhost:8000/demo/seed` loads the nine demo runs.
+- **Phone over USB:** run `adb reverse tcp:8000 tcp:8000` once per USB connection. The app can then use `http://127.0.0.1:8000`.
+- **Phone over Wi-Fi:** start the server with your computer's LAN address as the host, and type that address into the app. There is no login, so use only a network you trust.
+
+Summary for the catch-up:
+I changed nothing this turn and ran no tests or checks. I only answered how to start the backend server, using the command in `README.md`.
+
+The server I started last turn is probably still running in the background. I haven't re-checked that this turn. Still not done: I haven't sent a narration from the phone, because the phone blocks taps from the computer until "USB debugging (Security settings)" is turned on. Voice input, spoken output, earcons and the timeline screen are untested. The "Prerequisites (known defects)" section of the app spec's `requirements.md` still lists defects that are now fixed.

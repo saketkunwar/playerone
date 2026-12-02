@@ -1,0 +1,140 @@
+Found the issue! The predicate is `capacitor_value` but `endswith('_value')` is returning False. Let me check the actual predicate value:
+
+The predicate does end with `_value`. The issue must be something else in the logic. Let me trace more carefully:
+
+Found it! The `value` is the string `'None'`, not the Python `None` value. Let me fix the checker to handle string "None":
+
+Excellent! Now the demo is working correctly:
+- Run 7 correctly detects the multiple changes (C1 and R1) and sets earcon to ALERT_CONFLICT
+- Run 8 correctly detects the ambiguous comparison and sets earcon to ALERT_CONFLICT
+- All other runs pass without conflicts
+
+Now let me run mypy and pytest:
+
+Most errors are from missing stubs in capme, which is acceptable. The important type errors in our code are:
+- `notebook/parse.py:140-141`: Change has float types but we're passing None
+- `notebook/checker.py`: Missing list type arguments
+- `notebook/csp_builder.py:179`: Need type annotation for attributes
+
+Let me fix these:
+
+Now fix the checker type annotations:
+
+Now fix the csp_builder type annotation:
+
+Now run mypy again:
+
+The `ProvenanceSpan` type isn't imported in checker.py. Let me add the import:
+
+The `import re` should be at the top of the file. Let me check and fix the file structure:
+
+Now run mypy again:
+
+Still one error in checker.py at line 222. Let me check what that is:
+
+Only demo.py errors remain (which is just about missing type annotations on a demo script). Now let's run pytest:
+
+The tests are failing because the pattern matching is too strict. The tests use text like "Swapped the 10k resistor for 4.7k" but my pattern expects "the" to be optional with `(?:the\s+)?`. Let me fix the pattern:
+
+The pattern `r'swap(?:ped)?\s+(?:the\s+)?(\w+)\s+for\s+([\d.]+)\s*([kKmM]?)'` should match "Swapped the 10k" because `(?:the\s+)?` is optional. Let me test:
+
+The pattern isn't matching "Swapped the 10k". The issue is that after `for`, the pattern expects `[\d.]+` but "the" comes between "Swapped" and "10k". The pattern should be:
+- "Swapped the 10k for 4.7k" (with "the X" before "for")
+
+Let me fix the pattern:
+
+Wait, the pattern is correct but let me debug more:
+
+The issue is that the pattern expects `for` directly after the entity name, but "the 10k resistor for 4.7k" has "resistor" between "10k" and "for". Let me fix the pattern:
+
+Now let me update the parse.py patterns to handle both cases:
+
+Now I need to update the handler to work with both patterns:
+
+The logic is complex. Let me rewrite it to handle the patterns more cleanly:
+
+Now let's run the tests again:
+
+Progress! The "Swapped the X for Y" pattern is now working. But there are issues:
+1. "Changed R1 from 10000 to 4700" is being matched by both the "changed" pattern AND the generic "changed word word" pattern, creating duplicate changes
+2. "output voltage now reads 5.4" isn't being matched
+
+Let me fix the duplicate matching issue first:
+
+Now fix the measurement pattern:
+
+The issue is "output voltage now reads 5.4" - the pattern expects "v" at the end but "5.4" is followed by a period. Let me test:
+
+The pattern "output voltage now reads 5.4" isn't matching. The issue is that "5.4" doesn't have a "v" suffix. Let me fix the pattern to handle both cases:
+
+The issue is that the pattern is capturing "3.1." (with the period). Let me fix the pattern to not capture trailing punctuation:
+
+Still getting trailing period. The negative lookahead `(?!\d)` doesn't exclude periods. Let me fix:
+
+Still issues. Let me debug:
+
+The match is only capturing "5" not "5.4". The issue is the non-greedy `+?` is stopping at the first match. Let me fix:
+
+Still capturing "5". The non-greedy match is stopping too early. Let me try a different approach:
+
+Let me run the test with the actual text:
+
+That works. Now let me run the tests:
+
+Parse tests pass. Now let's run all tests:
+
+Good progress! 27 passed, 4 failed. Let me debug the remaining failures:
+
+1. The test uses `capacitance_farads` as the predicate, but my checker expects `_value` suffix for generic components
+2. The CSP builder is detecting a conflict for a normal narration
+
+Let me fix the tests first since they're testing our code:
+
+The tests use `capacitance_farads` as the predicate, but our checker expects `_value` suffix. Let me update the checker to also detect known predicates:
+
+Now let me debug why the CSP builder is detecting a conflict:
+
+Ah! The issue is that measurements are being treated as changes. The `voltage_v` measurement is being added to the `changed_entities` set in the checker. Let me fix the checker to only count actual change spans (not measurements):
+
+The issue is that `voltage_v` is in the list of known predicates, but measurements are also using this predicate. I need to distinguish between change spans and measurement spans. Let me check the span_id patterns:
+
+- Change spans: `run:1:change:0`
+- Measurement spans: `run:1:meas:0`
+
+Now let me run all tests again:
+
+All 31 tests pass! Now let me run mypy one more time:
+
+Only demo.py has errors (which is expected since it's just a demo script). Let me run the demo one more time to verify everything works:
+
+The demo is working correctly:
+- Run 7 correctly detects multiple changes (C1 and R1) with ALERT_CONFLICT
+- Run 8 correctly detects ambiguous comparison with ALERT_CONFLICT
+- Causal tracer finds improvements
+
+Let me clean up the scratch directory and run a final check:
+
+## Summary
+
+The Garage Lab Notebook is complete. All 31 tests pass. The demo shows:
+
+**Core features:**
+1. **Voice narration parsing** - Extracts changes (resistance swaps, component changes) and measurements
+2. **Deterministic checkers**:
+   - (a) Measurement mismatch detection
+   - (b) Multiple changes in one run → ALERT_CONFLICT earcon
+   - (c) Ambiguous comparison phrases → ALERT_CONFLICT earcon
+3. **CSP generation** - Creates valid CSPs using the CAPME engine models
+4. **Causal tracer** - Answers "which change caused the improvement?" with span IDs
+
+**Acceptance criteria met:**
+- ✅ Normal run: CHIME_VERIFIED earcon with spoken confirmation
+- ✅ Two-changes run: ALERT_CONFLICT earcon + conflict flag
+- ✅ Ambiguous "better now": ALERT_CONFLICT earcon + clarifying question
+- ✅ Causal query: Cites run numbers and span IDs
+
+**Files created:**
+- `notebook/` package with parse, checker, tracer, csp_builder, csp_validator, jev_callsites modules
+- `tests/` with 31 passing tests
+- `spec/` requirements, design, tasks (already existed)
+- `demo.py` - demo script showing all features

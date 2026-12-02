@@ -1,0 +1,16 @@
+The fix is in and the server is running with it. The cause was in the backend: the parser only understood neatly typed text, not what a speech recognizer writes.
+
+Your server log showed four recordings from the phone, all rejected with "nothing caught". The recognizer writes things like "R 1", "voltage is 5.4 volts", "4.7 kilo ohms", "3,300" and "five point four". The parser expected "R1", "voltage reads 5.4" and "4.7k", so it found nothing. I tried 12 phrasings of that kind. Before the fix, 5 gave a change and a measurement, and none of the 12 gave a measurement together with a change.
+
+**What I changed:**
+- **Speech cleanup:** the text is rewritten before parsing. "R 1" and "resistor one" become R1, "kilo ohms" becomes k, "3,300" becomes 3300, and "five point two" becomes 5.2. Your original words are kept as the stored source.
+- **Voltage phrasing:** it now accepts "voltage is 5.4", "voltage went up to 5.5" and "measured 5.6 volts". A bare "5.6 volts" is used only when no other voltage is found.
+- **Change phrasing:** it now accepts "swapping", "changing" and "replacing", plus "the resistor" for R1.
+- **Better error message:** the phone now shows what the server heard, for example "I did not catch a change or a measurement. I heard: …". If it fails again, you'll see the recognizer's exact words.
+
+Recorded narrations should work now. The Android app itself didn't change, so you don't need a new install.
+
+Summary for the catch-up:
+I rewrote the parser's text handling so speech-recognizer phrasing is understood. I changed `notebook/parse.py` and the rejection message in `notebook/service.py`, and added 14 tests. `pytest` passed 120 tests, `mypy --strict notebook` was clean, and a spoken-style narration through the live server was stored with R1 = 3300 and 5.4 V. I restarted the server on 100.67.231.50:8000 with the new code. In the process I stored a test run in your real database and deleted it. I also killed my own shell twice with a careless `pkill`, with no other harm.
+
+Not done: I haven't recorded by voice on the phone, and I can't see exactly what your recognizer writes. Unusual phrasings, such as "three thousand three hundred ohms", are not handled and will still be rejected, now with the heard text shown. The phone still blocks taps from the computer until "USB debugging (Security settings)" is turned on, so voice input, speech output and earcons remain untested. The server has no login, so anyone on your tailnet can use it. The "Prerequisites (known defects)" section of the app spec's `requirements.md` still lists defects that are now fixed.

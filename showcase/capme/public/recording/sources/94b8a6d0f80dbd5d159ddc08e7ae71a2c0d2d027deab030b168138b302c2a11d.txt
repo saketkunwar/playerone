@@ -1,0 +1,29 @@
+Everything in the spec's phases 1 to 4 is built, but I haven't run the Android app on a phone or emulator. Only the debug build and the server were checked.
+
+**Where it is** (all under `/home/mutagen/playerone-sandbox2`):
+- **Android app:** the source is in `android/` and the built debug APK is `android/app/build/outputs/apk/debug/app-debug.apk` (815 KB). It has a phone screen (record button, spoken headline, earcon, follow-up buttons) and a landscape timeline and diff screen. The client has no notebook logic. All logic stays on the server.
+- **Server (HTTP API):** `notebook/server.py` with `notebook/service.py` and `notebook/storage.py`. Start it with `PYTHONPATH=. .venv/bin/python app.py serve 127.0.0.1 8000`. It stores runs in `data/notebook.sqlite3`.
+- **Command line:** `app.py` now uses the same service functions as the server.
+- **Specs:** the app spec is in `.kiro/specs/garage-notebook-app/`.
+
+**What I fixed along the way:**
+- **Validator:** the old validator wrapper never failed. The engine returns a failure object instead of raising, and the wrapper ignored it. The old "Valid: True" in the demo was meaningless. With the real check, 8 of 9 seeded runs failed.
+- **Headlines and topology:** I lengthened the spoken headlines to the engine's 12-word minimum. I also added the previous-run node to the timeline so its edges point at a real node.
+- **Parsing:** "Replaced R1 with 1000 ohm resistor" and "Swapped R1 back to 4700 ohms" now parse as changes. Span byte ranges now count bytes, not characters.
+- **Tracer:** it now cites the change span of the improving run, and skips runs with no recorded change. It notes when several changes were made in the improving run.
+- **Command line:** `batch` skips lines that aren't narrations, and I removed the bare `except:`.
+
+Summary for the catch-up:
+I built the server, the Android client and the command-line cleanup, plus the core fixes above. `pytest -q tests` passed all 98 tests. The Android debug build succeeded after I cleared build caches left by an interrupted first attempt. I started the server, loaded the nine demo runs, added a tenth by request, and read the runs back over HTTP.
+
+Four things are broken, unverified or unfinished:
+- **mypy:** `mypy --strict notebook` does not pass. It reports 19 errors, mostly the engine package missing type markers. With the engine source on the path it shows 3 real type errors, in `checker.py` and `csp_builder.py`, which I haven't fixed.
+- **Not tested:** I haven't run the Android app on a device or emulator, so voice input, speech output and the earcons are untested. The phase 5 acceptance walkthrough isn't done, and the checkboxes in `tasks.md` and the `README.md` are out of date.
+- **Known parser gaps:**
+  - "voltage: 5.4V" with a colon doesn't parse.
+  - `check_ambiguous_comparison` in `checker.py` and `jev_callsites.py` has a `\tbetter` pattern that is a typo and never matches.
+  - "Swapped R1 for X" still invents an old value of 10000.
+- **Setup and decisions:**
+  - The build caches are in `.gradle-home` and `.android-home` inside the project (about 760 MB). I removed the stale parts of `.gradle-home`, `android/.gradle` and `android/app/build`, and they were regenerated.
+  - The build read the JDK, Android SDK and Gradle from outside the project, and the smoke test wrote a temporary database to `/tmp`.
+  - The server has no login and the app uses plain HTTP, so keep it on a trusted network. The app defaults to `http://10.0.2.2:8000` (the emulator's view of your machine). On a real phone, enter your computer's LAN address in the app's server field, and start the server with that address as the host.

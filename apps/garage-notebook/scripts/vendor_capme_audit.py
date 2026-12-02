@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Copy the CAPME desktop audit page into site/capme/src/audit, unchanged, and record where it came from.
+"""Copy the CAPME desktop audit page into showcase/garage/capme/src/audit (repository root), unchanged, and record where it came from.
 
 Reads the CAPME repository (never writes to it). The three files are copied byte for byte. The one type
-they import from the rest of CAPME (RefTarget) is kept as a small excerpt. `site/capme/VENDORED.json`
+they import from the rest of CAPME (RefTarget) is kept as a small excerpt. `showcase/garage/capme/VENDORED.json`
 holds the source commit and the SHA-256 of every file, so a test can tell if a vendored file was edited.
 """
 
@@ -14,9 +14,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-SOURCE = Path("/home/mutagen/playerone")
+SOURCE = Path(__file__).resolve().parents[3]  # the CAPME repository root
 FILES = ["AuditPage.tsx", "api.ts", "target.ts"]
-DEST = Path(__file__).resolve().parent.parent / "site" / "capme"
+DEST = SOURCE / "showcase" / "garage" / "capme"
 
 
 def sha(path: Path) -> str:

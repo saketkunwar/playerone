@@ -1,0 +1,12 @@
+The server is running and the app is installed on your phone, but I couldn't tap anything on it, so a narration hasn't been sent yet.
+
+- **Server:** it runs on `127.0.0.1:8000` with an empty run list. Its log is `/tmp/notebook-server.log`.
+- **Phone:** the app is installed on your connected Android device (model 24090RA29G) and is open. I set its server address to `http://127.0.0.1:8000`. A USB port forward (`adb reverse`) carries that address to the server, so nothing is exposed on your network.
+- **Blocked:** the phone refuses taps and typing sent from the computer. It needs the "USB debugging (Security settings)" option turned on in Developer options, which is a setting only you should change. Until then you have to tap on the phone yourself.
+
+To try it: on the phone, tap "Timeline and diff", then "Load demo runs". Go back and send a narration such as "Run 10: Changed R1 to 3000 ohms, voltage reads 5.8". The first microphone tap will ask for permission.
+
+Summary for the catch-up:
+I started the server with `app.py serve 127.0.0.1 8000`, and it answered `GET /runs` with an empty list. I installed the debug app on your connected phone over USB and set its server address through the app's saved settings. I opened the app and took screenshots showing the main screen with `http://127.0.0.1:8000` in the server field. I ran no tests this turn, so the last results (106 passed, `mypy --strict` clean) are unchanged.
+
+The phone blocked my attempt to tap and type, so I couldn't send a narration. Voice input, spoken output, earcons and the timeline screen are still untested, and my attempt to pre-grant the microphone permission also failed. The server is running in the background now, so stop it with Ctrl+C or by ending its process when you're done. I didn't confirm that the port forward carries traffic from the phone. No request from the phone has reached the server yet, and my own check from the phone's shell printed nothing. The "Prerequisites (known defects)" section of the app spec's `requirements.md` still lists defects that are now fixed.

@@ -1,0 +1,4 @@
+The turn ended with stop reason END_TURN.
+The work diff is not available.
+The turn used credits unreported, input tokens unreported, output tokens unreported.
+The turn took an unreported number of ms.

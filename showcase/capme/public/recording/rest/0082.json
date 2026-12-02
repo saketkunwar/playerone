@@ -1,0 +1,1 @@
+{"status": 200, "body": {"budgets": [{"key": "kiro_credits_per_day", "label": "Kiro credits per day", "used": 0, "limit": 50.0}, {"key": "muse_tokens_per_day", "label": "Muse tokens per day", "used": 0, "limit": 2000000.0}]}}

@@ -9,7 +9,7 @@ This folder (`apps/garage-notebook/`) is now the home of the project. The old sa
 | Server, parser, audit UI | `notebook/`, `app.py` | yes |
 | Android app (version 0.4.0) | `android/` | yes (build output is not) |
 | Recorded demos and the hammer session | `notebook/demos/recorded/` | yes |
-| Replay site source | `site/` (`site/dist/` is rebuilt) | source yes, `dist/` no |
+| Replay site source | `site/` (`showcase/dist/garage/` (repository root) is rebuilt) | source yes, `dist/` no |
 | Specs for what comes next | `specs/garage-notebook-agent/` | yes |
 | Your live database (the phone's projects) | `data/notebook.sqlite3` | **no** (it holds your narrations) |
 | Saved model answers for live use | `data/llm-cache/` | no |
@@ -39,7 +39,7 @@ scripts/build_android.sh install    # build and install on the phone adb lists
 
 # the replay site (the stage, the tamper page, CAPME's audit page)
 PYTHONPATH=. ../../.venv/bin/python app.py export-site --build
-python3 -m http.server -d site/dist 8080                                            # http://127.0.0.1:8080
+python3 -m http.server -d ../../showcase/dist 8080                                            # http://127.0.0.1:8080
 ```
 
 ## Checks to run in this folder
@@ -48,7 +48,7 @@ python3 -m http.server -d site/dist 8080                                        
 PYTHONPATH=. ../../.venv/bin/python -m pytest -q tests --ignore=tests/test_site_playwright.py   # 900-odd tests
 PYTHONPATH=. ../../.venv/bin/python -m pytest -q tests/test_site_playwright.py                  # starts Chromium; run it alone
 PYTHONPATH=. ../../.venv/bin/python -m mypy --strict notebook
-node --test tests/js/*.test.mjs && (cd site/capme && npm test)
+node --test tests/js/*.test.mjs && (cd ../../showcase/garage/capme && npm test)
 ```
 
 To record the hammer session again: `NOTEBOOK_LLM_REPLAY=1 PYTHONPATH=. ../../.venv/bin/python app.py record-session hammer-nepal`

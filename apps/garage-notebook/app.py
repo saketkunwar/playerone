@@ -31,7 +31,7 @@ USAGE = """Commands:
   --llm                  With process, batch, demo: ask the model about text the rules did not understand
                          (needs a Muse key; NOTEBOOK_LLM=on does the same; NOTEBOOK_LLM_REPLAY=1 uses only saved answers)
   export-site [--build] [dir]
-                         Write the recorded demos as a static site (default site/dist). No model, no network.
+                         Write the recorded demos as a static site (default ../../showcase/dist/garage). No model, no network.
                          --build also makes the CAPME demo (needs node and npm)
   ledger verify [db]     Check the event log of a database (default: the notebook's own)
   eval [--llm] [--set dev|heldout|demos] [--profile <id>]

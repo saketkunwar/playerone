@@ -35,10 +35,13 @@ from .web.markup import Markup, h, join
 from .web.routes import PAGE_SIZE
 from .web.staticize import staticize
 
-SITE_DIR = Path(__file__).resolve().parent.parent / "site"
+# The demo site lives with the CAPME showcase at the repository root (showcase/garage); it is built into
+# showcase/dist/garage, next to the CAPME tour, so the two deploy as one folder.
+REPO_ROOT = Path(__file__).resolve().parents[3]
+SITE_DIR = REPO_ROOT / "showcase" / "garage"
 STATIC_DIR = SITE_DIR / "static"
 AUDIO_SRC = SITE_DIR / "audio"
-DEFAULT_OUT = SITE_DIR / "dist"
+DEFAULT_OUT = REPO_ROOT / "showcase" / "dist" / "garage"
 MARKER = ".notebook-site"  # a folder with this file may be emptied and rewritten by the export
 FOOTER = "Recorded replay, no live model calls, numbers illustrative."
 SLUGS = {"joinery-mallet": ("mallet", "Mallet"), "joinery-gada": ("gada", "Gada"), "hammer-nepal": ("hammer", "Hammer in Nepal")}

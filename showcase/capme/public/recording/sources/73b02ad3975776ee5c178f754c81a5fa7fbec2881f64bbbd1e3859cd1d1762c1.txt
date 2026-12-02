@@ -1,0 +1,19 @@
+Fixing the three real type errors.The last open items are now fixed. `mypy --strict notebook` reports no issues, and all 106 tests pass. The demo shows all nine runs valid under the engine's validator, with 2 conflict alerts and 7 verified chimes.
+
+**Fixed this turn:**
+- **Type errors:** I fixed the three real type errors in `checker.py` and `csp_builder.py`. I added `mypy.ini`, which points mypy at the engine source. Without it, mypy reports the engine's missing type markers as errors.
+- **Measurement parsing:** "voltage: 5.4V" now parses, and a reading like "voltage 5.4V" is recorded once instead of twice. The dead current-reading branch is replaced by a working current pattern.
+- **Ambiguity check:** the `\t` typo made the bare "better" and "improvement" patterns never match. They now flag a bare "better" or "improvement", and skip phrases that name a reference ("better than run 4"). One phrase gives one conflict, and `jev_callsites.py` shares the same pattern list.
+- **Invented value:** "Swapped R1 for X" no longer invents an old value of 10000.
+- **Docs:** I rewrote `README.md` for the server, the Android app and the CLI. I updated the checkboxes in `tasks.md`; this replaced the version you had edited, with the same content plus status. I added 8 tests.
+
+Summary for the catch-up:
+I fixed the remaining parser and checker bugs, cleared all `mypy --strict` errors on `notebook/`, and updated `README.md` and the app spec's `tasks.md`. `pytest -q tests` passed 106 tests, `mypy --strict notebook` reported no issues, and the demo showed all nine runs valid. I didn't touch the Android app this turn, so the APK from last turn is unchanged.
+
+Not done:
+- **No device test:** I haven't run the Android app on a phone or emulator, so voice input, spoken output, earcons and the phone reaching the server over your network are not measured. `tasks.md` marks them NOT YET MEASURED.
+- **Stale spec section:** the "Prerequisites (known defects)" section of the app spec's `requirements.md` still lists defects that are now fixed.
+- **Seed file location:** the nine demo narrations live in `notebook/demo_narrations.txt` rather than `data/`. The server creates its database in `data/` when it first runs.
+- **No login:** the server has none and the app uses plain HTTP, so keep it on a trusted network.
+
+Next step for you: start the server, install the APK on a phone or emulator and try a narration.

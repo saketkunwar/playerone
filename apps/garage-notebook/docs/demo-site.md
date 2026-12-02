@@ -21,7 +21,7 @@ A recording is one SQLite file in `notebook/demos/recorded/` made under a fixed 
 answers, so recording again gives the same events and the same event-log head hash (a test checks this). Its event log
 verifies. The mallet recording also holds the drafted `grain_type` profile and your approval of it.
 
-`export-site` writes `site/dist/`: each demo's dashboard, run list, one page per run (with the engine's verdict, the model's
+`export-site` writes `showcase/dist/garage/` (repository root): each demo's dashboard, run list, one page per run (with the engine's verdict, the model's
 proposals and the verifier's verdicts), compare pages, cause pages, events, profile and drafts, plus a landing page and
 `vercel.json`. The pages are the audit UI's own page functions, rendered once, with every form removed and every link pointed
 at a file. The only script is `replay.js`, which gives each run page a play button, speed and keys. Previous and next links
@@ -30,36 +30,38 @@ work without it.
 ## Audio
 
 Each run has a line to read aloud, listed in `notebook/demos/recorded/<demo id>.audio.json`. Save your recording of run 3 of
-the mallet as `site/audio/joinery-mallet/03.mp3`, then run `export-site` again. A clip plays when its file exists and is skipped
+the mallet as `showcase/garage/audio/joinery-mallet/03.mp3`, then run `export-site` again. A clip plays when its file exists and is skipped
 when it does not, so some runs can have audio and others not. No audio exists yet.
 
 ## The CAPME demo
 
-`site/capme/` is a small Vite and React project. It vendors three files of the CAPME desktop audit
-(`AuditPage.tsx`, `api.ts`, `target.ts`) unchanged from the CAPME repository at the commit in `site/capme/VENDORED.json`
+`showcase/garage/capme/` (repository root) is a small Vite and React project. It vendors three files of the CAPME desktop audit
+(`AuditPage.tsx`, `api.ts`, `target.ts`) unchanged from the CAPME repository at the commit in `showcase/garage/capme/VENDORED.json`
 (with the files' hashes; a test fails if one is edited). `notebook/export_capme.py` turns the mallet recording into the
 responses the page's REST calls expect, and the page reads them from a file instead of a server. Export and delete are
 refused. To copy the files again after CAPME changes: `python scripts/vendor_capme_audit.py`.
 
 ## Deploy (you do this; nothing here touches a hosting account)
 
+The site is published together with the CAPME tour, from the repository root:
+
 ```bash
-python app.py export-site --build
-cd site/dist
-npx vercel deploy --prod         # or: vercel deploy --prod
+.venv/bin/python scripts/showcase/build_showcase.py     # runs export-site --build into showcase/dist/garage
+cd showcase/dist
+npx vercel deploy --prod
 ```
 
-`site/dist` is static: no build command, no environment variables, no server code. `vercel.json` is already inside it and
-sets the security headers (a strict policy for the audit pages, and one that lets the CAPME demo read its own recording).
-Check the site first with any static server, for example `python -m http.server -d site/dist 8080`, which does not send those
-headers; the tests in `tests/test_site_playwright.py` serve it with them.
+`showcase/dist` is static: no build command, no environment variables, no server code. The build merges this site's
+headers (from `vercel_config`) into the root `vercel.json`, under `/garage/`. Check it first with any static server, for
+example `python3 -m http.server -d showcase/dist 8080`, which does not send those headers; the tests in
+`tests/test_site_playwright.py` serve this site with them.
 
 ## Checks
 
 ```bash
 .venv/bin/pytest -q tests/test_record.py tests/test_export_site.py tests/test_export_capme.py
 node --test tests/js/*.test.mjs
-(cd site/capme && npm test && npx tsc --noEmit -p .)
+(cd ../../showcase/garage/capme && npm test && npx tsc --noEmit -p .)
 .venv/bin/pytest -q tests/test_site_playwright.py    # starts Chromium; run it alone
 ```
 

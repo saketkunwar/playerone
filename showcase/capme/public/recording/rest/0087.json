@@ -1,0 +1,1 @@
+{"status": 200, "body": {"project_id": "403ea3d6-9695-469e-bc2d-fe6bf34a1a7b", "client_id": "dcc0a7fe-b2a3-4882-9316-d19893ce6408", "since": "2026-11-21T02:13:24.149Z", "until": "2026-12-02T12:01:41.186Z", "counts": {"approval": 145, "session": 5, "session_failed": 1, "turn": 29, "ungated": 32, "usage": 27, "work_diff": 5672}, "open_items": 0}}

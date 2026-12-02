@@ -12,7 +12,7 @@ This folder lives in the CAPME repository at `apps/garage-notebook/`. It uses th
 ```bash
 cd apps/garage-notebook
 PYTHONPATH=. ../../.venv/bin/python app.py export-site --build     # once; needs node and npm for the CAPME page
-python3 -m http.server -d site/dist 8080                            # then open http://127.0.0.1:8080
+python3 -m http.server -d ../../showcase/dist 8080                            # then open http://127.0.0.1:8080
 ```
 
 Open **Phone and desktop, side by side** and press Play. The left side is the phone: what the app showed and said. The right side is
@@ -63,5 +63,5 @@ use it only on a trusted network.
 PYTHONPATH=. ../../.venv/bin/python -m pytest -q tests --ignore=tests/test_site_playwright.py
 PYTHONPATH=. ../../.venv/bin/python -m pytest -q tests/test_site_playwright.py     # starts Chromium; run it alone
 PYTHONPATH=. ../../.venv/bin/python -m mypy --strict notebook
-node --test tests/js/*.test.mjs && (cd site/capme && npm test)
+node --test tests/js/*.test.mjs && (cd ../../showcase/garage/capme && npm test)
 ```

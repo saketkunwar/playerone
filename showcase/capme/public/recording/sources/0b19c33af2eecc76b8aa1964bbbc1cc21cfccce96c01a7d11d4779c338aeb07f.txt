@@ -1,0 +1,17 @@
+From `/home/mutagen/playerone-sandbox2`, run:
+
+```bash
+PYTHONPATH=. .venv/bin/python app.py serve 127.0.0.1 8000
+```
+
+It keeps running until you press Ctrl+C. Runs are saved in `data/notebook.sqlite3`. Set `NOTEBOOK_DB_PATH` to use another file.
+
+- **Try it from the computer:** in a second terminal, load the nine demo runs with `curl -X POST localhost:8000/demo/seed`, then `curl localhost:8000/runs`.
+- **Android emulator:** the app's default address, `http://10.0.2.2:8000`, reaches a server started with `127.0.0.1`.
+- **Real phone on your Wi-Fi:** start it with your computer's LAN address, for example `... app.py serve 192.168.1.20 8000`. Then type `http://192.168.1.20:8000` into the app's server field. The server prints a warning in that case because it has no login, so use it only on a network you trust.
+- **Install the app:** the APK is at `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+Summary for the catch-up:
+I changed nothing this turn and ran no tests or checks. I only answered how to start the server, using the commands in `README.md` and the same `serve` command I ran in an earlier turn (it started and answered requests then).
+
+Still not done: I haven't run the Android app on a phone or emulator, so voice input, spoken output, earcons and the phone reaching the server over your network are not measured. The server has no login and the app uses plain HTTP, so keep it on a trusted network. The "Prerequisites (known defects)" section of the app spec's `requirements.md` still lists defects that are now fixed.

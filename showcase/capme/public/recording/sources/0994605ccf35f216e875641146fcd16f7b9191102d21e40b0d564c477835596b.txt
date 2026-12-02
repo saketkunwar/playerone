@@ -1,0 +1,23 @@
+Run this from `/home/mutagen/playerone-sandbox2`. It is the command that matches your Tailscale setup:
+
+```bash
+PYTHONPATH=. .venv/bin/python app.py serve 100.67.231.50 8000
+```
+
+`100.67.231.50` is this computer's Tailscale address (`pop-os`). I restarted the server with that command, and it is running now. Your phone (`redmi-note-14-pro-5g-1`) is online on the same tailnet.
+
+- **Server:** it listens only on the Tailscale address. It answers there with `{"user_id":"default","runs":[]}` and no longer answers on `127.0.0.1`.
+- **Phone:** I set the app's server address to `http://100.67.231.50:8000`. A raw connection test from the phone to that address succeeded.
+- **Stop it:** `pkill -f "app.py serve"`.
+- **Not verified:** I haven't seen the app itself send a request, because I can't tap on the phone from here.
+- **Security:** the server has no login, so anyone on your tailnet can use it. That includes your other devices, `mutex` and `redmi-pad-pro`.
+
+On your doubts: the checks I ran are real, but several are narrow.
+- **What passed:** the test suite and `mypy --strict` pass, and the server answers requests from this computer.
+- **What I haven't verified:** I haven't run a narration through the phone app or checked voice, speech output or earcons.
+- **What I fixed late:** the validator wrapper was broken until partway through this work. It never reported failures, so the earlier "Valid: True" results were not meaningful. It is fixed and tested now.
+
+Summary for the catch-up:
+I stopped the old server and restarted it on the Tailscale address 100.67.231.50:8000. I confirmed it answers `/runs` from this computer on that address and not on localhost. I also pointed the phone app at the same address and ran a raw connection test from the phone, which succeeded. I ran no pytest or mypy this turn, so the last results (106 passed, mypy clean) are unchanged.
+
+Still unverified: no narration has gone from the phone app to the server, because the phone blocks taps from the computer until "USB debugging (Security settings)" is turned on. Voice input, spoken output, earcons and the timeline screen are untested. The server has no login, so anyone on your tailnet can use it. It runs as a background process that stops if the computer restarts. The "Prerequisites (known defects)" section of the app spec's `requirements.md` still lists defects that are now fixed.

@@ -1,0 +1,8 @@
+I'm ready to help you continue creating the app. However, I need to understand what app you're referring to and what state it's in.
+
+Could you please clarify:
+- What application are we building?
+- What was the last thing we were working on?
+- Are there any specific features or tasks you'd like me to focus on next?
+
+If there's existing code or documentation in the workspace that I should review, please let me know or point me to the relevant files.

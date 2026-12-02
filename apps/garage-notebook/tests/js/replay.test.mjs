@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { afterDwell, BASE_DWELL_MS, dwellMs, keyAction, MIN_DWELL_MS, parseSpeed, SPEEDS, statusText } from "../../site/static/replay.js";
+import { afterDwell, BASE_DWELL_MS, dwellMs, keyAction, MIN_DWELL_MS, parseSpeed, SPEEDS, statusText } from "../../../../showcase/garage/static/replay.js";
 
 test("a faster speed shows each run for less time, and never less than the minimum", () => {
   assert.equal(dwellMs(1), BASE_DWELL_MS);
