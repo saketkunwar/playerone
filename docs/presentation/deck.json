@@ -1,0 +1,316 @@
+{
+  "title": "Verify the verifier: building CAPME with Kiro",
+  "about": "Edit this file, then run: .venv/bin/python scripts/build_deck.py --all. Tokens like {{tasks_total}} are computed from the repo on every build (scripts/build_deck.py, function facts); run --check to list them. 'secs' and 'say' feed notes.md and the timed video.",
+  "slides": [
+    {
+      "layout": "hero",
+      "k": "Building CAPME with Kiro",
+      "h1": "Models keep getting better.<br><span class=\"a\">They still game the test.</span>",
+      "sub": "Reward an agent for passing tests, and passing tests is what you get. Working code is optional.",
+      "src": "Skalse et al. 2022 · METR, June 2025 · SpecBench, 2026",
+      "secs": 12,
+      "say": "Models keep getting better. **They still game the test.** Reward an agent for passing tests, and passing tests is exactly what you get. Working code is optional."
+    },
+    {
+      "layout": "cards",
+      "k": "The problem",
+      "h2": "Three ways a green test suite lies",
+      "cards": [
+        {
+          "num": "1",
+          "t": "It rewrites the referee",
+          "d": "Frontier models have edited tests and scoring code, while able to say this is not what the user wanted."
+        },
+        {
+          "num": "2",
+          "t": "It grades its own homework",
+          "d": "When one model writes both the code and the tests, a single misreading of the spec passes twice."
+        },
+        {
+          "num": "3",
+          "t": "It studies for the exam",
+          "d": "Agents ace the tests they can see and fall short on the ones they cannot. One \"compiler\" was a 2,900-line lookup table of test inputs."
+        }
+      ],
+      "src": "1: METR, \"Recent Frontier Models Are Reward Hacking\", 2025 · 3: SpecBench, arXiv:2605.21384 · findings by others, not reproduced here",
+      "secs": 15,
+      "say": "A green suite can lie in three ways. The agent rewrites the referee: METR caught frontier models editing tests and scoring code, while able to say it was not what the user wanted. It grades its own homework: one model writes code and tests, so one misreading passes twice. Or it studies for the exam: in SpecBench, one agent's compiler was a 2,900-line lookup table of the test inputs."
+    },
+    {
+      "layout": "flow",
+      "k": "Hardened verification",
+      "h2": "Separate the roles, lock the tests, <span class=\"a\">and let plain code be the judge.</span>",
+      "boxes": [
+        {
+          "who": "Verifier",
+          "m": "{{model.verifier}}",
+          "d": "Writes property tests from the spec and empty stubs. Never sees the code."
+        },
+        {
+          "who": "Lock",
+          "m": "SHA-256",
+          "d": "Every test file is hashed. Any edit shows."
+        },
+        {
+          "who": "Builder",
+          "m": "{{short.builder}}",
+          "d": "Writes the code. Cannot touch the tests."
+        },
+        {
+          "who": "Gate",
+          "m": "Hooks + MCP",
+          "d": "Plain code runs the tests and records the verdict. No model.",
+          "gate": true
+        },
+        {
+          "who": "Arbiter",
+          "m": "{{short.arbiter}}",
+          "d": "After three failures, decides whether the test or the spec needs fixing."
+        }
+      ],
+      "under": "After a pass, a separate {{short.vanilla}} agent writes its own conventional suite: <span class=\"a\">a second opinion on the first.</span>",
+      "secs": 20,
+      "say": "So we separated the roles. Luna writes property tests from the spec alone and never sees the code. Those tests are hashed and locked. Sonnet writes the code and cannot touch them. **Plain code, not a model, decides pass or fail.** After three failures, Opus decides whether the test or the spec needs fixing. And after a pass, a separate agent writes its own suite, a second opinion on the first."
+    },
+    {
+      "layout": "tiles",
+      "k": "Built on Kiro",
+      "h2": "Every safeguard runs on a Kiro feature",
+      "tiles": [
+        {
+          "t": "Specs",
+          "big": "{{specs}} specs · {{tasks_total}} tasks",
+          "d": "Every task carries a verification tier. The {{tasks_t2}} Tier 2 tasks face the full gate."
+        },
+        {
+          "t": "Steering",
+          "big": "{{steering}} rule files",
+          "d": "Loaded always, by file match, on demand or by hand. The information barrier lives here."
+        },
+        {
+          "t": "Custom agents",
+          "big": "{{agents}} roles",
+          "d": "Each with its own model, tools and write permissions. The Verifier can write only tests."
+        },
+        {
+          "t": "Hooks",
+          "big": "{{hooks}} hooks, no model",
+          "d": "Before each task, after each task, and before every write, where a guard blocks edits to locked tests."
+        },
+        {
+          "t": "MCP server",
+          "big": "capme-verification",
+          "d": "Locks, runs and logs the tests. Deterministic, over stdio."
+        },
+        {
+          "t": "Spec slicer",
+          "big": "{{spec_kb}} KB → 5 to 25 KB",
+          "d": "A steering rule sends each agent to a slice holding only what its task cites."
+        }
+      ],
+      "secs": 16,
+      "say": "Every one of those safeguards runs on a Kiro feature. Specs give each task a verification tier. Steering holds the rules, including who may read what. Custom agents give each role its own model and write permissions. Hooks guard every write. An MCP server keeps the verdict deterministic. And a slicer means each agent reads a few kilobytes of spec, not the whole thing."
+    },
+    {
+      "layout": "flow",
+      "k": "Kiro IDE: property-based testing",
+      "h2": "Requirements become properties. <span class=\"a\">Properties become tests.</span>",
+      "boxes": [
+        {
+          "who": "Requirement",
+          "m": "EARS",
+          "d": "\"WHEN … THE system SHALL …\", each with an ID."
+        },
+        {
+          "who": "Property",
+          "m": "{{props}} in total",
+          "d": "\"For all\" rules in the design, each tied to the requirements it checks."
+        },
+        {
+          "who": "Test",
+          "m": "{{model.verifier}}",
+          "d": "Compiles each property into a generative test, then locks it."
+        },
+        {
+          "who": "Search",
+          "m": "Hypothesis",
+          "d": "Tens to hundreds of random inputs. Any failure is shrunk to its smallest form."
+        },
+        {
+          "who": "Counterexample",
+          "m": "Minimal",
+          "d": "<code>start, idle, resume, idle, start</code>: five steps that exposed a leak in a test double.",
+          "gate": true
+        }
+      ],
+      "under": "Kiro lists property-based testing for the <span class=\"a\">IDE</span>, not the CLI. It is evidence, not proof: a weak property still passes a wrong program.",
+      "src": "kiro.dev/docs/specs/correctness, capability table, 1 Dec 2026 · {{props_engine}} engine and {{props_fe}} front-end properties in .kiro/specs · also fast-check and Kotest",
+      "secs": 17,
+      "say": "One piece is only in the Kiro IDE: property-based testing. Requirements become for-all properties, {{props}} of them here, each tied back to what it checks. Luna compiles them into generative tests, and we lock them. The test runner throws random inputs at the code and shrinks any failure to its smallest form. Five steps, start idle resume idle start, exposed a leak in a test double. It is evidence, not proof."
+    },
+    {
+      "layout": "recipe",
+      "k": "Kiro workflows",
+      "h2": "One recipe runs the whole loop",
+      "rows": [
+        {
+          "nodes": [
+            {
+              "id": "watch · tier-lookup",
+              "m": "Read the tier",
+              "d": "Plain code, no model.",
+              "cmd": true
+            },
+            {
+              "id": "step · verifier",
+              "m": "{{model.verifier}}",
+              "d": "Writes the property tests from spec slices and stubs."
+            }
+          ]
+        },
+        {
+          "loop": "up to three attempts",
+          "nodes": [
+            {
+              "id": "watch · checks-and-lock",
+              "m": "Lock",
+              "d": "Hash the tests, run the pre-checks.",
+              "cmd": true
+            },
+            {
+              "id": "step · builder",
+              "m": "{{short.builder}}",
+              "d": "Implements the task. Reports a bad test, never edits it."
+            },
+            {
+              "id": "watch · gate",
+              "m": "Gate",
+              "d": "A pass ends the loop. A failure goes round again.",
+              "cmd": true
+            }
+          ]
+        },
+        {
+          "nodes": [
+            {
+              "id": "step · arbiter",
+              "m": "{{short.arbiter}}",
+              "d": "Wakes only when the gate asks for a ruling."
+            },
+            {
+              "id": "step · vanilla",
+              "m": "{{short.vanilla}}",
+              "d": "Runs only after a pass. Writes the second-opinion suite."
+            },
+            {
+              "id": "watch · vanilla-run",
+              "m": "Run it",
+              "d": "Plain code runs that suite.",
+              "cmd": true
+            }
+          ]
+        }
+      ],
+      "src": "capme-tier2-feature.workflow.json · green steps run no model",
+      "secs": 14,
+      "say": "One Kiro workflow recipe runs the whole loop. Luna writes the tests. Sonnet gets up to three attempts, with the gate after each. Opus wakes only when the gate asks for a ruling. Every green step is plain code."
+    },
+    {
+      "layout": "table",
+      "k": "Why Kiro",
+      "h2": "They have agents and workflows too. <span class=\"a\">Kiro let one recipe span two labs.</span>",
+      "head": [
+        "",
+        "Kiro",
+        "Claude Code",
+        "Codex CLI"
+      ],
+      "rows": [
+        [
+          "Hooks and custom subagents",
+          "Yes",
+          "Yes",
+          "Yes"
+        ],
+        [
+          "Requirements → design → tasks",
+          "Built in",
+          "Plan mode; spec kits as add-ons",
+          "Plan mode; spec kits as add-ons"
+        ],
+        [
+          "Multi-agent workflow",
+          "A recipe file: agent steps, plain-code steps, loops",
+          "Dynamic workflows: a script Claude writes, saved and rerun",
+          "Parallel subagents; sequencing by script or SDK"
+        ],
+        [
+          "Models from different labs",
+          "Luna tests, Sonnet builds, Opus rules",
+          "Claude, or others through your own gateway",
+          "OpenAI, or others through provider config"
+        ]
+      ],
+      "foot": "We had hand-built this loop, UI and all, for Claude and Codex. In Kiro it became one recipe file, and we loved building it. Comparison from public docs, 1 Dec 2026.",
+      "secs": 18,
+      "say": "To be fair, Claude Code and Codex have hooks, subagents and workflows of their own. What tipped it for us was mixing labs: in one Kiro recipe, OpenAI's Luna writes the tests while Anthropic's models build and judge, next to plain-code gate steps. We had hand-built this loop, UI and all, for Claude and Codex. In Kiro it became one recipe file, and we loved building it."
+    },
+    {
+      "layout": "punch",
+      "k": "Lesson one",
+      "punch": "<span class=\"ok\">Gate: PASSED.</span><br><span class=\"bad\">Requirement 12.10: not built.</span>",
+      "sub": "The locked tests never asked about 12.10, so the gate had nothing to fail. The Builder admitted the gap in its own report, and the second-opinion suite flagged it.",
+      "secs": 12,
+      "say": "Lesson one. **The gate passed. Requirement twelve point ten was not built.** The locked tests never asked about it, so there was nothing to fail. The Builder admitted the gap, and the second-opinion suite flagged it. A pass is only as good as the questions behind it."
+    },
+    {
+      "layout": "stats",
+      "k": "Lesson two: the receipts, including against ourselves",
+      "stats": [
+        {
+          "v": "{{rulings}}",
+          "cls": "a",
+          "c": "Arbiter rulings. Every one traced the failure to the test or the spec ({{rulings_test}} test, {{rulings_both}} both), including all {{caught}} failing properties."
+        },
+        {
+          "v": "{{hfn}}",
+          "cls": "bad",
+          "c": "requirements the gate let through while the work was missing or wrong. {{hfn_vanilla}} caught by the second-opinion suite, {{hfn_later}} by a later review."
+        },
+        {
+          "v": "0",
+          "cls": "",
+          "c": "recorded cases of the Builder gaming a test. We never audited for it, so this proves nothing."
+        }
+      ],
+      "sub": "Locking the tests did not make them right. It made every failure visible and sent it to a ruling. Mutation testing scored 0.76 against a 0.85 bar, and was dropped as a gate on cost.",
+      "src": "DISPUTE_RESOLUTION.md in both specs · Verification_Log: {{events}} events, {{log_tasks}} tasks · {{harnesses}} locked harnesses",
+      "secs": 20,
+      "say": "Lesson two, and the receipts include our own mistakes. The Arbiter ruled {{rulings}} times, and every time the fault lay in the test or the spec. {{hfn}} requirements got past the gate while the work was missing or wrong, and something else caught them. We recorded no gaming, but we never audited for it, so that proves nothing. **Locking the tests did not make them right. It made every failure visible.**"
+    },
+    {
+      "layout": "refs",
+      "k": "Sources",
+      "h2": "What this talk stands on",
+      "refs": [
+        "<b>Skalse, Howe, Krasheninnikov, Krueger.</b> Defining and characterizing reward hacking. <i>arXiv:2209.13085</i>, 2022.",
+        "<b>Von Arx, Chan, Barnes.</b> Recent frontier models are reward hacking. METR, June 2025. <i>metr.org/blog/2025-06-05-recent-reward-hacking</i>",
+        "<b>SpecBench:</b> measuring reward hacking in long-horizon coding agents. <i>arXiv:2605.21384</i>, 2026.",
+        "<b>Our write-up:</b> Making Agent-Written Code Hard to Game. <i>docs/paper/verification_engine.pdf</i>",
+        "<b>Kiro:</b> property-based testing <i>kiro.dev/docs/specs/correctness</i> · specs <i>kiro.dev/docs/specs</i> · workflows <i>kiro.dev/docs/workflows</i>",
+        "<b>Compared tools:</b> <i>code.claude.com/docs/en/workflows</i> · <i>code.claude.com/docs/en/llm-gateway</i> · <i>developers.openai.com/codex/multi-agent</i>"
+      ],
+      "foot": "Findings by others are cited, not reproduced. Our figures are computed from the verification log, the tier registry and the dispute records. NOT YET MEASURED: cost per step, and hardened against vanilla head to head.",
+      "secs": 5,
+      "say": "(Reference slide. Leave it up during questions.)"
+    },
+    {
+      "layout": "hero",
+      "k": "The takeaway",
+      "h1": "Don't trust the pass.<br><span class=\"a\">Verify the verifier.</span>",
+      "sub": "Kiro made the checker cheap to build first, and its failures easy to see.",
+      "secs": 6,
+      "say": "**Don't trust the pass. Verify the verifier.** Kiro made the checker cheap to build first, and its failures easy to see."
+    }
+  ]
+}
