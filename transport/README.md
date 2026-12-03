@@ -1,7 +1,6 @@
 # transport/
 
-Vendored audio transport layer — copied from Bhasmasur on 2026-10-31. Bhasmasur is the author's own earlier project;
-this folder is covered by the repository's Apache-2.0 license.
+Vendored audio transport layer — copied from Bhasmasur on 2026-10-31.
 Bhasmasur is unlinked from the workspace; these files are the canonical source
 going forward. CAPME owns them.
 

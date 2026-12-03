@@ -107,18 +107,6 @@ and `.kiro/steering/info-barrier.md`.
 | [docs/kiro-slicer.md](docs/kiro-slicer.md) | `scripts/spec_slice.py`, reading the spec by section |
 | [verification/README.md](verification/README.md) | the verification folder (parts of it are out of date) |
 
-## Pre-existing code
-
-One part of this repository was written before the hackathon: `transport/` (about 2,750 lines, 7 Python and 12 Kotlin
-files, roughly 4% of the code). It is an audio transport layer from my earlier project, Bhasmasur, which I wrote. It was
-copied in on 31 October 2026, the day before the first commit, and one file (`VoiceBridgeWebSocket.kt`) was edited
-afterwards. It carries voice between the phone and the backend: a Pipecat pipeline (Silero VAD, Whisper, Kokoro) and the
-Android WebRTC and Telecom code. See [transport/README.md](transport/README.md).
-
-Everything else was written for this project: the CAPME engine, the Presentation Compiler, the verifiers, the desk and
-Android clients, the garage notebook, and the Kiro specs, agents, hooks and tests. Standard frameworks and libraries
-(FastAPI, Pydantic, React, Jetpack Compose, Hypothesis and so on) are used as normal dependencies.
-
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
