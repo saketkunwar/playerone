@@ -13,10 +13,8 @@ showcase/
     src/chapters.ts  the words and ids of each chapter (edit freely; keep the ids)
     src/views.tsx  draws CAPME's compiler plan (src/desktop/src/compiler/plan.ts) for the phone and desk views
     public/recording/  made by scripts/showcase/record_capme.py (not hand-edited)
-    public/audio/  optional voice clips, one per chapter (see NARRATION.md)
   garage/          the garage notebook's replay-site sources (moved here from apps/garage-notebook/site)
   pages/           landing page, garage front page, the live "try to cheat" check, shared CSS
-  NARRATION.md     lines to record in your own voice
   dist/            the build output (git-ignored); upload this
 ```
 

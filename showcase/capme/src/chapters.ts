@@ -44,7 +44,7 @@ export const CHAPTERS: Chapter[] = [
     title: "Asked from the phone",
     lead: "One answer, shaped for the screen in your hand.",
     story:
-      "Away from the desk, you asked from the phone. The agent looked around the project, and CAPME's Presenter answered with one Canonical Semantic Payload (CSP): a short spoken headline, claims, and the evidence behind each claim. The phone shows a glance. The desk shows the full audit of the same payload.",
+      "While building the garage notebook, you asked the coding agent from the phone. It looked around the project, and CAPME's Presenter answered with one Canonical Semantic Payload (CSP): a short spoken headline, claims, and the evidence behind each claim. The phone shows a glance. The desk shows the full audit of the same payload.",
     said: { text: "look at the current directory and find out", from: "phone" },
     tryIt: "Switch the phone between Speak, Glance and Deep audit, and the desk too. Each switch recompiles the same recorded CSP.",
     csp: "42237109-ef05-48d7-a851-77243ca696ef",

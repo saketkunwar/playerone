@@ -12,16 +12,6 @@ import type { RecordedCsp } from "./views";
 import "./tour.css";
 
 const DWELL_MS = 16000;
-/** Optional narration: audio/<chapter id>.mp3 (see showcase/capme/public/audio/README.md). Missing files are skipped. */
-const clips = new Map<string, Promise<boolean>>();
-function hasClip(id: string): Promise<boolean> {
-  let p = clips.get(id);
-  if (!p) {
-    p = fetch(`audio/${id}.mp3`, { method: "HEAD" }).then((r) => r.ok && (r.headers.get("content-type") ?? "").includes("audio"), () => false);
-    clips.set(id, p);
-  }
-  return p;
-}
 const REC = "recording/";
 const CELLS: Array<{ id: Cell; label: string; hint: string }> = [
   { id: "KINETIC", label: "Speak", hint: "moving, hands busy" },
@@ -152,8 +142,6 @@ function App(): ReactElement {
   const frame = useRef<HTMLIFrameElement | null>(null);
   const [deskKey, setDeskKey] = useState(0);
   const [real, setReal] = useState(false);
-  const [clip, setClip] = useState(false);
-  const voice = useRef<HTMLAudioElement | null>(null);
 
   const go = useCallback((n: number) => {
     const next = Math.max(0, Math.min(CHAPTERS.length - 1, n));
@@ -175,16 +163,6 @@ function App(): ReactElement {
     loadCsp(chapter.csp).then((c) => { if (live) setCsp(c); }, () => undefined);
     return () => { live = false; };
   }, [chapter.csp]);
-
-  useEffect(() => {
-    let live = true;
-    setClip(false);
-    void hasClip(chapter.id).then((ok) => { if (live) setClip(ok); });
-    return () => { live = false; voice.current?.pause(); };
-  }, [chapter.id]);
-  useEffect(() => {
-    if (clip && playing && voice.current) { voice.current.currentTime = 0; void voice.current.play().catch(() => undefined); }
-  }, [clip, playing, chapter.id]);
 
   useEffect(() => {
     if (touched && chapter.earcon && csp) earcon(csp.epistemic_summary.earcon_cue);
@@ -265,11 +243,6 @@ function App(): ReactElement {
         <div>
           <p className="story">{chapter.story}</p>
           <p className="try"><b>Try it:</b> {chapter.tryIt}</p>
-          {clip && (
-            <p className="listen">
-              <audio ref={voice} src={`audio/${chapter.id}.mp3`} controls preload="none" />
-            </p>
-          )}
         </div>
       </section>
 

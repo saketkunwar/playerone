@@ -130,4 +130,3 @@ a { color: inherit; }
 .rail .step { min-width: 120px; }
 .phone .v-plan { color: var(--ink); }
 .cells.small button { flex-direction: row; padding: 6px; font-size: 13px; }
-.listen { margin: 8px 0 0; } .listen audio { height: 32px; width: 320px; }
