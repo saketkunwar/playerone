@@ -1,10 +1,10 @@
 The turn ended with stop reason CANCELLED.
-The action read /home/mutagen/playerone-sandbox2/.kiro/specs/garage-notebook-app/design.md (OTHER) was approved.
-The action read /home/mutagen/playerone-sandbox2/.kiro/specs/garage-notebook-app/requirements.md (OTHER) was approved.
-The action read /home/mutagen/playerone-sandbox2/.kiro/specs/garage-notebook-app/tasks.md (OTHER) was approved.
-The action read /home/mutagen/playerone-sandbox2/engine_ref/capme/csp/validator.py (OTHER) was approved.
-The action read /home/mutagen/playerone-sandbox2/engine_ref/capme/memory/sqlite.py (OTHER) was approved.
-The action read /home/mutagen/playerone-sandbox2/engine_ref/capme/memory/sqlite.py (OTHER) was approved.
+The action read /home/example/playerone-sandbox2/.kiro/specs/garage-notebook-app/design.md (OTHER) was approved.
+The action read /home/example/playerone-sandbox2/.kiro/specs/garage-notebook-app/requirements.md (OTHER) was approved.
+The action read /home/example/playerone-sandbox2/.kiro/specs/garage-notebook-app/tasks.md (OTHER) was approved.
+The action read /home/example/playerone-sandbox2/engine_ref/capme/csp/validator.py (OTHER) was approved.
+The action read /home/example/playerone-sandbox2/engine_ref/capme/memory/sqlite.py (OTHER) was approved.
+The action read /home/example/playerone-sandbox2/engine_ref/capme/memory/sqlite.py (OTHER) was approved.
 The file .mypy_cache/3.12/cache.0.db was modified.
 The file .mypy_cache/3.12/cache.15.db was modified.
 The file .mypy_cache/3.12/cache.3.db was modified.
@@ -181,12 +181,12 @@ The file .venv/lib/python3.12/site-packages/uvicorn/supervisors/__pycache__/base
 The file .venv/lib/python3.12/site-packages/uvicorn/supervisors/__pycache__/multiprocess.cpython-312.pyc was added.
 The file .venv/lib/python3.12/site-packages/uvicorn/supervisors/__pycache__/statreload.cpython-312.pyc was added.
 The file .venv/lib/python3.12/site-packages/uvicorn/supervisors/__pycache__/watchfilesreload.cpython-312.pyc was added.
-The command cd /home/mutagen/playerone-sandbox2 && grep -rn -i "OPEN-\|decision\|decided" .kiro docs --include=*.md | head -50; git status --short 2>&1 | head ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && cat requirements.txt; .venv/bin/pip list 2>/dev/null | grep -i -E "fastapi|starlette|flask|uvicorn|httpx|mypy|pydantic|aiohttp|anyio|pytest"; which java gradle sdkmanager adb 2>&1; echo ANDROID_HOME=$ANDROID_HOME; ls data engine_ref/capme/memory ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/python -m pip list 2>&1 | head -60; grep -n -A25 "dependencies" engine_ref/pyproject.toml | head -60; ls /home/mutagen/android /home/mutagen/android/sdk; ls engine_ref/capme/views engine_ref/capme/csp ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && for m in fastapi uvicorn httpx starlette mypy aiosqlite pytest_asyncio; do .venv/bin/python -c "import $m; print('$m', getattr($m,'__version__','ok'))" 2>&1 | tail -1; done; ls /home/mutagen/android/sdk/platforms /home/mutagen/android/sdk/build-tools; which gradle kotlinc; ls ~/.gradle 2>&1 | head -3; free -h | head -2 ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && find engine_ref/capme/memory/migrations | head; (time .venv/bin/mypy --strict notebook 2>&1 | tail -40) ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && wc -l engine_ref/capme/csp/validator.py && grep -n "^def \|^async def \|^class \|raise " engine_ref/capme/csp/validator.py | head -60 ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && grep -rn -i "OPEN-\|decision\|decided" .kiro docs --include=*.md | head -50; git status --short 2>&1 | head ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && cat requirements.txt; .venv/bin/pip list 2>/dev/null | grep -i -E "fastapi|starlette|flask|uvicorn|httpx|mypy|pydantic|aiohttp|anyio|pytest"; which java gradle sdkmanager adb 2>&1; echo ANDROID_HOME=$ANDROID_HOME; ls data engine_ref/capme/memory ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/python -m pip list 2>&1 | head -60; grep -n -A25 "dependencies" engine_ref/pyproject.toml | head -60; ls /home/example/android /home/example/android/sdk; ls engine_ref/capme/views engine_ref/capme/csp ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && for m in fastapi uvicorn httpx starlette mypy aiosqlite pytest_asyncio; do .venv/bin/python -c "import $m; print('$m', getattr($m,'__version__','ok'))" 2>&1 | tail -1; done; ls /home/example/android/sdk/platforms /home/example/android/sdk/build-tools; which gradle kotlinc; ls ~/.gradle 2>&1 | head -3; free -h | head -2 ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && find engine_ref/capme/memory/migrations | head; (time .venv/bin/mypy --strict notebook 2>&1 | tail -40) ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && wc -l engine_ref/capme/csp/validator.py && grep -n "^def \|^async def \|^class \|raise " engine_ref/capme/csp/validator.py | head -60 ran with exit code 0.
 The ungated action execute Baseline mypy strict on notebook package had status PINNED_UNRESOLVED.
 The ungated action execute Check which modules and Android tools exist had status PINNED_UNRESOLVED.
 The turn used credits unreported, input tokens unreported, output tokens unreported.

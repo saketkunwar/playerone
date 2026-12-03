@@ -1,4 +1,4 @@
-From `/home/mutagen/playerone-sandbox2`, run:
+From `/home/example/playerone-sandbox2`, run:
 
 ```bash
 PYTHONPATH=. .venv/bin/python app.py serve 127.0.0.1 8000

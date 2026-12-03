@@ -1,18 +1,18 @@
 The turn ended with stop reason END_TURN.
-The action read /home/mutagen/playerone-sandbox2/notebook/checker.py (OTHER) was approved.
-The action read /home/mutagen/playerone-sandbox2/notebook/parse.py (OTHER) was approved.
-The action read /home/mutagen/playerone-sandbox2/notebook/parse.py (OTHER) was approved.
-The action read /home/mutagen/playerone-sandbox2/notebook/parse.py (OTHER) was approved.
+The action read /home/example/playerone-sandbox2/notebook/checker.py (OTHER) was approved.
+The action read /home/example/playerone-sandbox2/notebook/parse.py (OTHER) was approved.
+The action read /home/example/playerone-sandbox2/notebook/parse.py (OTHER) was approved.
+The action read /home/example/playerone-sandbox2/notebook/parse.py (OTHER) was approved.
 The action unclassified tool call search (OTHER) was approved.
 The action unclassified tool call search (OTHER) was approved.
 The action unclassified tool call search (OTHER) was approved.
 The work diff is not available.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/mypy --strict notebook 2>&1 | tail -30 ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/mypy --strict notebook 2>&1 | tail -15 ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/pytest -q tests 2>&1 | tail -8 ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && grep -n "ambiguous_patterns" -B3 -A10 notebook/jev_callsites.py | head -40; grep -rn "jev_callsites" --include=*.py notebook tests app.py | head ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/pytest -q tests 2>&1 | tail -15 ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/mypy --strict notebook 2>&1 | tail -10 ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && PYTHONPATH=. .venv/bin/python notebook/demo.py 2>&1 | grep -E "Valid|Earcon|Question" | sort | uniq -c ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/mypy --strict notebook 2>&1 | tail -30 ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/mypy --strict notebook 2>&1 | tail -15 ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/pytest -q tests 2>&1 | tail -8 ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && grep -n "ambiguous_patterns" -B3 -A10 notebook/jev_callsites.py | head -40; grep -rn "jev_callsites" --include=*.py notebook tests app.py | head ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/pytest -q tests 2>&1 | tail -15 ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/mypy --strict notebook 2>&1 | tail -10 ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && PYTHONPATH=. .venv/bin/python notebook/demo.py 2>&1 | grep -E "Valid|Earcon|Question" | sort | uniq -c ran with exit code 0.
 The turn used credits unreported, input tokens unreported, output tokens unreported.
 The turn took an unreported number of ms.

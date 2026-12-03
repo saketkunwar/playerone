@@ -1,14 +1,14 @@
 The turn ended with stop reason END_TURN.
-The action read /home/mutagen/playerone-sandbox2/notebook/checker.py (OTHER) was approved.
-The action read /home/mutagen/playerone-sandbox2/notebook/checker.py (OTHER) was approved.
-The action read /home/mutagen/playerone-sandbox2/notebook/checker.py (OTHER) was approved.
-The action read /home/mutagen/playerone-sandbox2/notebook/checker.py (OTHER) was approved.
-The action read /home/mutagen/playerone-sandbox2/notebook/parse.py (OTHER) was approved.
-The action read /home/mutagen/playerone-sandbox2/notebook/parse.py (OTHER) was approved.
-The action read /home/mutagen/playerone-sandbox2/notebook/parse.py (OTHER) was approved.
-The action read /home/mutagen/playerone-sandbox2/notebook/parse.py (OTHER) was approved.
-The action read /home/mutagen/playerone-sandbox2/notebook/parse.py (OTHER) was approved.
-The action read /home/mutagen/playerone-sandbox2/tests/test_checker.py (OTHER) was approved.
+The action read /home/example/playerone-sandbox2/notebook/checker.py (OTHER) was approved.
+The action read /home/example/playerone-sandbox2/notebook/checker.py (OTHER) was approved.
+The action read /home/example/playerone-sandbox2/notebook/checker.py (OTHER) was approved.
+The action read /home/example/playerone-sandbox2/notebook/checker.py (OTHER) was approved.
+The action read /home/example/playerone-sandbox2/notebook/parse.py (OTHER) was approved.
+The action read /home/example/playerone-sandbox2/notebook/parse.py (OTHER) was approved.
+The action read /home/example/playerone-sandbox2/notebook/parse.py (OTHER) was approved.
+The action read /home/example/playerone-sandbox2/notebook/parse.py (OTHER) was approved.
+The action read /home/example/playerone-sandbox2/notebook/parse.py (OTHER) was approved.
+The action read /home/example/playerone-sandbox2/tests/test_checker.py (OTHER) was approved.
 The file .mypy_cache/3.12/cache.0.db was added.
 The file .mypy_cache/3.12/cache.1.db was added.
 The file .mypy_cache/3.12/cache.10.db was added.
@@ -230,37 +230,37 @@ The file tests/__pycache__/test_checker.cpython-312-pytest-9.2.0.pyc was added.
 The file tests/__pycache__/test_csp_builder.cpython-312-pytest-9.2.0.pyc was added.
 The file tests/__pycache__/test_parse.cpython-312-pytest-9.2.0.pyc was added.
 The file tests/__pycache__/test_tracer.cpython-312-pytest-9.2.0.pyc was added.
-The command mkdir -p /home/mutagen/playerone-sandbox2/scratch ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/python scratch/test_checker_debug.py ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/python scratch/test_predicate.py ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/python scratch/test_checker_detailed.py ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && PYTHONPATH=/home/mutagen/playerone-sandbox2:.venv/lib/python3.12/site-packages /home/mutagen/playerone-sandbox2/.venv/bin/python notebook/demo.py 2>&1 ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/mypy --strict notebook/ 2>&1 | head -80 ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/mypy --strict notebook/ 2>&1 | grep -E "notebook/(parse|checker|csp_builder)" | head -30 ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/python -m py_compile notebook/checker.py && echo "Syntax OK" ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/mypy --strict notebook/ 2>&1 | grep -E "notebook/(parse|checker|csp_builder)" | head -20 ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/mypy --strict notebook/ 2>&1 | grep -E "error:" | grep -v "Skipping analyzing" ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/python scratch/test_pattern.py ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/python scratch/test_pattern2.py ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/python scratch/test_pattern3.py ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/pytest tests/test_parse.py -v 2>&1 | tail -30 ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/python scratch/test_measurement.py ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/pytest tests/test_parse.py -v 2>&1 | tail -20 ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/pytest tests/test_parse.py -v 2>&1 | tail -10 ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/python scratch/test_measure_debug.py ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/python scratch/test_measure_debug.py ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/python scratch/test_measure_debug.py ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/python scratch/test_measure_debug2.py ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/pytest tests/test_parse.py -v 2>&1 | tail -15 ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/pytest tests/ -v 2>&1 | tail -40 ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/python scratch/test_csp_debug.py ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/python scratch/test_csp_debug.py ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/pytest tests/ -v 2>&1 | tail -15 ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/mypy --strict notebook/ 2>&1 | grep -E "error:" | grep -v "Skipping analyzing" | head -10 ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && PYTHONPATH=/home/mutagen/playerone-sandbox2:.venv/lib/python3.12/site-packages .venv/bin/python notebook/demo.py 2>&1 ran with exit code 0.
-The command rm -rf /home/mutagen/playerone-sandbox2/scratch ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/mypy --strict notebook/ 2>&1 | tail -5 ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/pytest tests/ -v 2>&1 | tail -5 ran with exit code 0.
+The command mkdir -p /home/example/playerone-sandbox2/scratch ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/python scratch/test_checker_debug.py ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/python scratch/test_predicate.py ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/python scratch/test_checker_detailed.py ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && PYTHONPATH=/home/example/playerone-sandbox2:.venv/lib/python3.12/site-packages /home/example/playerone-sandbox2/.venv/bin/python notebook/demo.py 2>&1 ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/mypy --strict notebook/ 2>&1 | head -80 ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/mypy --strict notebook/ 2>&1 | grep -E "notebook/(parse|checker|csp_builder)" | head -30 ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/python -m py_compile notebook/checker.py && echo "Syntax OK" ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/mypy --strict notebook/ 2>&1 | grep -E "notebook/(parse|checker|csp_builder)" | head -20 ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/mypy --strict notebook/ 2>&1 | grep -E "error:" | grep -v "Skipping analyzing" ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/python scratch/test_pattern.py ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/python scratch/test_pattern2.py ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/python scratch/test_pattern3.py ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/pytest tests/test_parse.py -v 2>&1 | tail -30 ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/python scratch/test_measurement.py ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/pytest tests/test_parse.py -v 2>&1 | tail -20 ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/pytest tests/test_parse.py -v 2>&1 | tail -10 ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/python scratch/test_measure_debug.py ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/python scratch/test_measure_debug.py ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/python scratch/test_measure_debug.py ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/python scratch/test_measure_debug2.py ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/pytest tests/test_parse.py -v 2>&1 | tail -15 ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/pytest tests/ -v 2>&1 | tail -40 ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/python scratch/test_csp_debug.py ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/python scratch/test_csp_debug.py ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/pytest tests/ -v 2>&1 | tail -15 ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/mypy --strict notebook/ 2>&1 | grep -E "error:" | grep -v "Skipping analyzing" | head -10 ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && PYTHONPATH=/home/example/playerone-sandbox2:.venv/lib/python3.12/site-packages .venv/bin/python notebook/demo.py 2>&1 ran with exit code 0.
+The command rm -rf /home/example/playerone-sandbox2/scratch ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/mypy --strict notebook/ 2>&1 | tail -5 ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/pytest tests/ -v 2>&1 | tail -5 ran with exit code 0.
 The ungated action execute Run Command had status PINNED_UNRESOLVED.
 The turn used credits unreported, input tokens unreported, output tokens unreported.
 The turn took an unreported number of ms.

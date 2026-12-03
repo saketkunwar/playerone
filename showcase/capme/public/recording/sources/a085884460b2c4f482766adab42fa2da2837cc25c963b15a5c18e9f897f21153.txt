@@ -1,4 +1,4 @@
-The decisions are in the "Open decisions" section of `/home/mutagen/playerone-sandbox2/.kiro/specs/garage-notebook-app/requirements.md`. `tasks.md` in the same folder repeats them under Phase 0. Here they are:
+The decisions are in the "Open decisions" section of `/home/example/playerone-sandbox2/.kiro/specs/garage-notebook-app/requirements.md`. `tasks.md` in the same folder repeats them under Phase 0. Here they are:
 
 1. **Android approach (OPEN-1).** The options are an Android client with a Python server, Python running on the phone, or a web page (PWA) first. I proposed the web page as a prototype, then the client-and-server version.
 2. **Offline use (OPEN-2).** Decide whether the phone must work without a network. If it must, the server option gets harder.

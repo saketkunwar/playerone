@@ -9,11 +9,13 @@ Two checks:
    environment file), so a key that matches no pattern is still caught. Values are compared in memory and never
    printed; a hit reports only the file and which secret it was.
 
-Also lists, as notes (not failures), things a reader may want to know before publishing: home-folder paths and
-Tailscale addresses.
+3. Personal details that ``redact.py`` should have replaced: Tailscale addresses and this machine's user name.
+
+Also lists home-folder paths as a note (not a failure).
 """
 from __future__ import annotations
 
+import getpass
 import json
 import re
 import sys
@@ -33,8 +35,10 @@ PATTERNS = {
 }
 NOTES = {
     "home-folder path": re.compile(r"/home/[a-z_][a-z0-9_-]*/"),
-    "Tailscale address": re.compile(r"\b100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}\b"),
 }
+# (?<![\d.]) rather than \b: in JSON an address often follows an escaped newline ("\n100..."), and \b sees "n1"
+# as one word.
+TAILNET = re.compile(r"(?<![\d.])100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}(?!\d)")
 TEXT = {".json", ".html", ".js", ".css", ".txt", ".md", ".map", ".svg"}
 
 
@@ -82,6 +86,10 @@ def main() -> int:
         for name, value in secrets.items():
             if value in text:
                 hits.append(f"{rel}: the value of {name}")
+        if TAILNET.search(text):
+            hits.append(f"{rel}: Tailscale address (run redact.py)")
+        if re.search(rf"\b{re.escape(getpass.getuser())}\b", text):
+            hits.append(f"{rel}: this machine's user name (run redact.py)")
         for name, pat in NOTES.items():
             notes[name].update(m.group(0) for m in pat.finditer(text))
     print(f"scanned {files} files under {root}; {len(secrets)} local secret values checked")
@@ -89,11 +97,11 @@ def main() -> int:
         if values:
             print(f"note: {name}s present: {', '.join(sorted(values)[:6])}")
     if hits:
-        print("SECRETS FOUND, do not publish:")
+        print("SECRETS OR PERSONAL DETAILS FOUND, do not publish:")
         for h in sorted(set(hits)):
             print("  " + h)
         return 1
-    print("no secrets found")
+    print("no secrets or personal details found")
     return 0
 
 

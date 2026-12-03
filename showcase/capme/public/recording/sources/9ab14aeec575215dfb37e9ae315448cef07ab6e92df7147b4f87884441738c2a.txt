@@ -1,5 +1,5 @@
 The turn ended with stop reason END_TURN.
-The command cd /home/mutagen/playerone-sandbox2 && .venv/bin/pytest -q tests ran with exit code 0.
-The command cd /home/mutagen/playerone-sandbox2 && PYTHONPATH=. .venv/bin/python notebook/demo.py ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && .venv/bin/pytest -q tests ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && PYTHONPATH=. .venv/bin/python notebook/demo.py ran with exit code 0.
 The turn used credits unreported, input tokens unreported, output tokens unreported.
 The turn took an unreported number of ms.

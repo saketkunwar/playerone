@@ -4466,6 +4466,6 @@ The file .venv/lib/python3.12/site-packages/websockets/uri.py was added.
 The file .venv/lib/python3.12/site-packages/websockets/utils.py was added.
 The file .venv/lib/python3.12/site-packages/websockets/version.py was added.
 The file .venv/pyvenv.cfg was added.
-The command cd /home/mutagen/playerone-sandbox2 && uv venv --python 3.12 .venv ran with exit code 0.
+The command cd /home/example/playerone-sandbox2 && uv venv --python 3.12 .venv ran with exit code 0.
 The turn used credits unreported, input tokens unreported, output tokens unreported.
 The turn took an unreported number of ms.

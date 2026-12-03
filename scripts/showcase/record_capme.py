@@ -12,7 +12,8 @@
 4. Writes ``showcase/capme/public/recording/``: ``ws.json`` (envelopes), ``rest.json`` (GET answers), one file per
    session (``session-<id>.json``) and ``sources/<id>.txt`` (the source snapshots the spans point into).
 
-The recording holds the project's prompts, the agent's output and file paths. Run ``scan_recording.py`` before
+The recording holds the project's prompts, the agent's output and file paths. Tailscale addresses and user names
+are replaced by ``redact.py`` (same length, so source byte offsets stay right). Run ``scan_recording.py`` before
 publishing it.
 """
 from __future__ import annotations
@@ -270,6 +271,10 @@ def main() -> int:
         if src.is_dir():
             for f in src.iterdir():
                 shutil.copyfile(f, OUT / "sources" / f"{f.name}.txt")
+        sys.path.insert(0, str(Path(__file__).parent))
+        from redact import redact_dir  # noqa: PLC0415
+
+        print("redacted:", redact_dir(OUT))
         size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())
         print(f"wrote {OUT.relative_to(REPO)} ({size / 1e6:.1f} MB)")
     finally:

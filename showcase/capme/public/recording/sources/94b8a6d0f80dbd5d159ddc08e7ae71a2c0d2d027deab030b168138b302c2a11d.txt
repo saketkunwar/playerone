@@ -1,6 +1,6 @@
 Everything in the spec's phases 1 to 4 is built, but I haven't run the Android app on a phone or emulator. Only the debug build and the server were checked.
 
-**Where it is** (all under `/home/mutagen/playerone-sandbox2`):
+**Where it is** (all under `/home/example/playerone-sandbox2`):
 - **Android app:** the source is in `android/` and the built debug APK is `android/app/build/outputs/apk/debug/app-debug.apk` (815 KB). It has a phone screen (record button, spoken headline, earcon, follow-up buttons) and a landscape timeline and diff screen. The client has no notebook logic. All logic stays on the server.
 - **Server (HTTP API):** `notebook/server.py` with `notebook/service.py` and `notebook/storage.py`. Start it with `PYTHONPATH=. .venv/bin/python app.py serve 127.0.0.1 8000`. It stores runs in `data/notebook.sqlite3`.
 - **Command line:** `app.py` now uses the same service functions as the server.

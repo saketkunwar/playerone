@@ -28,8 +28,14 @@ cd showcase/dist && npx vercel deploy --prod                     # you do this; 
 ```
 
 `--only capme|garage|site` rebuilds one part. The build ends with `scripts/showcase/scan_recording.py`, which fails if it
-finds a credential pattern or the value of a secret from this machine anywhere in `dist`. It also lists home-folder paths
-and Tailscale addresses, which are not secrets but are visible to anyone who opens the site.
+finds a credential pattern, the value of a secret from this machine, a Tailscale address or this machine's user name
+anywhere in `dist`.
+
+`record_capme.py` ends by running `scripts/showcase/redact.py` on the recording. It masks Tailscale addresses
+(`100.xx.xxx.xx`, including an address split across two streamed chunks), the Linux user name and Tailscale login
+names (`example`). Each placeholder has the length of the original, because source citations are byte offsets into
+`sources/*.txt`. Hashes are not recomputed: they are those of the original records, and the page only displays them.
+Private LAN addresses (192.168.x.x) and device names are kept.
 
 ## How the CAPME recording is made
 
