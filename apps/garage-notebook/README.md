@@ -98,3 +98,7 @@ model proposes a correct speech repair; the cost per turn.
 | [docs/audit-ui.md](docs/audit-ui.md) | the `/admin` dashboard |
 | [docs/demo-site.md](docs/demo-site.md) | the recorded demos and replay site |
 | [docs/engine-usage.md](docs/engine-usage.md), [docs/schema-gap.md](docs/schema-gap.md) | what the notebook uses of CAPME, and what it lacks |
+
+## License
+
+Apache License 2.0, the same as the rest of this repository. See [LICENSE](../../LICENSE).

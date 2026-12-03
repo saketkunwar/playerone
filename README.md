@@ -109,4 +109,4 @@ and `.kiro/steering/info-barrier.md`.
 
 ## License
 
-GNU Affero General Public License v3. See [LICENSE](LICENSE).
+Apache License 2.0. See [LICENSE](LICENSE).
