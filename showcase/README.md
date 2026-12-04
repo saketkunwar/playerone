@@ -27,6 +27,8 @@ python3 -m http.server -d showcase/dist 8080                     # open http://1
 cd showcase/dist && npx vercel deploy --prod                     # you do this; nothing here logs in anywhere
 ```
 
+The site is deployed only from `showcase/dist` with the CLI. The repository-root `vercel.json` turns off Vercel's Git deployments (`git.deploymentEnabled: false`): the Vercel project is connected to this GitHub repository, and a Git build has no `showcase/dist` (it is git-ignored), so every push used to replace the live site with an empty one that answers 404.
+
 `--only capme|garage|site` rebuilds one part. The build ends with `scripts/showcase/scan_recording.py`, which fails if it
 finds a credential pattern, the value of a secret from this machine, a Tailscale address or this machine's user name
 anywhere in `dist`.
