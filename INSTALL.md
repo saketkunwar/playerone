@@ -70,7 +70,8 @@ auth file can be read by group or others. In `dev` and `test`, any Jev provider 
 
 ## 3. TLS certificate
 
-The phone needs a certificate it trusts. With Tailscale and MagicDNS:
+The phone needs a certificate it trusts. With Tailscale and MagicDNS (the full phone setup, including enabling HTTPS
+certificates and renewing them, is in [TAILSCALE.md](TAILSCALE.md)):
 
 ```bash
 sudo tailscale cert <machine>.<tailnet>.ts.net      # writes <name>.crt and <name>.key in the current folder

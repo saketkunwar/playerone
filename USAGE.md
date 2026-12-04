@@ -96,7 +96,7 @@ curl -s localhost:11434/api/generate -d '{"model":"tev1","keep_alive":0}'   # un
 
 ## The phone (Android_App)
 
-1. Start the backend on its Tailscale address with a Tailscale certificate (see [INSTALL.md](INSTALL.md), section 3).
+1. Start the backend on its Tailscale address with a Tailscale certificate (step by step in [TAILSCALE.md](TAILSCALE.md)).
 2. Install the app and open it. Build it with `cd src/android && ./gradlew :app:assembleDebug`, or download the APK
    from the repository's GitHub Releases (see [Publish the Android APKs](#publish-the-android-apks)).
 3. Enter the backend address, `https://<machine>.<tailnet>.ts.net:8443`, and the bearer token.

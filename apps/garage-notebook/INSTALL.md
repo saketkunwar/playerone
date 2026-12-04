@@ -99,7 +99,8 @@ debug signing key in `.android-home/`. Its JDK, SDK and Gradle paths are written
 for yours. Keep the same debug key, or the phone refuses to update the installed app. Never commit it.
 
 In the app, set the server address. An emulator reaches your computer at `http://10.0.2.2:8000` (the default).
-A phone needs your computer's LAN or Tailscale address, and the server must be started on that address.
+A phone needs your computer's LAN or Tailscale address, and the server must be started on that address. The Tailscale
+setup for both apps is in [TAILSCALE.md](../../TAILSCALE.md) at the repository root.
 The app needs the microphone permission, which only you can grant on the phone.
 
 ## 5. The replay site (optional)

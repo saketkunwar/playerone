@@ -10,8 +10,11 @@ through calibration.
 
 - See it without installing anything: the recorded replay site in [showcase/](showcase/README.md) (CAPME on real
   sessions, and the Garage Lab Notebook it helped build)
+- Android apps (CAPME and the garage notebook, debug builds): [GitHub Releases](https://github.com/saketkunwar/playerone/releases/tag/v0.1.0-kiroween).
+  They need their backend running and reachable from the phone.
 - Install: [INSTALL.md](INSTALL.md)
 - Use: [USAGE.md](USAGE.md)
+- Phone access over Tailscale, for both apps: [TAILSCALE.md](TAILSCALE.md)
 - Working on the code, person or AI assistant: [AGENTS.md](AGENTS.md) and `.kiro/steering/`
 
 ## What it does
@@ -103,6 +106,8 @@ and `.kiro/steering/info-barrier.md`.
 
 | Doc | About |
 |---|---|
+| [TAILSCALE.md](TAILSCALE.md) | reaching both backends from the phone: certificates, addresses, troubleshooting |
+| [docs/presentation/](docs/presentation/) | the decks and videos (`dec2.html` is the source of the 60 s verification video) |
 | [docs/laptop-handoff.md](docs/laptop-handoff.md) | setting CAPME up on another machine, with what to copy |
 | [docs/agent-frontend-first-project.md](docs/agent-frontend-first-project.md) | the first real project run through the agent front end, with measured numbers |
 | [docs/kiro-workflow.md](docs/kiro-workflow.md) | how the Kiro workflow ran a task |
