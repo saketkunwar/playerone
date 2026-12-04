@@ -55,7 +55,7 @@ use it only on a trusted network.
 - A turn can take 20 to 30 seconds when it needs two model calls. The target was 10. Not met.
 - The Android 0.4.0 dark theme is installed and its main screen was checked on the phone. The reply cards, the listening state and the "Read it" button have not been checked on the phone: NOT YET MEASURED on a device.
 - How often the model proposes a correct speech repair is NOT YET MEASURED. Cost per turn is NOT YET MEASURED.
-- The specs for what comes next are in `specs/garage-notebook-agent/`.
+- The specs for what comes next are in `.kiro/specs/garage-notebook-agent/`.
 
 ## Checks
 

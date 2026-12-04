@@ -1,6 +1,6 @@
 # Garage Lab Notebook: guide for AI assistants working in this folder
 
-Read this first, then `WORKING_HERE.md` (commands), `JUDGES.md` (what the demo shows) and `specs/garage-notebook-agent/` (what is next).
+Read this first, then `WORKING_HERE.md` (commands), `JUDGES.md` (what the demo shows) and `.kiro/specs/garage-notebook-agent/` (what is next).
 
 ## What this is
 A voice-first lab notebook: Python FastAPI server (`notebook/`, `app.py`), an Android app (`android/`, version 0.4.0, no third-party libraries),
@@ -44,6 +44,6 @@ See `WORKING_HERE.md`. Short form, from this folder, with `PYTHONPATH=.` and `..
 ## State of the work
 Built: projects and sessions, questions, requests and critiques answered, units (metric shown beside what was said), speech repair (model-proposed and
 owner-corrected), spoken summaries, the dark Android UI, the recorded hammer session, the phone-and-desktop stage, the tamper page, CAPME's audit page over the recordings.
-Not built (see `specs/garage-notebook-agent/tasks.md`): opinions as proposals (accept, skip, decline), autonomy setting, plausibility challenge on stated values,
+Not built (see `.kiro/specs/garage-notebook-agent/tasks.md`): opinions as proposals (accept, skip, decline), autonomy setting, plausibility challenge on stated values,
 single-call turn plan (latency is 20 to 30 s, target 10 s), blueprint and plan views, internet lookups (decided: yes, later, with sources shown).
 Owner's decisions: metric by default; collaborative agent, at most two opinions per turn; phone shows about 6 plan steps, the desktop about 12; safety line on sharp or powered steps.

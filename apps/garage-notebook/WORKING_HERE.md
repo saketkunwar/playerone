@@ -10,7 +10,7 @@ This folder (`apps/garage-notebook/`) is now the home of the project. The old sa
 | Android app (version 0.4.0) | `android/` | yes (build output is not) |
 | Recorded demos and the hammer session | `notebook/demos/recorded/` | yes |
 | Replay site source | `site/` (`showcase/dist/garage/` (repository root) is rebuilt) | source yes, `dist/` no |
-| Specs for what comes next | `specs/garage-notebook-agent/` | yes |
+| Specs for what comes next | `.kiro/specs/garage-notebook-agent/` | yes |
 | Your live database (the phone's projects) | `data/notebook.sqlite3` | **no** (it holds your narrations) |
 | Saved model answers for live use | `data/llm-cache/` | no |
 | Android debug signing key | `.android-home/debug.keystore` | **no, never commit it** |

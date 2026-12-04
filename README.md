@@ -65,7 +65,11 @@ through calibration.
 | `data/` | SQLite databases and project sources (git-ignored) |
 | `apps/garage-notebook/` | a demo app built on the engine ([its README](apps/garage-notebook/README.md)) |
 | `.kiro/specs/capme-engine/` | the spec: `requirements.md`, `design.md`, `tasks.md` |
+| `.kiro/specs/capme-agent-frontend/` | the agent front end spec |
+| `apps/garage-notebook/.kiro/specs/` | the garage notebook's six specs |
 | `docs/` | write-ups, measurements and decisions |
+
+The garage notebook keeps its own `.kiro/` inside `apps/garage-notebook/`. It is a separate project that was built by a Kiro agent steered through CAPME, in its own workspace, so its specs stay with the app they describe. The root `.kiro/` holds CAPME's specs, steering, hooks and agents.
 
 ## How it was built: hardened verification
 

@@ -48,7 +48,9 @@ notebook") and are never stored as facts. Everything that is stored goes into a 
 | Android app (0.4.0, no third-party libraries) | `android/` |
 | Recorded demos and the replay site | `notebook/demos/`, `notebook/record.py`, `export_site.py`, `showcase/garage/` (repository root) |
 | Evaluation sets | `notebook/eval/` |
-| Docs and specs | `docs/`, `specs/garage-notebook-agent/` |
+| Docs and specs | `docs/`, `.kiro/specs/garage-notebook-agent/` |
+
+The specs are in this app's own `.kiro/specs/`, not the repository root's: the notebook was built as a separate Kiro workspace, with a Kiro agent steered through CAPME, and its six specs (`garage-notebook`, `-app`, `-llm`, `-profiles`, `-projects`, `-agent`) stay with the app.
 
 ## Quick start
 
@@ -78,7 +80,7 @@ Open `http://127.0.0.1:8000/admin` and log in with your token. Interactive API d
 
 ## What is not built yet
 
-From [specs/garage-notebook-agent/tasks.md](specs/garage-notebook-agent/tasks.md):
+From [.kiro/specs/garage-notebook-agent/tasks.md](.kiro/specs/garage-notebook-agent/tasks.md):
 
 - Opinions as proposals you can accept, skip or decline, and an autonomy setting.
 - A plausibility challenge when you only *state* a wild value ("100 feet" for a hammer). Today it is challenged only when you ask about it.
