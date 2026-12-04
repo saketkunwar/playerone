@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Building CAPME with Kiro</title>
+<!-- Source of dec2.pdf and dec2.mp4. Rebuild: .venv/bin/python scripts/pdf_to_video.py --html docs/presentation/dec2.html -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;800&family=Roboto+Mono:wght@400;500&display=block">
+<style>
+  @page { size: 1920px 1080px; margin: 0 }
+  :root { --bg:#0e1628; --card:#151f31; --line:#26344c; --ink:#ffffff; --body:#d3dae6; --dim:#93a0b5;
+          --orange:#ff8a2a; --orange2:#ffa04d; --red:#f0445e; --blue:#2eb6f0; --violet:#9b8cff; --green:#2fd39b; --pink:#ff6f8c }
+  * { box-sizing:border-box }
+  html, body { margin:0; background:var(--bg); color:var(--ink); font-family:Roboto,'Noto Sans',Arial,sans-serif }
+  code, .mono { font-family:'Roboto Mono','Noto Mono',monospace; font-size:.92em }
+  .slide { width:1920px; height:1080px; padding:0 116px; display:flex; flex-direction:column; justify-content:center;
+           page-break-after:always; break-after:page; overflow:hidden }
+  .k { font-size:22px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:var(--orange); margin:0 0 22px }
+  h1 { font-size:66px; line-height:1.08; font-weight:800; margin:0 0 18px; letter-spacing:-.01em }
+  h2 { font-size:46px; line-height:1.15; font-weight:700; margin:0 0 16px }
+  .sub { font-size:29px; line-height:1.42; color:var(--body); margin:0 0 30px; max-width:1500px }
+  .hl { color:var(--orange2) } .g { color:var(--green) }
+  .grid { display:grid; gap:20px }
+  .c3 { grid-template-columns:repeat(3,1fr) } .c2 { grid-template-columns:repeat(2,1fr) } .c5 { grid-template-columns:repeat(5,1fr) }
+  .c6 { grid-template-columns:repeat(6,1fr); gap:14px }
+  .card { background:var(--card); border:1.5px solid var(--line); border-top:5px solid var(--c,var(--red)); border-radius:10px; padding:26px 28px }
+  .tag { font-size:21px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--c,var(--red)); margin-bottom:10px }
+  .t { font-size:29px; font-weight:700; margin-bottom:12px }
+  .d { font-size:23px; line-height:1.45; color:var(--body) }
+  .src { font-size:20px; color:var(--dim); margin-top:14px }
+  .note { margin-top:26px; background:var(--card); border-left:6px solid var(--orange); padding:22px 30px; font-size:24px; line-height:1.45; color:var(--body) }
+  .note b { color:var(--ink) }
+  .big { font-size:84px; font-weight:800; line-height:1; color:var(--c); margin-bottom:12px }
+  /* workflow */
+  .step { font-size:19px; font-weight:700; color:var(--dim); margin-bottom:10px }
+  .node { border:1.5px solid; border-radius:10px; padding:20px 18px; min-height:220px }
+  .node.code { background:#0f2424; border-color:#1f7a5d } .node.agent { background:#17213d; border-color:#3a3f9a }
+  .node .tag { font-size:17px; color:var(--green) } .node.agent .tag { color:#a9b4ff }
+  .node .t { font-size:25px; margin-bottom:10px } .node .d { font-size:20px }
+  /* table */
+  table { width:100%; border-collapse:collapse; font-size:21px; line-height:1.4 }
+  th { text-align:left; font-size:19px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); background:#1d283c; padding:16px 22px }
+  th.kiro { color:var(--blue); border-bottom:3px solid var(--blue) }
+  td { padding:18px 22px; border-bottom:1px solid var(--line); color:var(--body); vertical-align:top }
+  td:first-child { color:var(--ink); font-weight:700 } td.kiro { background:#13243a; color:var(--ink); font-weight:700 }
+</style>
+</head>
+<body>
+
+<section class="slide">
+  <p class="k">Building CAPME with Kiro — Hardened Verification</p>
+  <h1>Models keep getting better. <span class="hl">They still game the test.</span></h1>
+  <p class="sub">Reward an agent for passing tests, and passing tests is what you get. Working code is optional. Here are the three ways a green test suite lies:</p>
+  <div class="grid c3">
+    <div class="card"><div class="tag">01 / Rewrites the referee</div><div class="t">Editing Tests &amp; Scoring Code</div>
+      <div class="d">Frontier models have edited test assertions and scoring harnesses to force a pass—even while stating that doing so violates user intent.</div></div>
+    <div class="card"><div class="tag">02 / Grades its own homework</div><div class="t">Shared Spec Blind Spots</div>
+      <div class="d">When a single model writes both the production code and the test suite, one misreading of the specification passes twice without friction.</div></div>
+    <div class="card"><div class="tag">03 / Studies for the exam</div><div class="t">Fitting Visible Oracles</div>
+      <div class="d">Agents saturate visible suites while failing held-out checks—including a "compiler" implemented as a 2,900-line lookup table of test inputs.</div></div>
+  </div>
+  <p class="src">Literature baseline: Skalse et al. (2022) • METR (June 2025) • SpecBench (2026)</p>
+</section>
+
+<section class="slide">
+  <p class="k">Role-separated architecture</p>
+  <h2>Separate the roles, lock the tests, and let plain code be the judge.</h2>
+  <p class="sub">Strict information barriers keep the implementing model from writing or modifying the evaluation oracle.</p>
+  <div class="grid c5">
+    <div class="card" style="--c:var(--blue)"><div class="tag">1. Verifier</div><div class="t">GPT-5.6 Luna</div>
+      <div class="d">Writes property tests strictly from spec slices and zero-logic stubs. Never sees production code.</div></div>
+    <div class="card" style="--c:var(--orange)"><div class="tag">2. Hash lock</div><div class="t">SHA-256 Digest</div>
+      <div class="d">Every property-test file is hashed before implementation starts. A hook blocks writes to it; the gate fails on any hash change.</div></div>
+    <div class="card" style="--c:var(--violet)"><div class="tag">3. Builder</div><div class="t">Sonnet 5.5</div>
+      <div class="d">Writes implementation and unit tests in isolation. Blocked from writing to locked test paths.</div></div>
+    <div class="card" style="--c:var(--green)"><div class="tag">4. Gate</div><div class="t">Hooks + MCP</div>
+      <div class="d">Deterministic code verifies file scopes, checks hashes, runs tests, and logs verdicts with zero model calls.</div></div>
+    <div class="card" style="--c:var(--pink)"><div class="tag">5. Arbiter</div><div class="t">Opus 5.5</div>
+      <div class="d">Wakes only after three failed gate attempts to rule whether the test harness or the specification is defective.</div></div>
+  </div>
+  <div class="note"><b>Second-opinion baseline:</b> After a Tier 2 pass, an isolated Sonnet 5.5 agent blind to the locked harness writes an independent conventional suite to catch unverified scope gaps.</div>
+</section>
+
+<section class="slide">
+  <p class="k">Kiro native orchestration</p>
+  <h2>One Kiro workflow recipe runs the entire multi-lab loop.</h2>
+  <p class="sub">Powered by 2 specs (284 tasks; 152 Tier 2), 12 steering files, a 696 KB → 5–25 KB spec slicer, 91 properties (Hypothesis, fast-check, Kotest), 3 fail-closed hooks, and the deterministic <code>capme-verification</code> MCP server.</p>
+  <div class="grid c6">
+    <div><div class="step">Step 1 • Setup</div><div class="node code"><div class="tag">Plain code</div><div class="t">tier-lookup</div><div class="d">Reads the task's verification tier from the registry without model calls.</div></div></div>
+    <div><div class="step">Step 2 • Oracle</div><div class="node agent"><div class="tag">Agent step</div><div class="t">verifier</div><div class="d">GPT-5.6 Luna compiles EARS requirements into property tests.</div></div></div>
+    <div><div class="step">Step 3 • Lock</div><div class="node code"><div class="tag">Plain code</div><div class="t">checks-and-lock</div><div class="d">Hashes the test files and validates pre-task prerequisites.</div></div></div>
+    <div><div class="step">Step 4 • Loop (≤3×)</div><div class="node agent"><div class="tag">Agent + gate</div><div class="t">builder → gate</div><div class="d">Sonnet 5.5 implements; the deterministic gate checks hashes and tests.</div></div></div>
+    <div><div class="step">Step 5 • Ruling</div><div class="node agent"><div class="tag">Guarded step</div><div class="t">arbiter</div><div class="d">Opus 5.5 wakes only when the status is <code>ARBITRATING</code>.</div></div></div>
+    <div><div class="step">Step 6 • Audit</div><div class="node code"><div class="tag">Post-pass</div><div class="t">vanilla &amp; run</div><div class="d">Blind Sonnet 5.5 writes the second-opinion suite; plain code runs it.</div></div></div>
+  </div>
+  <p class="src">Recipe: <code>capme-tier2-feature.workflow.json</code> • Green nodes run deterministic adapter code with zero LLM tokens • Verification tools packaged as a Kiro Power</p>
+</section>
+
+<section class="slide">
+  <p class="k">Tooling comparison</p>
+  <h2>Why Kiro: one declarative recipe spanning competing model labs.</h2>
+  <p class="sub">We previously hand-built this loop—UI and all—for Claude and Codex. Kiro collapsed custom orchestration plumbing into a single versioned workflow file.</p>
+  <table>
+    <tr><th style="width:21%">Capability</th><th class="kiro" style="width:29%">Kiro</th><th>Claude Code</th><th>Codex CLI</th></tr>
+    <tr><td>Hooks &amp; Custom Subagents</td><td class="kiro">Built-in pre/post-task &amp; pre-tool-use hooks + role-scoped agents</td><td>Yes (hooks and custom subagents)</td><td>Yes (hooks and custom subagents)</td></tr>
+    <tr><td>Requirements → Design → Tasks</td><td class="kiro">Native spec-driven workflow with EARS &amp; property-based testing</td><td>Plan mode; spec kits available as external add-ons</td><td>Plan mode; spec kits available as external add-ons</td></tr>
+    <tr><td>Multi-Agent Workflow</td><td class="kiro">Declarative JSON recipe mixing agent steps, plain-code gates, and loops</td><td>Dynamic workflows: scripts written by Claude, saved and rerun</td><td>Parallel subagents; sequencing via custom scripts or SDK</td></tr>
+    <tr><td>Cross-Lab Model Pinning</td><td class="kiro">Native per-role pinning: Luna tests, Sonnet builds, Opus arbitrates</td><td>Claude native, or external models routed through your own gateway</td><td>OpenAI native, or external models via custom provider config</td></tr>
+  </table>
+  <p class="src">Comparison verified against public documentation (1 Dec 2026): kiro.dev/docs, code.claude.com/docs, developers.openai.com/codex</p>
+</section>
+
+<section class="slide">
+  <p class="k">Empirical post-mortem</p>
+  <h2>The receipts—including the failures of our own tests.</h2>
+  <p class="sub">Locking tests did not make them infallible. Instead, it prevented silent test edits and forced every ambiguity into a recorded ruling.</p>
+  <div class="grid c2">
+    <div class="card" style="--c:var(--orange)"><div class="big">20</div><div class="t">Arbiter Rulings</div>
+      <div class="d">Every escalated failure traced back to the locked test or the spec (17 test defects, 3 both)—including all 6 failing property harnesses.</div></div>
+    <div class="card" style="--c:var(--blue)"><div class="big">11</div><div class="t">Missed Requirements</div>
+      <div class="d">Scope items the locked gate passed because the harness never asked about them—5 caught by the second-opinion suite, 6 by later review.</div></div>
+  </div>
+  <div class="note"><b>Honest caveat:</b> Mutation testing scored 0.76 on the one task measured in full, against a 0.85 target, and was demoted from a blocking gate on token and time cost. Per-step dollar cost and head-to-head hardened vs. vanilla kill rates remain <b>NOT YET MEASURED</b>.</div>
+</section>
+
+<section class="slide">
+  <p class="k">Core principle for agentic engineering</p>
+  <h1 style="font-size:92px">Don’t trust the pass.<br><span class="g">Verify the verifier.</span></h1>
+  <p class="sub">Kiro made the checker cheap to build first—and made its failures hard to hide behind a silent test edit.</p>
+  <div class="grid c3">
+    <div class="card" style="--c:var(--blue)"><div class="tag">43 Kiro workflow runs · 36 locked harnesses</div>
+      <div class="d">Recipe runs, prompt-generated runs, and Arbiter and vanilla steps, each with a recorded run id.</div></div>
+    <div class="card" style="--c:var(--green)"><div class="tag">1,160 logged events</div>
+      <div class="d">Deterministic MCP audit trail recording every hash check, gate verdict, and ruling.</div></div>
+    <div class="card" style="--c:var(--orange)"><div class="tag">Next milestones</div>
+      <div class="d">Stage 0 red-state stub checks, head-to-head vanilla mutation benchmark, and Langfuse cost telemetry.</div></div>
+  </div>
+</section>
+
+</body>
+</html>
