@@ -5,8 +5,30 @@ This guide assumes [INSTALL.md](INSTALL.md) is done. Run commands from the repos
 ## Start the backend
 
 ```bash
-.venv/bin/python -m capme.main
+scripts/start_backend.sh            # start in the background (restarts a running one); log in backend.log
+scripts/start_backend.sh status     # running or not, and the last log lines
+scripts/start_backend.sh stop
 ```
+
+The script runs `.venv/bin/python -m capme.main` under a 3 GiB memory cap, detached from the terminal, and checks
+that it came up. It holds no secret values. Override any of these from the environment:
+
+| Variable | Default | What it is |
+|---|---|---|
+| `CAPME_RUN_DIR` | the repository root | working folder: `data/`, `config/` and `backend.log` live here. Keep it outside `/tmp` |
+| `CAPME_SECRETS_FILE` | `~/.config/capme/secrets.env` | token and TLS paths (INSTALL.md, section 2) |
+| `CAPME_LLM_PROVIDER`, `CAPME_LLM_MODEL` | `anthropic`, the provider's default | the Presenter's model, for example `muse` |
+| `OLLAMA_HOST` | `http://localhost:11434` | where `tev1` is served (see [The classifier: Ollama and tev1](#the-classifier-ollama-and-tev1)) |
+| `CAPME_STATIC_DIR` | `src/desktop/dist` | the desk build |
+| `CAPME_MEMORY_MAX` | `3G` | the memory cap |
+
+For example, with data kept in `~/capme-run` and Ollama on another machine:
+
+```bash
+CAPME_RUN_DIR=~/capme-run CAPME_LLM_PROVIDER=muse OLLAMA_HOST=http://<gpu-host>:11434 scripts/start_backend.sh
+```
+
+In the foreground, without the script: `.venv/bin/python -m capme.main`.
 
 The backend reads its settings from the environment and `config/secrets.env`. It listens with HTTPS on port
 `CAPME_PORT` (default 8443). The address is `CAPME_BIND_ADDRESS`, or else the machine's Tailscale address, or else
@@ -51,10 +73,32 @@ A session suspends after `CAPME_SESSION_IDLE_S` of idle time (default 30 minutes
 At most `[limits].max_agent_processes` agents (default 2) run at once. A further session is refused, not queued. Up to
 5 prompts can wait in a session's queue.
 
+## The classifier: Ollama and tev1
+
+The Jev_Classifier (voice intent, mutation risk and the other classification call sites) calls `tev1` through
+Ollama at `{OLLAMA_HOST}/v1/systemone`. Setup is in [INSTALL.md](INSTALL.md), section 7. In short:
+
+```bash
+ollama serve                                   # or: systemctl start ollama
+ollama pull tev1
+curl -s localhost:11434/api/tags | grep -o '"tev1[^"]*"'     # check that it is listed
+curl -s localhost:11434/api/ps                               # what is loaded now
+curl -s localhost:11434/api/generate -d '{"model":"tev1","keep_alive":0}'   # unload it, frees about 6.5 GiB
+```
+
+- `tev1` needs about 6.5 GiB RAM while loaded and stays loaded until Ollama's keep-alive ends (30 minutes in our setup). On a small
+  machine, run Ollama on another one and set `OLLAMA_HOST` to it; `start_backend.sh` then raises the classifier
+  timeouts (`CAPME_JEV_TIMEOUT_VOICE_INTENT_MS`, `CAPME_JEV_TIMEOUT_MUTATION_RISK_MS`) to 15 s, because the local
+  defaults (600 ms and 1000 ms) are too short over a network (measured: about 1 s alone, up to 4 s under load).
+- The client sends no API key, so the server must be one you reach directly (localhost, LAN or Tailscale).
+- `capme.doctor` reports whether `tev1` is reachable. Without it, classification degrades and the doctor fails that
+  check; the rest of CAPME runs.
+
 ## The phone (Android_App)
 
 1. Start the backend on its Tailscale address with a Tailscale certificate (see [INSTALL.md](INSTALL.md), section 3).
-2. Install the app and open it.
+2. Install the app and open it. Build it with `cd src/android && ./gradlew :app:assembleDebug`, or download the APK
+   from the repository's GitHub Releases (see [Publish the Android APKs](#publish-the-android-apks)).
 3. Enter the backend address, `https://<machine>.<tailnet>.ts.net:8443`, and the bearer token.
 
 The phone shows the same Projects (archived ones are hidden) and sessions as the desk. Turns are compiled for
@@ -150,6 +194,21 @@ These are for working on CAPME itself with Kiro. They make no LLM calls.
 
 Mutation runs are heavy. Cap them at 6G, keep StrykerJS at a concurrency of 2 or less, and run mutmut shards one at a
 time. The desktop has `npm run mutate` (StrykerJS). Android has `./gradlew :app:pitestDebug` (PIT).
+
+## Publish the Android APKs
+
+APKs are git-ignored; a GitHub Release holds them instead. Build both, log in to the GitHub CLI once, then publish:
+
+```bash
+cd src/android && ./gradlew :app:assembleDebug && cd -      # CAPME phone client
+apps/garage-notebook/scripts/build_android.sh               # Garage Lab Notebook (edit its JDK and SDK paths first)
+gh auth login                                               # once; or set GH_TOKEN in the environment
+scripts/release_apks.sh                                     # tag apk-YYYYMMDD, or give your own: scripts/release_apks.sh v0.1.0
+```
+
+The release gets `capme-android-<version>-debug.apk`, `garage-notebook-<version>-debug.apk` and `SHA256SUMS.txt`.
+Running it again with the same tag replaces the files. Both are debug builds signed with the debug key, so Android
+asks to allow installs from this source, and both need their backend reachable from the phone.
 
 ## Troubleshooting
 
