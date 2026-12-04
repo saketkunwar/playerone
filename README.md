@@ -72,7 +72,7 @@ through calibration.
 | `apps/garage-notebook/.kiro/specs/` | the garage notebook's six specs |
 | `docs/` | write-ups, measurements and decisions |
 
-The garage notebook keeps its own `.kiro/` inside `apps/garage-notebook/`. It is a separate project that was built by a Kiro agent steered through CAPME, in its own workspace, so its specs stay with the app they describe. The root `.kiro/` holds CAPME's specs, steering, hooks and agents.
+The garage notebook keeps its own `.kiro/` inside `apps/garage-notebook/`. It is a separate project, built in its own workspace: the coding agent was first steered only through CAPME (the showcase tour replays those sessions), and most of the later work that extended it was done directly in kiro-cli. Its specs stay with the app they describe. The root `.kiro/` holds CAPME's specs, steering, hooks and agents.
 
 ## How it was built: hardened verification
 

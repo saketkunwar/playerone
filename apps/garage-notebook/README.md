@@ -50,7 +50,7 @@ notebook") and are never stored as facts. Everything that is stored goes into a 
 | Evaluation sets | `notebook/eval/` |
 | Docs and specs | `docs/`, `.kiro/specs/garage-notebook-agent/` |
 
-The specs are in this app's own `.kiro/specs/`, not the repository root's: the notebook was built as a separate Kiro workspace, with a Kiro agent steered through CAPME, and its six specs (`garage-notebook`, `-app`, `-llm`, `-profiles`, `-projects`, `-agent`) stay with the app.
+The specs are in this app's own `.kiro/specs/`, not the repository root's: the notebook was built as a separate Kiro workspace, and its six specs (`garage-notebook`, `-app`, `-llm`, `-profiles`, `-projects`, `-agent`) stay with the app. The coding agent was first steered only through CAPME (the showcase tour replays those sessions); most of the later work that extended it was done directly in kiro-cli.
 
 ## Quick start
 
